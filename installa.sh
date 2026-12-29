@@ -65,7 +65,7 @@ import json, sys
 def cerca(d, nome):
     if isinstance(d, dict):
         if isinstance(d.get(nome), (str, bool, int)): return d[nome]
-        d = list(d.values())
+        d = [v for k, v in d.items() if not k.startswith("_")]  # "_deprecationNotice" ripete i nomi dei campi, con un consiglio al posto del valore
     for v in d if isinstance(d, list) else []:
         r = cerca(v, nome)
         if r is not None: return r
@@ -79,7 +79,7 @@ try: r = json.load(sys.stdin)["result"]
 except Exception: sys.exit()
 if sys.argv[1] == "iphone":
     for d in r.get("devices", []):
-        if cerca(d, "deviceType") == "iPhone" and cerca(d, "reality") != "simulated" and cerca(d, "pairingState") in (None, "paired") and cerca(d, "tunnelState") != "unavailable":
+        if "iPhone" in (cerca(d, "productFamily"), cerca(d, "deviceType")) and "simulated" not in (cerca(d, "fidelity"), cerca(d, "reality")) and cerca(d, "pairingState") in (None, "paired") and cerca(d, "tunnelState") != "unavailable":
             u = cerca(d, "udid") or cerca(d, "identifier")
             print(u, stampabile(nome(d)) + "  (" + u + ")", sep="\t")
 else:
