@@ -1,0 +1,814 @@
+# BILANCIO - codice della categoria merceologica dell'esercente (MCC, norma ISO 18245) → categoria. Versione del 28/12/2026.
+#
+# FORMATO:   codice o intervallo | Categoria | Sottocategoria      (la riga di commento sopra ogni codice dice che cos'è)
+#   LETTURA: dividere ogni riga su "|" e togliere gli spazi ai bordi di ogni campo (quando l'ultimo campo è vuoto la riga finisce con "|").
+#   "giroconto" e "investimento" al posto della categoria: sottocategoria vuota. "Altro" vuoto = codice che non dice nulla.
+#   Codici di quattro cifre, con lo zero davanti ("0742"). Vince il codice esatto, poi l'intervallo più stretto.
+#
+# DOVE SI TROVA: Enable Banking lo restituisce nel campo merchant_category_code delle transazioni, quando la banca lo dà.
+# USO: dopo gli esercenti, prima delle parole di mestiere. Se la parola di mestiere dà la STESSA categoria, può precisare la sottocategoria
+#   (MCC 5813 + "BAR ROSSI" = Bar e caffè, non Locali e pub).
+#   Attenzione: il codice descrive l'attività principale di chi incassa. Un intermediario o un marketplace può averne uno generico (5999, 7399).
+#
+# FONTI CONFRONTATE (nessun codice senza almeno una fonte):
+#   - Visa Merchant Data Standards Manual, ottobre 2026: 938 codici, compresi 3000-3999
+#     https://usa.visa.com/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf
+#   - elenco ufficiale e intervalli ISO 18245 (0743, 0744, 5715): https://github.com/jleclanche/python-iso18245
+#   - US Bank, agosto 2024, e Citi, 2015, per i codici Mastercard e di servizio (4733, 4761, 6529-6539, 7280, 7295, 7524, 9400, 9751-9754)
+#     https://doa.alaska.gov/dof/charge_cards/resource/MCC_USBANK.pdf
+#     https://citi.com/tts/solutions/commercial-cards/assets/docs/govt/Merchant-Category-Codes.pdf
+#   - Checkout.com, aggiornato il 22/10/2025 (4813, 5531, 6050, 6532-6540): https://www.checkout.com/docs/resources/codes/merchant-category-codes
+#   - https://github.com/greggles/mcc-codes (codici vecchi, ancora presenti in estratti passati)
+#
+# =====================================================================
+# Agricoltura, artigiani, editoria
+# =====================================================================
+# 0742 veterinari
+0742 | Animali domestici | Veterinario
+# 0743 produttori di vino
+0743 | Spesa alimentare | Negozi alimentari
+# 0744 produttori di champagne
+0744 | Spesa alimentare | Negozi alimentari
+# 0763 cooperative agricole
+0763 | Spesa alimentare | Negozi alimentari
+# 0780 giardinieri, cura del verde
+0780 | Casa e bollette | Manutenzione
+# 1520 imprese edili
+1520 | Casa e bollette | Manutenzione
+# 1711 idraulici, riscaldamento, climatizzatori
+1711 | Casa e bollette | Manutenzione
+# 1731 elettricisti
+1731 | Casa e bollette | Manutenzione
+# 1740 muratori, piastrellisti, intonaci
+1740 | Casa e bollette | Manutenzione
+# 1750 falegnami
+1750 | Casa e bollette | Manutenzione
+# 1761 tetti e lattoneria
+1761 | Casa e bollette | Manutenzione
+# 1771 lavori in cemento
+1771 | Casa e bollette | Manutenzione
+# 1799 altri artigiani
+1799 | Casa e bollette | Manutenzione
+# 2741 editoria e stampa varia
+2741 | Abbonamenti | Giornali e riviste
+# 2791 composizione e lastre per stampa
+2791 | Acquisti vari | Altri negozi
+# 2842 prodotti per pulire e lucidare
+2842 | Casa e pulizia | Prodotti per la casa
+# =====================================================================
+# Compagnie aeree, autonoleggi e alberghi con un codice proprio (intervalli del manuale Visa)
+# =====================================================================
+# 3000-3350 singole compagnie aeree (3301 Wizz Air, 3306 Scoot...)
+3000-3350 | Viaggi | Voli
+# 3351-3500 singoli autonoleggi
+3351-3500 | Viaggi | Noleggio auto
+# 3501-3999 singole catene di alberghi
+3501-3999 | Viaggi | Alloggi
+# =====================================================================
+# Trasporti e viaggi
+# =====================================================================
+# 4011 ferrovie (merci)
+4011 | Trasporti | Treni e pullman
+# 4111 trasporto locale, metro, autobus, traghetti brevi
+4111 | Trasporti | Mezzi pubblici
+# 4112 ferrovie passeggeri
+4112 | Trasporti | Treni e pullman
+# 4119 ambulanze
+4119 | Salute | Visite ed esami
+# 4121 taxi, Uber, auto con conducente
+4121 | Trasporti | Taxi e noleggio
+# 4131 linee di autobus e pullman
+4131 | Trasporti | Treni e pullman
+# 4214 traslochi, autotrasporto, consegne locali
+4214 | Casa e bollette | Manutenzione
+# 4215 corrieri e spedizioni
+4215 | Acquisti vari | Altri negozi
+# 4225 deposito e magazzino
+4225 | Casa e bollette | Affitto
+# 4411 crociere e navi
+4411 | Viaggi | Traghetti e crociere
+# 4457 noleggio barche
+4457 | Viaggi | Attività e visite
+# 4468 porti turistici e nautica
+4468 | Viaggi | Attività e visite
+# 4511 compagnie aeree senza codice proprio
+4511 | Viaggi | Voli
+# 4582 aeroporti
+4582 | Viaggi | Voli
+# 4722 agenzie di viaggio e tour operator
+4722 | Viaggi | Agenzie e pacchetti
+# 4723 tour operator (solo Germania)
+4723 | Viaggi | Agenzie e pacchetti
+# 4733 biglietti di grandi attrazioni (Cina)
+4733 | Viaggi | Attività e visite
+# 4761 vendita telefonica di viaggi
+4761 | Viaggi | Agenzie e pacchetti
+# 4784 pedaggi di strade e ponti
+4784 | Trasporti | Pedaggi
+# 4789 altri servizi di trasporto
+4789 | Trasporti | Taxi e noleggio
+# =====================================================================
+# Telefono, internet, bollette
+# =====================================================================
+# 4812 negozi di telefonia
+4812 | Tecnologia | Telefoni e accessori
+# 4813 operatori telefonici (numero digitato)
+4813 | Casa e bollette | Internet e telefono
+# 4814 servizi telefonici, ricariche
+4814 | Casa e bollette | Internet e telefono
+# 4815 VisaPhone (vecchio)
+4815 | Casa e bollette | Internet e telefono
+# 4816 reti informatiche, hosting, servizi online
+4816 | Abbonamenti | Software e cloud
+# 4821 telegrafo
+4821 | Casa e bollette | Internet e telefono
+# 4829 trasferimento di denaro
+4829 | giroconto |
+# 4899 TV via cavo, satellite e streaming
+4899 | Abbonamenti | Video in streaming
+# 4900 luce, gas, acqua, rifiuti
+4900 | Casa e bollette | Luce e gas
+# =====================================================================
+# Forniture all'ingrosso
+# =====================================================================
+# 5013 ricambi auto all'ingrosso
+5013 | Trasporti | Manutenzione auto
+# 5021 mobili per ufficio
+5021 | Casa e pulizia | Arredamento
+# 5039 materiali da costruzione
+5039 | Casa e pulizia | Fai da te e giardino
+# 5044 fotocopiatrici, apparecchi per ufficio e foto
+5044 | Tecnologia | Elettronica
+# 5045 computer, periferiche, software
+5045 | Tecnologia | Elettronica
+# 5046 attrezzature commerciali
+5046 | Acquisti vari | Altri negozi
+# 5047 apparecchi medici, dentistici, ottici
+5047 | Salute | Farmacia
+# 5051 metalli
+5051 | Casa e pulizia | Fai da te e giardino
+# 5065 componenti elettrici
+5065 | Tecnologia | Elettronica
+# 5072 ferramenta all'ingrosso
+5072 | Casa e pulizia | Fai da te e giardino
+# 5074 idraulica e riscaldamento (materiali)
+5074 | Casa e pulizia | Fai da te e giardino
+# 5085 forniture industriali
+5085 | Casa e pulizia | Fai da te e giardino
+# 5094 pietre preziose, metalli, orologi
+5094 | Abbigliamento | Accessori e gioielli
+# 5099 beni durevoli vari
+5099 | Acquisti vari | Altri negozi
+# 5111 cancelleria e carta all'ingrosso
+5111 | Istruzione | Libri e materiale
+# 5122 farmaci e parafarmaci all'ingrosso
+5122 | Salute | Farmacia
+# 5131 tessuti e mercerie all'ingrosso
+5131 | Svago e cultura | Hobby
+# 5137 divise e abbigliamento da lavoro
+5137 | Abbigliamento | Vestiti
+# 5139 scarpe all'ingrosso
+5139 | Abbigliamento | Scarpe
+# 5169 prodotti chimici
+5169 | Casa e pulizia | Prodotti per la casa
+# 5172 prodotti petroliferi
+5172 | Trasporti | Carburante
+# 5192 libri, riviste e giornali all'ingrosso
+5192 | Svago e cultura | Libri
+# 5193 fiori e piante all'ingrosso
+5193 | Regali | Regali
+# 5198 vernici
+5198 | Casa e pulizia | Fai da te e giardino
+# 5199 beni non durevoli vari
+5199 | Acquisti vari | Altri negozi
+# =====================================================================
+# Casa e giardino, grandi superfici
+# =====================================================================
+# 5200 grandi magazzini del fai da te
+5200 | Casa e pulizia | Fai da te e giardino
+# 5211 legname e materiali edili
+5211 | Casa e pulizia | Fai da te e giardino
+# 5231 vetro, vernici, carta da parati
+5231 | Casa e pulizia | Fai da te e giardino
+# 5251 ferramenta
+5251 | Casa e pulizia | Fai da te e giardino
+# 5261 vivai e giardinaggio
+5261 | Casa e pulizia | Fai da te e giardino
+# 5262 marketplace online
+5262 | Acquisti vari | Acquisti online
+# 5271 case mobili
+5271 | Acquisti vari | Altri negozi
+# 5299 carburante dei club all'ingrosso
+5299 | Trasporti | Carburante
+# 5300 club all'ingrosso (Costco, Metro)
+5300 | Spesa alimentare | Supermercato
+# 5309 duty free
+5309 | Acquisti vari | Altri negozi
+# 5310 discount non alimentari
+5310 | Acquisti vari | Grandi magazzini
+# 5311 grandi magazzini
+5311 | Acquisti vari | Grandi magazzini
+# 5331 negozi di casalinghi e articoli vari
+5331 | Casa e pulizia | Prodotti per la casa
+# 5398 grandi aziende all'ingrosso (Cina)
+5398 | Acquisti vari | Grandi magazzini
+# 5399 merci varie
+5399 | Acquisti vari | Altri negozi
+# =====================================================================
+# Alimentari
+# =====================================================================
+# 5411 supermercati e alimentari
+5411 | Spesa alimentare | Supermercato
+# 5422 macellerie e surgelati
+5422 | Spesa alimentare | Negozi alimentari
+# 5441 dolciumi e frutta secca
+5441 | Spesa alimentare | Negozi alimentari
+# 5451 latticini
+5451 | Spesa alimentare | Negozi alimentari
+# 5462 panifici
+5462 | Spesa alimentare | Negozi alimentari
+# 5499 altri alimentari, minimarket, specialità
+5499 | Spesa alimentare | Negozi alimentari
+# =====================================================================
+# Auto, carburante
+# =====================================================================
+# 5511 concessionarie (nuovo e usato) e officine
+5511 | Trasporti | Manutenzione auto
+# 5521 concessionarie (solo usato)
+5521 | Trasporti | Manutenzione auto
+# 5531 articoli per auto e casa
+5531 | Trasporti | Manutenzione auto
+# 5532 gommisti
+5532 | Trasporti | Manutenzione auto
+# 5533 ricambi e accessori auto
+5533 | Trasporti | Manutenzione auto
+# 5541 distributori di carburante
+5541 | Trasporti | Carburante
+# 5542 distributori automatici di carburante
+5542 | Trasporti | Carburante
+# 5551 barche
+5551 | Svago e cultura | Hobby
+# 5552 ricarica di veicoli elettrici
+5552 | Trasporti | Ricarica elettrica
+# 5561 camper e rimorchi
+5561 | Trasporti | Manutenzione auto
+# 5571 motociclette
+5571 | Trasporti | Manutenzione auto
+# 5592 motorhome
+5592 | Trasporti | Manutenzione auto
+# 5598 motoslitte
+5598 | Trasporti | Manutenzione auto
+# 5599 altri veicoli
+5599 | Trasporti | Manutenzione auto
+# =====================================================================
+# Abbigliamento
+# =====================================================================
+# 5611 abbigliamento uomo
+5611 | Abbigliamento | Vestiti
+# 5621 abbigliamento donna
+5621 | Abbigliamento | Vestiti
+# 5631 accessori donna
+5631 | Abbigliamento | Accessori e gioielli
+# 5641 abbigliamento bambini
+5641 | Abbigliamento | Vestiti
+# 5651 abbigliamento per la famiglia
+5651 | Abbigliamento | Vestiti
+# 5655 abbigliamento sportivo
+5655 | Abbigliamento | Abbigliamento sportivo
+# 5661 scarpe
+5661 | Abbigliamento | Scarpe
+# 5681 pellicce
+5681 | Abbigliamento | Vestiti
+# 5691 abbigliamento uomo e donna
+5691 | Abbigliamento | Vestiti
+# 5697 sartorie e riparazioni
+5697 | Abbigliamento | Vestiti
+# 5698 parrucche
+5698 | Abbigliamento | Accessori e gioielli
+# 5699 altro abbigliamento
+5699 | Abbigliamento | Vestiti
+# =====================================================================
+# Arredamento, elettronica, musica
+# =====================================================================
+# 5712 mobili
+5712 | Casa e pulizia | Arredamento
+# 5713 pavimenti
+5713 | Casa e pulizia | Arredamento
+# 5714 tende e tappezzeria
+5714 | Casa e pulizia | Arredamento
+# 5715 bevande alcoliche all'ingrosso
+5715 | Spesa alimentare | Negozi alimentari
+# 5718 camini e stufe
+5718 | Casa e pulizia | Arredamento
+# 5719 casalinghi e complementi d'arredo
+5719 | Casa e pulizia | Prodotti per la casa
+# 5722 elettrodomestici
+5722 | Casa e pulizia | Elettrodomestici
+# 5723 armi e munizioni
+5723 | Svago e cultura | Hobby
+# 5732 elettronica
+5732 | Tecnologia | Elettronica
+# 5733 strumenti musicali
+5733 | Svago e cultura | Hobby
+# 5734 software
+5734 | Abbonamenti | Software e cloud
+# 5735 dischi e musica (anche iTunes)
+5735 | Abbonamenti | Musica e audio
+# =====================================================================
+# Ristoranti e beni digitali. In Italia i bar usano indifferentemente 5812, 5813 e 5814: la parola "bar" precisa la sottocategoria
+# =====================================================================
+# 5811 catering
+5811 | Ristoranti e bar | Ristoranti
+# 5812 ristoranti
+5812 | Ristoranti e bar | Ristoranti
+# 5813 bar, pub, discoteche
+5813 | Ristoranti e bar | Locali e pub
+# 5814 fast food
+5814 | Ristoranti e bar | Fast food
+# 5815 beni digitali: libri, film, musica
+5815 | Abbonamenti | Musica e audio
+# 5816 beni digitali: giochi
+5816 | Svago e cultura | Videogiochi
+# 5817 beni digitali: applicazioni
+5817 | Tecnologia | App e servizi digitali
+# 5818 beni digitali: grandi venditori (Apple, Google)
+5818 | Tecnologia | App e servizi digitali
+# 5832 antiquari (vecchio codice)
+5832 | Acquisti vari | Usato
+# =====================================================================
+# Farmacie e altri negozi
+# =====================================================================
+# 5912 farmacie
+5912 | Salute | Farmacia
+# 5921 birra, vino e liquori
+5921 | Spesa alimentare | Negozi alimentari
+# 5931 usato
+5931 | Acquisti vari | Usato
+# 5932 antiquari
+5932 | Acquisti vari | Usato
+# 5933 banchi dei pegni, compro oro
+5933 | Acquisti vari | Usato
+# 5935 demolitori
+5935 | Trasporti | Manutenzione auto
+# 5937 riproduzioni di antichità
+5937 | Acquisti vari | Usato
+# 5940 biciclette
+5940 | Trasporti | Bici e monopattini
+# 5941 articoli sportivi
+5941 | Abbigliamento | Abbigliamento sportivo
+# 5942 librerie
+5942 | Svago e cultura | Libri
+# 5943 cartolerie
+5943 | Istruzione | Libri e materiale
+# 5944 gioiellerie e orologerie
+5944 | Abbigliamento | Accessori e gioielli
+# 5945 giocattoli, giochi e hobby
+5945 | Svago e cultura | Hobby
+# 5946 macchine fotografiche
+5946 | Tecnologia | Elettronica
+# 5947 regali e souvenir
+5947 | Regali | Regali
+# 5948 borse e valigie
+5948 | Abbigliamento | Accessori e gioielli
+# 5949 mercerie e tessuti
+5949 | Svago e cultura | Hobby
+# 5950 cristalleria
+5950 | Casa e pulizia | Prodotti per la casa
+# 5960 vendita diretta di assicurazioni
+5960 | Trasporti | Assicurazione auto
+# 5961 vendita per corrispondenza (vecchio codice)
+5961 | Acquisti vari | Acquisti online
+# 5962 vendita diretta di viaggi
+5962 | Viaggi | Agenzie e pacchetti
+# 5963 vendita porta a porta
+5963 | Acquisti vari | Altri negozi
+# 5964 vendita da catalogo
+5964 | Acquisti vari | Acquisti online
+# 5965 catalogo e negozio
+5965 | Acquisti vari | Acquisti online
+# 5966 vendita telefonica (chiamate in uscita)
+5966 | Acquisti vari | Acquisti online
+# 5967 contenuti per adulti, vendita telefonica in entrata
+5967 | Abbonamenti | Altri abbonamenti
+# 5968 abbonamenti ricorrenti
+5968 | Abbonamenti | Altri abbonamenti
+# 5969 altra vendita diretta
+5969 | Acquisti vari | Acquisti online
+# 5970 belle arti e artigianato
+5970 | Svago e cultura | Hobby
+# 5971 gallerie d'arte
+5971 | Svago e cultura | Hobby
+# 5972 francobolli e monete
+5972 | Svago e cultura | Hobby
+# 5973 articoli religiosi
+5973 | Acquisti vari | Altri negozi
+# 5974 timbri
+5974 | Acquisti vari | Altri negozi
+# 5975 apparecchi acustici
+5975 | Salute | Visite ed esami
+# 5976 ortopedia e protesi
+5976 | Salute | Farmacia
+# 5977 profumerie e cosmetici
+5977 | Cura personale | Profumeria e cosmetici
+# 5978 macchine per scrivere
+5978 | Tecnologia | Elettronica
+# 5983 gasolio da riscaldamento, legna, GPL
+5983 | Casa e bollette | Luce e gas
+# 5992 fioristi
+5992 | Regali | Regali
+# 5993 tabaccherie
+5993 | Acquisti vari | Tabaccheria
+# 5994 edicole
+5994 | Abbonamenti | Giornali e riviste
+# 5995 negozi per animali
+5995 | Animali domestici | Cibo e accessori
+# 5996 piscine (vendita)
+5996 | Casa e pulizia | Fai da te e giardino
+# 5997 rasoi elettrici
+5997 | Cura personale | Igiene personale
+# 5998 tende da sole e da campeggio
+5998 | Casa e pulizia | Fai da te e giardino
+# 5999 altri negozi specializzati
+5999 | Acquisti vari | Altri negozi
+# =====================================================================
+# Banche, contanti, ricariche, investimenti. 6012 e 6051 sono usati anche da chi vende criptovalute: se l'esercente è nell'archivio decide lui
+# =====================================================================
+# 6010 contanti allo sportello di una banca
+6010 | giroconto |
+# 6011 contanti allo sportello automatico
+6011 | giroconto |
+# 6012 istituti finanziari: ricariche, prodotti, rimborso di debiti
+6012 | giroconto |
+# 6050 quasi contante, istituti finanziari
+6050 | giroconto |
+# 6051 quasi contante: valuta estera, criptovalute, ricariche di portafogli
+6051 | giroconto |
+# 6211 broker e intermediari di titoli
+6211 | investimento |
+# 6300 assicurazioni
+6300 | Trasporti | Assicurazione auto
+# 6381 premi assicurativi (vecchio codice)
+6381 | Trasporti | Assicurazione auto
+# 6399 altre assicurazioni (vecchio codice)
+6399 | Trasporti | Assicurazione auto
+# 6513 agenti immobiliari e affitti
+6513 | Casa e bollette | Affitto
+# 6529 ricarica a distanza di valore, istituti finanziari
+6529 | giroconto |
+# 6530 ricarica a distanza di valore, esercenti
+6530 | giroconto |
+# 6531 trasferimento di denaro per un acquisto
+6531 | giroconto |
+# 6532 accredito da istituto finanziario
+6532 | giroconto |
+# 6533 accredito da esercente
+6533 | giroconto |
+# 6534 trasferimento di denaro, istituti finanziari
+6534 | giroconto |
+# 6535 acquisto di valore, istituti finanziari
+6535 | giroconto |
+# 6536 MoneySend nello stesso paese
+6536 | giroconto |
+# 6537 MoneySend tra paesi
+6537 | giroconto |
+# 6538 finanziamento di MoneySend
+6538 | giroconto |
+# 6539 finanziamento (non MoneySend)
+6539 | giroconto |
+# 6540 carico di carte prepagate e portafogli
+6540 | giroconto |
+# 6611 pagamenti in eccesso
+6611 | Altro |
+# 6760 buoni di risparmio (USA)
+6760 | investimento |
+# =====================================================================
+# Alloggi
+# =====================================================================
+# 7011 alberghi, residence, prenotazioni
+7011 | Viaggi | Alloggi
+# 7012 multiproprietà
+7012 | Viaggi | Alloggi
+# 7013 agenti immobiliari (Cina)
+7013 | Casa e bollette | Affitto
+# 7032 campi estivi e sportivi
+7032 | Viaggi | Attività e visite
+# 7033 campeggi
+7033 | Viaggi | Alloggi
+# =====================================================================
+# Servizi alla persona e alla casa
+# =====================================================================
+# 7210 lavanderie e pulizia di indumenti
+7210 | Casa e pulizia | Lavanderia
+# 7211 lavanderie
+7211 | Casa e pulizia | Lavanderia
+# 7216 lavaggio a secco
+7216 | Casa e pulizia | Lavanderia
+# 7217 pulizia di tappeti e divani
+7217 | Casa e bollette | Manutenzione
+# 7221 studi fotografici
+7221 | Acquisti vari | Altri negozi
+# 7230 parrucchieri, barbieri, estetica
+7230 | Cura personale | Parrucchiere e barbiere
+# 7251 calzolai
+7251 | Abbigliamento | Scarpe
+# 7261 pompe funebri
+7261 | Acquisti vari | Altri negozi
+# 7273 incontri
+7273 | Abbonamenti | Altri abbonamenti
+# 7276 dichiarazione dei redditi
+7276 | Tasse e imposte | Pratiche e certificati
+# 7277 consulenza familiare e personale
+7277 | Salute | Psicologo
+# 7278 gruppi di acquisto
+7278 | Acquisti vari | Acquisti online
+# 7280 fondi personali dei pazienti in ospedale
+7280 | Salute | Visite ed esami
+# 7295 baby-sitter, aiuto domestico
+7295 | Istruzione | Scuola e università
+# 7296 noleggio di abiti
+7296 | Abbigliamento | Vestiti
+# 7297 massaggi
+7297 | Cura personale | Estetica e benessere
+# 7298 centri benessere
+7298 | Cura personale | Estetica e benessere
+# 7299 altri servizi alla persona
+7299 | Acquisti vari | Altri negozi
+# =====================================================================
+# Servizi alle imprese usati anche dai privati
+# =====================================================================
+# 7311 pubblicità
+7311 | Tecnologia | App e servizi digitali
+# 7321 informazioni creditizie
+7321 | Commissioni bancarie | Commissioni
+# 7322 recupero crediti
+7322 | Altro |
+# 7332 copisterie (vecchio codice)
+7332 | Acquisti vari | Altri negozi
+# 7333 fotografia, arte e grafica commerciale
+7333 | Acquisti vari | Altri negozi
+# 7338 copisterie
+7338 | Acquisti vari | Altri negozi
+# 7339 segreteria
+7339 | Acquisti vari | Altri negozi
+# 7342 disinfestazione
+7342 | Casa e bollette | Manutenzione
+# 7349 pulizie
+7349 | Casa e bollette | Manutenzione
+# 7361 agenzie per il lavoro
+7361 | Altro |
+# 7372 programmazione, elaborazione dati
+7372 | Abbonamenti | Software e cloud
+# 7375 banche dati
+7375 | Abbonamenti | Software e cloud
+# 7379 assistenza e riparazione di computer
+7379 | Tecnologia | Riparazioni
+# 7392 consulenza
+7392 | Tasse e imposte | Pratiche e certificati
+# 7393 vigilanza e allarmi
+7393 | Casa e bollette | Manutenzione
+# 7394 noleggio di attrezzi e mobili
+7394 | Casa e pulizia | Fai da te e giardino
+# 7395 sviluppo e stampa di foto
+7395 | Acquisti vari | Altri negozi
+# 7399 altri servizi
+7399 | Acquisti vari | Altri negozi
+# =====================================================================
+# Auto: noleggio, parcheggi, riparazioni
+# =====================================================================
+# 7511 aree di sosta per camion
+7511 | Trasporti | Carburante
+# 7512 autonoleggio
+7512 | Viaggi | Noleggio auto
+# 7513 noleggio di furgoni
+7513 | Viaggi | Noleggio auto
+# 7519 noleggio di camper
+7519 | Viaggi | Noleggio auto
+# 7523 parcheggi, parchimetri, garage
+7523 | Trasporti | Parcheggi
+# 7524 parcheggi a pagamento rapido
+7524 | Trasporti | Parcheggi
+# 7531 carrozzerie
+7531 | Trasporti | Manutenzione auto
+# 7534 riparazione di gomme
+7534 | Trasporti | Manutenzione auto
+# 7535 verniciatura auto
+7535 | Trasporti | Manutenzione auto
+# 7538 officine
+7538 | Trasporti | Manutenzione auto
+# 7542 autolavaggi
+7542 | Trasporti | Manutenzione auto
+# 7549 soccorso stradale
+7549 | Trasporti | Manutenzione auto
+# =====================================================================
+# Riparazioni
+# =====================================================================
+# 7622 riparazione di elettronica
+7622 | Tecnologia | Riparazioni
+# 7623 riparazione di climatizzatori e frigoriferi
+7623 | Casa e bollette | Manutenzione
+# 7629 riparazione di piccoli elettrodomestici
+7629 | Casa e pulizia | Elettrodomestici
+# 7631 riparazione di orologi e gioielli
+7631 | Abbigliamento | Accessori e gioielli
+# 7641 riparazione di mobili
+7641 | Casa e pulizia | Arredamento
+# 7692 saldatura
+7692 | Casa e bollette | Manutenzione
+# 7699 altre riparazioni
+7699 | Casa e bollette | Manutenzione
+# =====================================================================
+# Svago
+# =====================================================================
+# 7800 lotterie di stato (USA)
+7800 | Svago e cultura | Giochi e scommesse
+# 7801 casinò online autorizzati (USA)
+7801 | Svago e cultura | Giochi e scommesse
+# 7802 scommesse ippiche (USA)
+7802 | Svago e cultura | Giochi e scommesse
+# 7829 produzione e distribuzione di film
+7829 | Abbonamenti | Video in streaming
+# 7832 cinema
+7832 | Svago e cultura | Cinema e teatro
+# 7833 cinema a pagamento rapido
+7833 | Svago e cultura | Cinema e teatro
+# 7841 noleggio di film
+7841 | Abbonamenti | Video in streaming
+# 7911 sale e scuole di ballo
+7911 | Svago e cultura | Sport e palestra
+# 7922 biglietterie e teatri
+7922 | Svago e cultura | Concerti ed eventi
+# 7929 gruppi musicali e spettacoli
+7929 | Svago e cultura | Concerti ed eventi
+# 7932 biliardo
+7932 | Svago e cultura | Hobby
+# 7933 bowling
+7933 | Svago e cultura | Hobby
+# 7941 società sportive, stadi, eventi sportivi
+7941 | Svago e cultura | Sport e palestra
+# 7991 attrazioni turistiche, mostre, musei
+7991 | Svago e cultura | Musei e mostre
+# 7992 campi da golf
+7992 | Svago e cultura | Sport e palestra
+# 7993 videogiochi (forniture)
+7993 | Svago e cultura | Videogiochi
+# 7994 sale giochi
+7994 | Svago e cultura | Videogiochi
+# 7995 scommesse, lotterie, casinò
+7995 | Svago e cultura | Giochi e scommesse
+# 7996 parchi di divertimento, circhi
+7996 | Viaggi | Attività e visite
+# 7997 palestre, circoli e club sportivi
+7997 | Svago e cultura | Sport e palestra
+# 7998 acquari e zoo
+7998 | Viaggi | Attività e visite
+# 7999 altre attività ricreative (piscine, sci)
+7999 | Svago e cultura | Sport e palestra
+# =====================================================================
+# Salute
+# =====================================================================
+# 8011 medici
+8011 | Salute | Visite ed esami
+# 8021 dentisti
+8021 | Salute | Dentista
+# 8031 osteopati
+8031 | Salute | Visite ed esami
+# 8041 chiropratici
+8041 | Salute | Visite ed esami
+# 8042 optometristi e oculisti
+8042 | Salute | Ottica
+# 8043 ottici
+8043 | Salute | Ottica
+# 8044 ottici (vecchio codice)
+8044 | Salute | Ottica
+# 8049 podologi
+8049 | Salute | Visite ed esami
+# 8050 assistenza infermieristica, case di riposo
+8050 | Salute | Visite ed esami
+# 8062 ospedali
+8062 | Salute | Visite ed esami
+# 8071 laboratori di analisi
+8071 | Salute | Visite ed esami
+# 8099 altri servizi medici
+8099 | Salute | Visite ed esami
+# =====================================================================
+# Professionisti, scuole, associazioni
+# =====================================================================
+# 8111 avvocati e notai
+8111 | Tasse e imposte | Pratiche e certificati
+# 8211 scuole elementari e medie
+8211 | Istruzione | Scuola e università
+# 8220 università
+8220 | Istruzione | Scuola e università
+# 8241 corsi per corrispondenza
+8241 | Istruzione | Corsi e formazione
+# 8244 scuole commerciali
+8244 | Istruzione | Corsi e formazione
+# 8249 scuole professionali
+8249 | Istruzione | Corsi e formazione
+# 8299 altri corsi (lingue, guida, musica)
+8299 | Istruzione | Corsi e formazione
+# 8351 asili e baby-sitter
+8351 | Istruzione | Scuola e università
+# 8398 beneficenza
+8398 | Regali | Donazioni
+# 8641 associazioni civiche
+8641 | Abbonamenti | Altri abbonamenti
+# 8651 partiti politici
+8651 | Regali | Donazioni
+# 8661 enti religiosi
+8661 | Regali | Donazioni
+# 8675 automobile club
+8675 | Trasporti | Manutenzione auto
+# 8699 altre associazioni
+8699 | Abbonamenti | Altri abbonamenti
+# 8734 laboratori di prova
+8734 | Acquisti vari | Altri negozi
+# 8743 laboratori di prova (variante)
+8743 | Acquisti vari | Altri negozi
+# 8911 architetti, ingegneri, geometri
+8911 | Tasse e imposte | Pratiche e certificati
+# 8912 ristrutturazione e arredo (Cina)
+8912 | Casa e bollette | Manutenzione
+# 8931 commercialisti
+8931 | Tasse e imposte | Pratiche e certificati
+# 8999 altri professionisti
+8999 | Tasse e imposte | Pratiche e certificati
+# =====================================================================
+# Enti pubblici
+# =====================================================================
+# 9034 acquisti elettronici (sperimentale)
+9034 | Altro |
+# 9211 spese giudiziarie, alimenti
+9211 | Tasse e imposte | Pratiche e certificati
+# 9222 multe
+9222 | Tasse e imposte | Multe
+# 9223 cauzioni
+9223 | Tasse e imposte | Multe
+# 9311 tasse
+9311 | Tasse e imposte | Imposte
+# 9399 servizi pubblici (certificati, pagoPA)
+9399 | Tasse e imposte | Pratiche e certificati
+# 9400 diritti consolari
+9400 | Tasse e imposte | Pratiche e certificati
+# 9401 acquisti elettronici (sperimentale)
+9401 | Altro |
+# 9402 poste
+9402 | Acquisti vari | Altri negozi
+# 9405 agenzie federali (USA)
+9405 | Tasse e imposte | Pratiche e certificati
+# 9406 lotterie di stato (fuori dagli USA)
+9406 | Svago e cultura | Giochi e scommesse
+# 9411 rate di prestiti pubblici
+9411 | Altro |
+# =====================================================================
+# Codici di servizio dei circuiti
+# =====================================================================
+# 9700 servizio automatico Visa
+9700 | Altro |
+# 9701 servizio credenziali Visa
+9701 | Altro |
+# 9702 servizi di emergenza Visa
+9702 | Altro |
+# 9751 supermercati (Regno Unito)
+9751 | Spesa alimentare | Supermercato
+# 9752 distributori di carburante (Regno Unito)
+9752 | Trasporti | Carburante
+# 9753 elettronica e mobili (rateale)
+9753 | Tecnologia | Elettronica
+# 9754 scommesse ippiche e lotterie
+9754 | Svago e cultura | Giochi e scommesse
+# 9950 acquisti interni a un'azienda
+9950 | Altro |
+# =====================================================================
+# Rete di sicurezza per i codici non elencati: intervalli ufficiali ISO 18245. Vale sempre prima il codice esatto, poi l'intervallo più stretto
+# =====================================================================
+# 0700-0999 servizi agricoli
+0700-0999 | Spesa alimentare | Negozi alimentari
+# 1500-2999 servizi a contratto
+1500-2999 | Casa e bollette | Manutenzione
+# 4000-4799 trasporti
+4000-4799 | Trasporti | Mezzi pubblici
+# 4800-4999 utenze
+4800-4999 | Casa e bollette | Internet e telefono
+# 5000-5599 negozi
+5000-5599 | Acquisti vari | Altri negozi
+# 5600-5699 negozi di abbigliamento
+5600-5699 | Abbigliamento | Vestiti
+# 5700-5999 negozi vari
+5700-5999 | Acquisti vari | Altri negozi
+# 7300-7529 servizi alle imprese
+7300-7529 | Acquisti vari | Altri negozi
+# 7530-7799 riparazioni
+7530-7799 | Casa e bollette | Manutenzione
+# 7800-7999 svago
+7800-7999 | Svago e cultura | Hobby
+# 8000-8099 servizi sanitari
+8000-8099 | Salute | Visite ed esami
+# 8100-8199 servizi legali
+8100-8199 | Tasse e imposte | Pratiche e certificati
+# 8200-8349 istruzione
+8200-8349 | Istruzione | Corsi e formazione
+# 8600-8699 associazioni
+8600-8699 | Abbonamenti | Altri abbonamenti
+# 9200-9402 servizi pubblici
+9200-9402 | Tasse e imposte | Pratiche e certificati

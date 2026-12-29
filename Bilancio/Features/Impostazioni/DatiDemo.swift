@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SwiftData
 
@@ -17,6 +18,7 @@ enum DatiDemo {
         // le tabelle sotto usano i nomi italiani; le categorie sono salvate nella lingua del telefono
         func categoria(_ nome: String) -> Categoria? { categorie[nome] ?? categorie[DatiIniziali.localizzato(nome)] }
         let contanti = DatiIniziali.contoContanti(in: context)
+        contanti.saldoInizialeData = nil   // qui lo storico è stato vissuto dentro l'app
         let tipiDemo: [String: TipoConto] = ["Conto corrente": .corrente, "Conto online": .corrente, "Conto digitale": .corrente,
                                              "Conto deposito": .remunerato, "Carta di credito": .carta]
         // nome italiano del conto demo → nome salvato (lingua del telefono): è la chiave di `conti` e `saldi`
@@ -39,9 +41,20 @@ enum DatiDemo {
         conto("Conto deposito").tassoAnnuo = 2.0
         var saldi = Dictionary(saldiIniziali.map { (nomeLocale($0.key), $0.value) }, uniquingKeysWith: +)
 
-        // Budget
-        for (nome, budget) in [("Spesa alimentare", 350.0), ("Ristoranti e bar", 150), ("Trasporti", 100), ("Svago e cultura", 60), ("Abbigliamento", 80)] {
+        // conti collegati a una banca finta; la carta di credito no: il suo estratto arriva a fine mese
+        let banca = ConnessioneBanca(banca: "Banca demo", sessionId: "demo", scadenza: oggi.aggiungendo(giorni: 150))
+        banca.ultimaSync = oggi
+        for nome in ["Conto corrente", "Conto online", "Conto digitale", "Conto deposito"] {
+            conto(nome).ebAccountUid = "demo-" + nome
+            conto(nome).ultimaSync = oggi
+            banca.accountUids.append("demo-" + nome)
+        }
+        context.insert(banca)
+
+        // due budget scritti a mano; gli altri li propone l'app
+        for (nome, budget) in [("Ristoranti e bar", 150.0), ("Svago e cultura", 60)] {
             categoria(nome)?.budgetMensile = budget
+            categoria(nome)?.budgetAutomatico = false
         }
         if UserDefaults.standard.double(forKey: "cambio.CHF") == 0 { Portafoglio.salvaCambio("CHF", 1.07) }
 
@@ -50,10 +63,14 @@ enum DatiDemo {
         var contatore = 0
         var spesaCarta = Array(repeating: 0.0, count: 12)
         var k = 0
+        let schedario = Schedario(context)
         @discardableResult
         func mov(_ data: Date, _ importo: Double, _ tipo: TipoMovimento, _ titolo: String, _ nomeConto: String,
                  _ nomeCategoria: String? = nil, origine: Origine = .banca, descrizione: String? = nil, ricorrenza: Ricorrenza? = nil) -> Movimento {
             let m = Movimento(data: data, importo: importo.centesimi, tipo: tipo, titolo: titolo, origine: origine, stato: .confermato)
+            // gli acquisti di questo mese con la carta non si vedono finché non esce l'estratto
+            let carta = nomeLocale(nomeConto) == nomeLocale("Carta di credito")
+            if origine == .banca, carta, tipo == .spesa, data >= meseCorrente { return m }
             context.insert(m)
             m.conto = conto(nomeConto)
             m.categoria = nomeCategoria.flatMap { categoria($0) }
@@ -61,12 +78,15 @@ enum DatiDemo {
             m.descrizioneOriginale = descrizione ?? titolo.uppercased()
             if origine == .banca {
                 contatore += 1
-                m.idEsterno = "demo-\(contatore)"
+                m.idEsterno = (carta ? (tipo == .giroconto ? Abbinamento.prefissoSaldoCarta : "file:") : "") + "demo-\(contatore)"   // la carta arriva da estratto
+                let s = Classificatore.suggerisci(DatiMovimento(descrizione: m.descrizioneOriginale, importo: m.importo), con: schedario)
+                m.chiave = s.chiave
+                m.fonte = s.fonte
+                if s.categoria?.persistentModelID == m.categoria?.persistentModelID { m.sottocategoria = s.sottocategoria }
+                else if m.categoria != nil { m.fonte = .regola }
             }
-            // da confermare: le proposte ricorrenti del mese e gli ultimi giorni
-            if (origine == .ricorrente && data >= meseCorrente) || data >= oggi.aggiungendo(giorni: -3) { m.stato = .daConfermare }
             saldi[nomeLocale(nomeConto), default: 0] += m.importo
-            if nomeLocale(nomeConto) == nomeLocale("Carta di credito"), tipo == .spesa { spesaCarta[k] -= m.importo }
+            if carta, tipo == .spesa { spesaCarta[k] -= m.importo }
             return m
         }
         func giroconto(_ data: Date, _ importo: Double, da: String, a: String, _ titolo: String) {
@@ -74,26 +94,22 @@ enum DatiDemo {
             mov(data, importo, .giroconto, titolo, a, origine: a == "Contanti" ? .manuale : .banca)
         }
 
-        // MARK: Ricorrenze
-
-        func ricorrenza(_ nome: String, _ importo: Double, _ tipo: TipoMovimento, giorno: Int, _ nomeConto: String, _ nomeCategoria: String) -> Ricorrenza {
-            let r = Ricorrenza(nome: nome, importo: importo, tipo: tipo, giorno: giorno)
-            context.insert(r)
-            r.conto = conto(nomeConto)
-            r.categoria = categoria(nomeCategoria)
-            r.ultimaGenerazione = meseCorrente
-            return r
-        }
-        let ricorrenze = [
-            ricorrenza(String(localized: "Stipendio"), 2_650, .entrata, giorno: 27, "Conto corrente", "Stipendio"),
-            ricorrenza(String(localized: "Affitto"), -750, .spesa, giorno: 1, "Conto corrente", "Casa e bollette"),
-            ricorrenza(String(localized: "Abbonamento ATM", comment: "abbonamento mensile ai mezzi pubblici di Milano (ATM)"), -39, .spesa, giorno: 3, "Conto corrente", "Trasporti"),
-            ricorrenza("Spotify", -11.99, .spesa, giorno: 8, "Conto digitale", "Abbonamenti"),
-            ricorrenza("Fastweb", -27.95, .spesa, giorno: 10, "Conto corrente", "Casa e bollette"),
-            ricorrenza("Netflix", -13.99, .spesa, giorno: 12, "Carta di credito", "Abbonamenti"),
-            ricorrenza("Iliad", -9.99, .spesa, giorno: 15, "Conto corrente", "Casa e bollette"),
-            ricorrenza("iCloud+", -2.99, .spesa, giorno: 20, "Carta di credito", "Abbonamenti"),
+        // Pagamenti fissi: l'app li riconosce da sola (`Ricorrenti`). Uno solo è scritto a mano.
+        let fissi: [(nome: String, importo: Double, tipo: TipoMovimento, giorno: Int, conto: String, categoria: String, descrizione: String)] = [
+            ("Acme Italia", 2_650, .entrata, 27, "Conto corrente", "Stipendio", "BONIFICO DA ACME ITALIA SRL STIPENDIO"),
+            (String(localized: "Affitto"), -750, .spesa, 1, "Conto corrente", "Casa e bollette", "BONIFICO A BIANCHI GIOVANNA AFFITTO"),
+            ("ATM Milano", -39, .spesa, 3, "Conto corrente", "Trasporti", "ATM MILANO"),
+            ("Spotify", -11.99, .spesa, 8, "Conto digitale", "Abbonamenti", "SPOTIFY"),
+            ("Fastweb", -27.95, .spesa, 10, "Conto corrente", "Casa e bollette", "SDD FASTWEB SPA"),
+            ("Netflix", -12.99, .spesa, 12, "Conto digitale", "Abbonamenti", "NETFLIX.COM"),
+            ("ho. Mobile", -6.99, .spesa, 15, "Conto corrente", "Casa e bollette", "SDD HO MOBILE"),
+            ("Disney+", -8.99, .spesa, 20, "Carta di credito", "Abbonamenti", "DISNEY PLUS"),
         ]
+        let palestra = Ricorrenza(nome: String(localized: "Corso di nuoto"), importo: -45, tipo: .spesa, giorno: 7)
+        context.insert(palestra)
+        palestra.conto = contanti
+        palestra.categoria = categoria("Svago e cultura")
+        palestra.ultimaGenerazione = meseCorrente
 
         // MARK: Investimenti
 
@@ -103,12 +119,13 @@ enum DatiDemo {
             s.creatoIl = primoMese.aggiungendo(mesi: -6)
             return s
         }
-        func operazione(_ s: Strumento, _ data: Date, _ tipo: TipoOperazione, quote: Double = 0, prezzo: Double = 0, importo: Double, cambio: Double = 1, movimento: Movimento? = nil, nota: String = "") {
+        func operazione(_ s: Strumento, _ data: Date, _ tipo: TipoOperazione, quote: Double = 0, prezzo: Double = 0, importo: Double, cambio: Double = 1, movimento: Movimento? = nil, nota: String = "", natura: NaturaVersamento = .volontario) {
             let op = Operazione(data: data, tipo: tipo, quote: quote, prezzo: prezzo, importo: importo, cambioEUR: cambio)
             context.insert(op)
             op.strumento = s
             op.movimento = movimento
             op.nota = nota
+            op.natura = natura.rawValue
         }
 
         // ETF del PAC ETF: (strumento, ticker, prezzo attuale, quota del PAC in %)
@@ -141,8 +158,8 @@ enum DatiDemo {
         let fondoPensione = strumento(String(localized: "Fondo pensione – Linea crescita"), "", .fondoPensione, String(localized: "Fondo pensione"))
         fondoPensione.fondoPensioneItaliano = true
         let roboAdvisor = strumento(String(localized: "Robo-advisor – Portafoglio 5"), "", .gestione, "Robo-advisor")
-        let previdenzaCH = strumento(String(localized: "Previdenza 3a – Global 100", comment: "fondo del terzo pilastro svizzero (pilastro 3a)"), "", .fondoPensione,
-                                     String(localized: "Previdenza CH", comment: "previdenza svizzera"), valuta: "CHF")
+        let previdenzaCH = strumento(String(localized: "Fondo pensione in franchi"), "", .fondoPensione,
+                                     String(localized: "Fondo pensione"), valuta: "CHF")
         let prima = primoMese.aggiungendo(giorni: -1)
         operazione(fondoPensione, primoMese.aggiungendo(mesi: -30), .versamento, importo: 7_200, nota: String(localized: "Versamenti degli anni precedenti"))
         operazione(roboAdvisor, primoMese.aggiungendo(mesi: -6), .versamento, importo: 3_000, nota: String(localized: "Versamento iniziale"))
@@ -194,9 +211,17 @@ enum DatiDemo {
             s.totale = totale.centesimi
             s.testoOCR = (ocr + ["TOTALE EURO \(s.totale.formatted(.number.precision(.fractionLength(2)).locale(localeIT)))"]).joined(separator: "\n")
             let m = mov(data, -s.totale, .spesa, n.nome, nomeConto, "Spesa alimentare",
-                        origine: nomeConto == "Contanti" ? .scontrino : .banca,
+                        origine: nomeConto == "Contanti" || (nomeConto == "Carta di credito" && data >= meseCorrente) ? .scontrino : .banca,
                         descrizione: "PAGAMENTO POS \(n.nome.uppercased()) MILANO")
             s.movimento = m
+            // pagato con la carta questo mese: c'è lo scontrino, l'addebito arriverà con l'estratto
+            if m.conto == nil {
+                m.conto = conto(nomeConto)
+                m.categoria = categoria("Spesa alimentare")
+                m.sottocategoria = "Supermercato"
+                m.origine = .scontrino
+                m.stato = .daConfermare
+            }
         }
 
         // MARK: Mese per mese
@@ -214,12 +239,14 @@ enum DatiDemo {
             func aCaso() -> Date? { il(caso.intero(1, giorniNelMese)) }
 
             // ricorrenti
-            for r in ricorrenze {
-                guard let d = il(r.giorno, ora: 9) else { continue }
-                var importo = r.importo
-                if r.nome == String(localized: "Stipendio") { importo += caso.scegli([0, 0, 0, 85, 140.0]) }   // straordinari
-                mov(d, importo, r.tipo, r.nome, r.conto?.nome ?? "Conto corrente", r.categoria?.nome, origine: .ricorrente, ricorrenza: r)
+            for f in fissi {
+                guard let d = il(f.giorno, ora: 9) else { continue }
+                var importo = f.importo
+                if f.tipo == .entrata { importo += caso.scegli([0, 0, 0, 85, 140.0]) }   // straordinari
+                if f.nome == "Netflix", k >= 10 { importo -= 2 }   // rincaro negli ultimi due mesi
+                mov(d, importo, f.tipo, f.nome, f.conto, f.categoria, descrizione: f.descrizione)
             }
+            if let d = il(palestra.giorno, ora: 18) { mov(d, palestra.importo, .spesa, palestra.nome, "Contanti", "Svago e cultura", origine: .ricorrente, ricorrenza: palestra) }
             if numeroMese == 12, let d = il(18, ora: 9) { mov(d, 2_420, .entrata, String(localized: "Tredicesima", comment: "tredicesima mensilità dello stipendio, pagata a dicembre"), "Conto corrente", "Stipendio", descrizione: "ACCREDITO EMOLUMENTI TREDICESIMA") }
 
             // bollette
@@ -261,7 +288,8 @@ enum DatiDemo {
                 valoriFondi[2].1 += 100
             }
             if numeroMese % 3 == 0, let d = il(16, ora: 10) {
-                operazione(fondoPensione, d, .versamento, importo: 640, nota: String(localized: "TFR e contributi", comment: "TFR = trattamento di fine rapporto (liquidazione) versato al fondo pensione"))
+                operazione(fondoPensione, d, .versamento, importo: 440, natura: .tfr)
+                operazione(fondoPensione, d, .versamento, importo: 200, natura: .bustaPaga)
                 valoriFondi[0].1 += 640
             }
 
@@ -300,6 +328,9 @@ enum DatiDemo {
             if caso.probabilita(0.5), let d = aCaso() { mov(d, -caso.tra(15, 60), .spesa, "Amazon", "Conto online", "Altro", descrizione: "AMZN MKTP IT") }
             if numeroMese == 4, let d = il(9) { mov(d, 29.99, .entrata, String(localized: "Rimborso Amazon"), "Conto online", "Rimborsi", descrizione: "AMAZON REFUND") }
 
+            // un bar che incassa col nome del titolare: nessuno lo riconosce finché l'utente non lo dice
+            for _ in 0..<caso.intero(1, 3) { if let d = aCaso() { mov(d, -caso.tra(1.3, 6), .spesa, "Rossi Mario", "Conto digitale", "Altro", descrizione: "SUMUP *ROSSI MARIO") } }
+
             // una tantum
             if numeroMese == 5, let d = il(20) { mov(d, -129, .spesa, "Ryanair", "Carta di credito", "Viaggi") }
             if numeroMese == 7, let d = il(3) { mov(d, -380, .spesa, "Booking.com", "Carta di credito", "Viaggi") }
@@ -322,7 +353,31 @@ enum DatiDemo {
             }
         }
 
+        // cena divisa: tre amici, uno ha già ridato la sua parte
+        let cena = mov(oggi.aggiungendo(giorni: -9), -96, .spesa, "Trattoria Milanese", "Conto digitale", "Ristoranti e bar")
+        cena.quotaAltri = 72
+        Rimborsi.collega(mov(oggi.aggiungendo(giorni: -7), 24, .entrata, "Luca Verdi", "Conto digitale", "Altre entrate", descrizione: "BONIFICO DA LUCA VERDI CENA"), a: cena)
+        // un concerto mai ridato da più di un mese, e un bonifico che forse lo rimborsa
+        let concerto = mov(oggi.aggiungendo(giorni: -43), -110, .spesa, "TicketOne", "Carta di credito", "Svago e cultura")
+        concerto.quotaAltri = 55
+        Rimborsi.imposta(concerto, persone: "Anna")
+        mov(oggi.aggiungendo(giorni: -4), 50, .entrata, "Anna Neri", "Conto digitale", "Altre entrate", descrizione: "BONIFICO DA ANNA NERI")
+        // obiettivi: uno con un conto dedicato, uno che si riempie coi risparmi
+        for (i, (nome, importo, mesi)) in [(String(localized: "Fondo di emergenza"), 9_000.0, nil as Int?), (String(localized: "Viaggio in Giappone"), 2_800, 9)].enumerated() {
+            let o = Obiettivo(nome: nome, importo: importo)
+            context.insert(o)
+            o.ordine = i
+            o.icona = i == 0 ? "lifepreserver" : "airplane"
+            o.coloreHex = i == 0 ? "#EF4444" : "#2563EB"
+            o.creatoIl = primoMese.aggiungendo(mesi: 9)
+            o.scadenza = mesi.map { meseCorrente.aggiungendo(mesi: $0) }
+            if i == 0 { o.conto = conto("Conto deposito") }
+        }
+
         try? context.save()
+        Ricorrenti.aggiorna(in: context)
+        UserDefaults.standard.removeObject(forKey: "budget.mese")
+        Budget.aggiorna(in: context)
         Contabilita.aggiornaSnapshot(in: context)
         try? context.save()
     }
@@ -384,3 +439,4 @@ private final class CasoDemo: RandomNumberGenerator {
     func probabilita(_ p: Double) -> Bool { uniforme() < p }
     func scegli<T>(_ v: [T]) -> T { v[intero(0, v.count - 1)] }
 }
+#endif

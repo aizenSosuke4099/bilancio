@@ -14,6 +14,17 @@
         }
       }
     },
+    "Abbigliamento sportivo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sportswear"
+          }
+        }
+      }
+    },
     "Abbonamenti": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -22,6 +33,237 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subscriptions"
+          }
+        }
+      }
+    },
+    "Accentramento della liquidità": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash concentration"
+          }
+        }
+      }
+    },
+    "Accessori e gioielli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accessories and jewellery"
+          }
+        }
+      }
+    },
+    "Acqua": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water"
+          }
+        }
+      }
+    },
+    "Acquisti online": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online shopping"
+          }
+        }
+      }
+    },
+    "Acquisti vari": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shopping"
+          }
+        }
+      }
+    },
+    "Acquisto o vendita di valuta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currency purchase or sale"
+          }
+        }
+      }
+    },
+    "Addebito diretto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto SEPA": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SEPA direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto SEPA B2B": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SEPA B2B direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto dall'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto preautorizzato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-authorised direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto restituito dal creditore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct debit refunded by the creditor"
+          }
+        }
+      }
+    },
+    "Addebito diretto salvo buon fine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct debit subject to collection"
+          }
+        }
+      }
+    },
+    "Addebito diretto stornato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reversed direct debit"
+          }
+        }
+      }
+    },
+    "Addebito diretto una tantum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-off direct debit"
+          }
+        }
+      }
+    },
+    "Affitto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rent"
+          }
+        }
+      }
+    },
+    "Affitto, leasing o premio assicurativo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rent, lease or insurance premium"
+          }
+        }
+      }
+    },
+    "Agenzie e pacchetti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agencies and packages"
+          }
+        }
+      }
+    },
+    "Alcolici": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcohol"
+          }
+        }
+      }
+    },
+    "Alloggi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accommodation"
           }
         }
       }
@@ -38,6 +280,28 @@
         }
       }
     },
+    "Altri abbonamenti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other subscriptions"
+          }
+        }
+      }
+    },
+    "Altri negozi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other shops"
+          }
+        }
+      }
+    },
     "Altro": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -46,6 +310,578 @@
           "stringUnit": {
             "state": "translated",
             "value": "Other"
+          }
+        }
+      }
+    },
+    "Animali domestici": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pets"
+          }
+        }
+      }
+    },
+    "Apertura o chiusura del conto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account opening or closing"
+          }
+        }
+      }
+    },
+    "App e servizi digitali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps and digital services"
+          }
+        }
+      }
+    },
+    "Arredamento": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Furniture"
+          }
+        }
+      }
+    },
+    "Assegno": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cheque"
+          }
+        }
+      }
+    },
+    "Assegno circolare o vaglia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banker's draft or money order"
+          }
+        }
+      }
+    },
+    "Assegno versato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cheque deposited"
+          }
+        }
+      }
+    },
+    "Assicurazione auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car insurance"
+          }
+        }
+      }
+    },
+    "Assicurazione casa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home insurance"
+          }
+        }
+      }
+    },
+    "Assicurazione sanitaria": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health insurance"
+          }
+        }
+      }
+    },
+    "Assicurazione viaggio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel insurance"
+          }
+        }
+      }
+    },
+    "Assicurazione vita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Life insurance"
+          }
+        }
+      }
+    },
+    "Attività e visite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activities and tours"
+          }
+        }
+      }
+    },
+    "Aumento di capitale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capital increase"
+          }
+        }
+      }
+    },
+    "Bar e caffè": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cafés and bars"
+          }
+        }
+      }
+    },
+    "Bevande": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drinks"
+          }
+        }
+      }
+    },
+    "Bici e monopattini": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bikes and scooters"
+          }
+        }
+      }
+    },
+    "Bilanciamento automatico tra conti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic balancing between accounts"
+          }
+        }
+      }
+    },
+    "Bolletta del telefono": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phone bill"
+          }
+        }
+      }
+    },
+    "Bolletta della luce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Electricity bill"
+          }
+        }
+      }
+    },
+    "Bolletta di acqua o gas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water or gas bill"
+          }
+        }
+      }
+    },
+    "Bollettino bancario": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank payment slip"
+          }
+        }
+      }
+    },
+    "Bolli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp duties"
+          }
+        }
+      }
+    },
+    "Bollo auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car tax"
+          }
+        }
+      }
+    },
+    "Bollo sul dossier titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp duty on securities account"
+          }
+        }
+      }
+    },
+    "Bonifico annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled transfer"
+          }
+        }
+      }
+    },
+    "Bonifico estero in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing foreign transfer"
+          }
+        }
+      }
+    },
+    "Bonifico estero ricevuto e restituito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign transfer received and returned"
+          }
+        }
+      }
+    },
+    "Bonifico estero tornato indietro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign transfer returned"
+          }
+        }
+      }
+    },
+    "Bonifico in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing transfer"
+          }
+        }
+      }
+    },
+    "Bonifico istantaneo annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled instant transfer"
+          }
+        }
+      }
+    },
+    "Bonifico istantaneo in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing instant transfer"
+          }
+        }
+      }
+    },
+    "Bonifico istantaneo ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant transfer received"
+          }
+        }
+      }
+    },
+    "Bonifico istantaneo ricevuto e restituito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant transfer received and returned"
+          }
+        }
+      }
+    },
+    "Bonifico istantaneo tornato indietro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant transfer returned"
+          }
+        }
+      }
+    },
+    "Bonifico per detrazioni fiscali (ristrutturazioni)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer for tax deductions (home renovation)"
+          }
+        }
+      }
+    },
+    "Bonifico ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer received"
+          }
+        }
+      }
+    },
+    "Bonifico ricevuto dall'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign transfer received"
+          }
+        }
+      }
+    },
+    "Bonifico ricevuto e annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer received and cancelled"
+          }
+        }
+      }
+    },
+    "Bonifico ricevuto e restituito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer received and returned"
+          }
+        }
+      }
+    },
+    "Bonifico ripetitivo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standing order"
+          }
+        }
+      }
+    },
+    "Bonifico ripetitivo estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign standing order"
+          }
+        }
+      }
+    },
+    "Bonifico ripetitivo ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standing order received"
+          }
+        }
+      }
+    },
+    "Bonifico tornato indietro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer returned"
+          }
+        }
+      }
+    },
+    "Bonifico urgente in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing urgent transfer"
+          }
+        }
+      }
+    },
+    "Cambio tra valute": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currency exchange"
+          }
+        }
+      }
+    },
+    "Cambio valuta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currency exchange"
+          }
+        }
+      }
+    },
+    "Canone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fee"
+          }
+        }
+      }
+    },
+    "Canone del conto o della carta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account or card fee"
+          }
+        }
+      }
+    },
+    "Canone della cassetta di sicurezza": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safe deposit box fee"
+          }
+        }
+      }
+    },
+    "Carburante": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuel"
+          }
+        }
+      }
+    },
+    "Carne e pesce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meat and fish"
           }
         }
       }
@@ -74,6 +910,138 @@
         }
       }
     },
+    "Cashback e premi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cashback and rewards"
+          }
+        }
+      }
+    },
+    "Cashback o premio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cashback or reward"
+          }
+        }
+      }
+    },
+    "Cedola": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupon"
+          }
+        }
+      }
+    },
+    "Cedole e dividendi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coupons and dividends"
+          }
+        }
+      }
+    },
+    "Cena": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dinner"
+          }
+        }
+      }
+    },
+    "Cibo e accessori": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Food and supplies"
+          }
+        }
+      }
+    },
+    "Cinema e teatro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinema and theatre"
+          }
+        }
+      }
+    },
+    "Commissione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fee"
+          }
+        }
+      }
+    },
+    "Commissione di gestione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Management fee"
+          }
+        }
+      }
+    },
+    "Commissione di negoziazione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trading fee"
+          }
+        }
+      }
+    },
+    "Commissione sulla compravendita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trading fee"
+          }
+        }
+      }
+    },
+    "Commissioni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fees"
+          }
+        }
+      }
+    },
     "Commissioni bancarie": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -82,6 +1050,105 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bank fees"
+          }
+        }
+      }
+    },
+    "Commissioni restituite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded fees"
+          }
+        }
+      }
+    },
+    "Commissioni su fideiussioni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarantee fees"
+          }
+        }
+      }
+    },
+    "Commissioni sui titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities fees"
+          }
+        }
+      }
+    },
+    "Commissioni sulle operazioni estere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign transaction fees"
+          }
+        }
+      }
+    },
+    "Compravendita di titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities trade"
+          }
+        }
+      }
+    },
+    "Compravendita di titoli a termine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward securities trade"
+          }
+        }
+      }
+    },
+    "Concerti ed eventi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concerts and events"
+          }
+        }
+      }
+    },
+    "Condominio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Building fees"
+          }
+        }
+      }
+    },
+    "Consegna a domicilio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Food delivery"
           }
         }
       }
@@ -98,6 +1165,72 @@
         }
       }
     },
+    "Conto gioco": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaming account"
+          }
+        }
+      }
+    },
+    "Contributi previdenziali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Social security contributions"
+          }
+        }
+      }
+    },
+    "Correzione di un errore di scrittura": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correction of a posting error"
+          }
+        }
+      }
+    },
+    "Corsi e formazione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courses and training"
+          }
+        }
+      }
+    },
+    "Costo del cambio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exchange cost"
+          }
+        }
+      }
+    },
+    "Costo del libretto di assegni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chequebook cost"
+          }
+        }
+      }
+    },
     "Cura personale": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -106,6 +1239,457 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal care"
+          }
+        }
+      }
+    },
+    "Dentista": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dentist"
+          }
+        }
+      }
+    },
+    "Deposito a preavviso": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notice deposit"
+          }
+        }
+      }
+    },
+    "Deposito vincolato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed-term deposit"
+          }
+        }
+      }
+    },
+    "Derivati": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Derivatives"
+          }
+        }
+      }
+    },
+    "Diritti di custodia titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities custody fees"
+          }
+        }
+      }
+    },
+    "Disinvestimento": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Divestment"
+          }
+        }
+      }
+    },
+    "Dispensa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantry"
+          }
+        }
+      }
+    },
+    "Distribuzione di plusvalenze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capital gains distribution"
+          }
+        }
+      }
+    },
+    "Dividendi e cedole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividends and coupons"
+          }
+        }
+      }
+    },
+    "Dividendo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividend"
+          }
+        }
+      }
+    },
+    "Dividendo o cedola": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividend or coupon"
+          }
+        }
+      }
+    },
+    "Dolci e snack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sweets and snacks"
+          }
+        }
+      }
+    },
+    "Donazioni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Donations"
+          }
+        }
+      }
+    },
+    "Effetto o ricevuta bancaria": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bill or bank receipt"
+          }
+        }
+      }
+    },
+    "Elettrodomestici": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appliances"
+          }
+        }
+      }
+    },
+    "Elettronica": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Electronics"
+          }
+        }
+      }
+    },
+    "Estetica e benessere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beauty and wellness"
+          }
+        }
+      }
+    },
+    "Fai da te e giardino": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DIY and garden"
+          }
+        }
+      }
+    },
+    "Farmacia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pharmacy"
+          }
+        }
+      }
+    },
+    "Fast food": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast food"
+          }
+        }
+      }
+    },
+    "Fondo pensione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pension fund"
+          }
+        }
+      }
+    },
+    "Frutta e verdura": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fruit and vegetables"
+          }
+        }
+      }
+    },
+    "Gelaterie e pasticcerie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice cream and pastries"
+          }
+        }
+      }
+    },
+    "Giochi e scommesse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betting and lotteries"
+          }
+        }
+      }
+    },
+    "Giornali e riviste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "News and magazines"
+          }
+        }
+      }
+    },
+    "Giro tra conti (cash pooling)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer between accounts (cash pooling)"
+          }
+        }
+      }
+    },
+    "Giroconto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer between own accounts"
+          }
+        }
+      }
+    },
+    "Giroconto con un'altra banca": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer to own account at another bank"
+          }
+        }
+      }
+    },
+    "Giroconto nella stessa banca": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer to own account at the same bank"
+          }
+        }
+      }
+    },
+    "Grandi magazzini": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department stores"
+          }
+        }
+      }
+    },
+    "Hobby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hobbies"
+          }
+        }
+      }
+    },
+    "INPS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "INPS"
+          }
+        }
+      }
+    },
+    "Igiene personale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toiletries"
+          }
+        }
+      }
+    },
+    "Imposta di bollo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stamp duty"
+          }
+        }
+      }
+    },
+    "Imposte": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxes"
+          }
+        }
+      }
+    },
+    "Imposte e tasse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxes"
+          }
+        }
+      }
+    },
+    "Imposte rimborsate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded taxes"
+          }
+        }
+      }
+    },
+    "Incasso con addebito diretto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct debit collection"
+          }
+        }
+      }
+    },
+    "Interessi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest"
+          }
+        }
+      }
+    },
+    "Interessi del mutuo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mortgage interest"
+          }
+        }
+      }
+    },
+    "Interessi e competenze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest and charges"
           }
         }
       }
@@ -122,6 +1706,39 @@
         }
       }
     },
+    "Interessi passivi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest charged"
+          }
+        }
+      }
+    },
+    "Internet e telefono": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internet and phone"
+          }
+        }
+      }
+    },
+    "Investimento": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Investment"
+          }
+        }
+      }
+    },
     "Istruzione": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -130,6 +1747,666 @@
           "stringUnit": {
             "state": "translated",
             "value": "Education"
+          }
+        }
+      }
+    },
+    "Latticini e uova": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dairy and eggs"
+          }
+        }
+      }
+    },
+    "Lavanderia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laundry"
+          }
+        }
+      }
+    },
+    "Libri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books"
+          }
+        }
+      }
+    },
+    "Libri e materiale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Books and supplies"
+          }
+        }
+      }
+    },
+    "Locali e pub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pubs and clubs"
+          }
+        }
+      }
+    },
+    "Luce e gas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Electricity and gas"
+          }
+        }
+      }
+    },
+    "Manutenzione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenance"
+          }
+        }
+      }
+    },
+    "Manutenzione auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car maintenance"
+          }
+        }
+      }
+    },
+    "Materie prime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commodities"
+          }
+        }
+      }
+    },
+    "Mensa e distributori": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canteens and vending machines"
+          }
+        }
+      }
+    },
+    "Metalli preziosi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precious metals"
+          }
+        }
+      }
+    },
+    "Mezzi pubblici": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public transport"
+          }
+        }
+      }
+    },
+    "Multa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fine"
+          }
+        }
+      }
+    },
+    "Multe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fines"
+          }
+        }
+      }
+    },
+    "Musei e mostre": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Museums and exhibitions"
+          }
+        }
+      }
+    },
+    "Musica e audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music and audio"
+          }
+        }
+      }
+    },
+    "Mutuo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mortgage"
+          }
+        }
+      }
+    },
+    "Negozi alimentari": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Food shops"
+          }
+        }
+      }
+    },
+    "Noleggio auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Car rental"
+          }
+        }
+      }
+    },
+    "Operazione con carta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card transaction"
+          }
+        }
+      }
+    },
+    "Operazione societaria sui titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corporate action"
+          }
+        }
+      }
+    },
+    "Operazione su titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities transaction"
+          }
+        }
+      }
+    },
+    "Ottica": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eyewear"
+          }
+        }
+      }
+    },
+    "Pagamento": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment"
+          }
+        }
+      }
+    },
+    "Pagamento allo sportello automatico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ATM payment"
+          }
+        }
+      }
+    },
+    "Pagamento con carta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card payment"
+          }
+        }
+      }
+    },
+    "Pagamento con carta a chip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chip card payment"
+          }
+        }
+      }
+    },
+    "Pagamento con carta all'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card payment abroad"
+          }
+        }
+      }
+    },
+    "Pagamento con carta di credito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credit card payment"
+          }
+        }
+      }
+    },
+    "Pagamento con carta di debito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debit card payment"
+          }
+        }
+      }
+    },
+    "Pagamento di utenze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utility payment"
+          }
+        }
+      }
+    },
+    "Pane e cereali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bread, pasta and cereals"
+          }
+        }
+      }
+    },
+    "Parcheggi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parking"
+          }
+        }
+      }
+    },
+    "Parrucchiere e barbiere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hairdresser and barber"
+          }
+        }
+      }
+    },
+    "Pedaggi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tolls"
+          }
+        }
+      }
+    },
+    "Penali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penalties"
+          }
+        }
+      }
+    },
+    "Pensione": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pension"
+          }
+        }
+      }
+    },
+    "Pensione INPS": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "INPS pension"
+          }
+        }
+      }
+    },
+    "Pensioni e sussidi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensions and benefits"
+          }
+        }
+      }
+    },
+    "Pratiche e certificati": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paperwork and certificates"
+          }
+        }
+      }
+    },
+    "Prelievo con delega": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawal by proxy"
+          }
+        }
+      }
+    },
+    "Prelievo di contanti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash withdrawal"
+          }
+        }
+      }
+    },
+    "Prelievo di contanti all'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash withdrawal abroad"
+          }
+        }
+      }
+    },
+    "Prelievo di contanti allo sportello": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash withdrawal at the counter"
+          }
+        }
+      }
+    },
+    "Prelievo di contanti in filiale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash withdrawal at a branch"
+          }
+        }
+      }
+    },
+    "Prelievo di contanti presso altra banca": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash withdrawal at another bank"
+          }
+        }
+      }
+    },
+    "Prelievo di valuta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign cash withdrawal"
+          }
+        }
+      }
+    },
+    "Prestiti e rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loans and instalments"
+          }
+        }
+      }
+    },
+    "Prestito erogato (non è un reddito)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan paid out (not income)"
+          }
+        }
+      }
+    },
+    "Prestito ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan received"
+          }
+        }
+      }
+    },
+    "Prestito titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities lending"
+          }
+        }
+      }
+    },
+    "Prodotti per la casa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Household supplies"
+          }
+        }
+      }
+    },
+    "Profumeria e cosmetici": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfume and cosmetics"
+          }
+        }
+      }
+    },
+    "Psicologo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Therapist"
+          }
+        }
+      }
+    },
+    "Punti usati": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Points redeemed"
+          }
+        }
+      }
+    },
+    "Quota annuale della carta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual card fee"
+          }
+        }
+      }
+    },
+    "Rata del mutuo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mortgage payment"
+          }
+        }
+      }
+    },
+    "Rata del prestito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan payment"
+          }
+        }
+      }
+    },
+    "Rata di mutuo o prestito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mortgage or loan payment"
+          }
+        }
+      }
+    },
+    "Rata di un prestito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan payment"
           }
         }
       }
@@ -146,6 +2423,149 @@
         }
       }
     },
+    "Regali ricevuti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gifts received"
+          }
+        }
+      }
+    },
+    "Regalo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gift"
+          }
+        }
+      }
+    },
+    "Regalo ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gift received"
+          }
+        }
+      }
+    },
+    "Rettifica": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjustment"
+          }
+        }
+      }
+    },
+    "Rettifica del cambio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exchange rate adjustment"
+          }
+        }
+      }
+    },
+    "Rettifica dell'importo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount adjustment"
+          }
+        }
+      }
+    },
+    "Rettifica della valuta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value date adjustment"
+          }
+        }
+      }
+    },
+    "Ricarica": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top-up"
+          }
+        }
+      }
+    },
+    "Ricarica del conto gioco": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gaming account top-up"
+          }
+        }
+      }
+    },
+    "Ricarica elettrica": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EV charging"
+          }
+        }
+      }
+    },
+    "Ricevuta bancaria o MAV": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank receipt or payment slip"
+          }
+        }
+      }
+    },
+    "Rifiuti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waste collection"
+          }
+        }
+      }
+    },
+    "Riga di saldo (da scartare)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance row (to discard)"
+          }
+        }
+      }
+    },
     "Rimborsi": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -154,6 +2574,182 @@
           "stringUnit": {
             "state": "translated",
             "value": "Refunds"
+          }
+        }
+      }
+    },
+    "Rimborsi da negozi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunds from shops"
+          }
+        }
+      }
+    },
+    "Rimborsi da persone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid back by people"
+          }
+        }
+      }
+    },
+    "Rimborsi dal lavoro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work expenses paid back"
+          }
+        }
+      }
+    },
+    "Rimborsi fiscali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax refunds"
+          }
+        }
+      }
+    },
+    "Rimborso": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund"
+          }
+        }
+      }
+    },
+    "Rimborso da una persona": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money back from someone"
+          }
+        }
+      }
+    },
+    "Rimborso dal lavoro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work reimbursement"
+          }
+        }
+      }
+    },
+    "Rimborso del deposito a preavviso": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notice deposit repaid"
+          }
+        }
+      }
+    },
+    "Rimborso del deposito vincolato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed-term deposit repaid"
+          }
+        }
+      }
+    },
+    "Rimborso di imposte": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax refund"
+          }
+        }
+      }
+    },
+    "Rimborso di titoli o fondi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities or funds redeemed"
+          }
+        }
+      }
+    },
+    "Rimborso fiscale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax refund"
+          }
+        }
+      }
+    },
+    "Rimborso sulla carta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card refund"
+          }
+        }
+      }
+    },
+    "Riparazioni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repairs"
+          }
+        }
+      }
+    },
+    "Riporto titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities repo"
+          }
+        }
+      }
+    },
+    "Ristoranti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurants"
           }
         }
       }
@@ -170,6 +2766,61 @@
         }
       }
     },
+    "Ritenuta estera recuperata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign withholding tax recovered"
+          }
+        }
+      }
+    },
+    "Ritenuta fiscale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withholding tax"
+          }
+        }
+      }
+    },
+    "Ritenuta recuperata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withholding tax recovered"
+          }
+        }
+      }
+    },
+    "Ritiro di banconote estere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign banknotes collected"
+          }
+        }
+      }
+    },
+    "Saldo della carta di credito": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credit card payment"
+          }
+        }
+      }
+    },
     "Salute": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -178,6 +2829,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "Health"
+          }
+        }
+      }
+    },
+    "Scarpe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoes"
+          }
+        }
+      }
+    },
+    "Scuola e università": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "School and university"
+          }
+        }
+      }
+    },
+    "Software e cloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Software and cloud"
+          }
+        }
+      }
+    },
+    "Sottoscrizione di titoli o fondi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities or funds purchase"
+          }
+        }
+      }
+    },
+    "Spesa a domicilio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grocery delivery"
           }
         }
       }
@@ -194,6 +2900,61 @@
         }
       }
     },
+    "Spese bancarie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank charges"
+          }
+        }
+      }
+    },
+    "Spese bancarie restituite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded bank charges"
+          }
+        }
+      }
+    },
+    "Spese di custodia titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities custody charges"
+          }
+        }
+      }
+    },
+    "Spese sui titoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities charges"
+          }
+        }
+      }
+    },
+    "Sport e palestra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sport and gym"
+          }
+        }
+      }
+    },
     "Stipendio": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -202,6 +2963,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "Salary"
+          }
+        }
+      }
+    },
+    "Stipendio dall'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salary from abroad"
+          }
+        }
+      }
+    },
+    "Stipendio pagato (es. colf)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salary paid (e.g. housekeeper)"
+          }
+        }
+      }
+    },
+    "Stipendio pagato all'estero": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salary paid abroad"
+          }
+        }
+      }
+    },
+    "Storno": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reversal"
+          }
+        }
+      }
+    },
+    "Supermercato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supermarket"
+          }
+        }
+      }
+    },
+    "Surgelati e pronti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frozen and ready meals"
+          }
+        }
+      }
+    },
+    "Sussidio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benefit"
           }
         }
       }
@@ -218,14 +3056,24 @@
         }
       }
     },
-    "Tasse e commissioni": {
-      "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
+    "TARI": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Taxes & fees"
+            "value": "TARI (waste tax)"
+          }
+        }
+      }
+    },
+    "Tabaccheria": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tobacconist"
           }
         }
       }
@@ -242,6 +3090,17 @@
         }
       }
     },
+    "Taxi e noleggio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taxis and rentals"
+          }
+        }
+      }
+    },
     "Tecnologia": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -250,6 +3109,138 @@
           "stringUnit": {
             "state": "translated",
             "value": "Technology"
+          }
+        }
+      }
+    },
+    "Telefoni e accessori": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phones and accessories"
+          }
+        }
+      }
+    },
+    "Titoli in custodia (rimborsi, scadenze)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities in custody (redemptions, maturities)"
+          }
+        }
+      }
+    },
+    "Titoli scaduti o estratti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matured or drawn securities"
+          }
+        }
+      }
+    },
+    "Traghetti e crociere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ferries and cruises"
+          }
+        }
+      }
+    },
+    "Trasferimento": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer"
+          }
+        }
+      }
+    },
+    "Trasferimento automatico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic transfer"
+          }
+        }
+      }
+    },
+    "Trasferimento automatico ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic transfer received"
+          }
+        }
+      }
+    },
+    "Trasferimento interno in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing internal transfer"
+          }
+        }
+      }
+    },
+    "Trasferimento interno istantaneo in uscita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outgoing instant internal transfer"
+          }
+        }
+      }
+    },
+    "Trasferimento interno istantaneo ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant internal transfer received"
+          }
+        }
+      }
+    },
+    "Trasferimento interno ricevuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internal transfer received"
+          }
+        }
+      }
+    },
+    "Trasferimento tra conti propri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer between own accounts"
           }
         }
       }
@@ -266,6 +3257,182 @@
         }
       }
     },
+    "Treni e pullman": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trains and coaches"
+          }
+        }
+      }
+    },
+    "Usato": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Second-hand"
+          }
+        }
+      }
+    },
+    "Valori bollati": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenue stamps"
+          }
+        }
+      }
+    },
+    "Vendita": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sale"
+          }
+        }
+      }
+    },
+    "Vendite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sales"
+          }
+        }
+      }
+    },
+    "Versamento di assegni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cheque deposit"
+          }
+        }
+      }
+    },
+    "Versamento di assegni circolari": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Banker's draft deposit"
+          }
+        }
+      }
+    },
+    "Versamento di assegni postali": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postal cheque deposit"
+          }
+        }
+      }
+    },
+    "Versamento di banconote estere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign banknote deposit"
+          }
+        }
+      }
+    },
+    "Versamento di contanti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash deposit"
+          }
+        }
+      }
+    },
+    "Versamento di contanti allo sportello automatico": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ATM cash deposit"
+          }
+        }
+      }
+    },
+    "Versamento di contanti in filiale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash deposit at a branch"
+          }
+        }
+      }
+    },
+    "Versamento fatto da altri": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deposit made by others"
+          }
+        }
+      }
+    },
+    "Versamento misto di contanti e assegni": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixed cash and cheque deposit"
+          }
+        }
+      }
+    },
+    "Vestiti": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clothes"
+          }
+        }
+      }
+    },
+    "Veterinario": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vet"
+          }
+        }
+      }
+    },
     "Viaggi": {
       "comment": "Nome di categoria o conto creato al primo avvio (DatiIniziali.swift)",
       "extractionState": "manual",
@@ -274,6 +3441,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Travel"
+          }
+        }
+      }
+    },
+    "Video in streaming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video streaming"
+          }
+        }
+      }
+    },
+    "Videogiochi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video games"
+          }
+        }
+      }
+    },
+    "Visite ed esami": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appointments and tests"
+          }
+        }
+      }
+    },
+    "Voli": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flights"
           }
         }
       }

@@ -1,0 +1,352 @@
+# BILANCIO - operazioni bancarie: dal codice o dalla frase della banca al tipo di movimento. Versione del 28/12/2026.
+#
+# FORMATO (sette campi separati da " | "):   chiave | segno | tipo | Categoria | Sottocategoria | peso | nome leggibile
+#   LETTURA: dividere ogni riga su "|" e togliere gli spazi ai bordi di ogni campo (quando l'ultimo campo è vuoto la riga finisce con "|").
+#   chiave   ISO:DOMINIO-FAMIGLIA-SOTTOFAMIGLIA, ABI:XX oppure
+#            TESTO:frase, frase, frase (già normalizzate; ^ = inizio, = = tutta la descrizione ripulita)
+#   segno    D = addebito (importo negativo), A = accredito (importo positivo), * = tutti e due. La riga vale solo se il segno è quello.
+#   tipo     spesa, entrata, giroconto, investimento; "-" = il codice non basta, decide la descrizione (e il segno)
+#   peso     decide  = si prova PRIMA di esercenti, MCC e parole di mestiere
+#            indizio = si usa solo se nient'altro ha deciso
+#            + verifica = la frase da sola non prova che i soldi restino dell'utente ("trasferimento a …", "ricarica carta"): è un giroconto
+#              solo se l'altro conto è davvero nell'app, altrimenti resta una spesa o un'entrata da riconoscere
+#   Categoria vuota: spesa = Altro, entrata = Altre entrate (senza sottocategoria).
+#   nome     titolo da mostrare quando non c'è un esercente ("Prelievo di contanti", "Imposta di bollo")
+#
+# ORDINE CONSIGLIATO: regole imparate → operazioni "decide" → esercenti (curati, poi OpenStreetMap) → codice MCC → parole di mestiere
+#   → operazioni "indizio" → segno dell'importo.
+#
+# =====================================================================
+# 0. ECCEZIONI: frasi che vanno provate prima di quelle più corte che contengono (tra le frasi vince la prima riga del file)
+# =====================================================================
+TESTO:interessi conto deposito, interessi su conto deposito, interessi deposito, habenzins, habenzinsen | A | entrata | Interessi e dividendi | Interessi | decide | Interessi
+TESTO:commissione conversione valuta, commissione tasso di cambio, commissione conversione, tasso di cambio commissione | D | spesa | Commissioni bancarie | Cambio valuta | decide | Cambio valuta
+TESTO:interessi e competenze, competenze e interessi | D | spesa | Commissioni bancarie | Interessi passivi | decide | Interessi passivi
+TESTO:tari, tassa rifiuti, tassa sui rifiuti, tarip, tariffa rifiuti | D | spesa | Casa e bollette | Rifiuti | decide | TARI
+TESTO:multa, multe, verbale, codice della strada, sanzione amministrativa, contravvenzione, violazione cds | D | spesa | Tasse e imposte | Multe | decide | Multa
+TESTO:conto gioco, ricarica conto gioco, conto di gioco | D | spesa | Svago e cultura | Giochi e scommesse | decide | Conto gioco
+TESTO:rimborsi fiscali, rimborso fiscale, rimborso mod 730, rimborso modello 730, rimborso 730, mod 730 | A | entrata | Rimborsi | Rimborsi fiscali | decide | Rimborso fiscale
+TESTO:storno commissione, storno commissioni, rimborso commissione, rimborso commissioni, storno canone, rimborso canone | A | spesa | Commissioni bancarie | Commissioni | decide | Commissioni restituite
+TESTO:payout, pagamento vendite, ricavo vendita | A | entrata | Altre entrate | Vendite | decide | Vendita
+TESTO:lista nozze, lista di nozze, busta nozze, regalo laurea, regalo compleanno, regalo matrimonio | D | spesa | Regali | Regali | decide | Regalo
+TESTO:cena, cene, pranzo, pranzi, aperitivo, aperitivi, apericena, pizzata, grigliata, ristorante | D | spesa | Ristoranti e bar | Ristoranti | indizio | Cena
+TESTO:regalo, regali, compleanno | D | spesa | Regali | Regali | indizio | Regalo
+TESTO:ti restituisco, restituisco, restituzione, pizza, cena, pranzo, aperitivo, benzina, calcetto, bolletta, bollette, biglietti | A | entrata | Rimborsi | Rimborsi da persone | indizio | Rimborso
+TESTO:rata mutuo, mutui rata, mutuo rata, addebito rata mutuo, addebito mutuo, rimborso mutuo, estinzione mutuo | D | spesa | Casa e bollette | Mutuo | decide | Rata del mutuo
+TESTO:mutuo casa, mutuo prima casa, mutuo ipotecario, mutuo fondiario, finanziamento mutuo, mutuo n, mutuo nr | D | spesa | Casa e bollette | Mutuo | decide | Rata del mutuo
+TESTO:erogazione finanziamento, erogazione prestito, erogazione mutuo, accredito finanziamento, accredito prestito | A | giroconto |  |  | decide | Prestito ricevuto
+TESTO:rata prestito, rate prestito, rata finanziamento, rate finanziamento, rimborso prestito, rimborso finanziamento, rimborso finanziamenti, rata del prestito, prestito personale, rata finanz, kreditrate, loan repayment | D | spesa | Altro | Prestiti e rate | decide | Rata del prestito
+TESTO:inps, istituto nazionale previdenza sociale | A | entrata | Altre entrate | Pensioni e sussidi | decide | INPS
+TESTO:premio di produzione, premio produzione, premio di risultato, premio risultato, welfare aziendale | A | entrata | Stipendio |  | decide | Stipendio
+TESTO:commissione exchanged, currency exchange fee, valuta extra euro, commissione pagamento in valuta, commissioni pagamento in valuta, commissione operazione in valuta, commissione acquisto in valuta | D | spesa | Commissioni bancarie | Cambio valuta | decide | Cambio valuta
+TESTO:diritti di custodia, custodia titoli, diritti custodia | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni bancarie
+TESTO:kreditkarten, kreditkartenabrechnung, kreditkartenrechnung | D | giroconto |  |  | decide + verifica | Saldo della carta di credito
+TESTO:ricarica con, top up by | A | giroconto |  |  | decide + verifica | Ricarica
+TESTO:exchanged to, exchanged from, miei conti, tra i miei conti, spostamento liquidita, rientro fondi | * | giroconto |  |  | decide | Giroconto
+TESTO:versamento in contanti, versamento contanti sportello, versamento su sportello automatico, versamento sportello automatico, versamento su atm, versamento banconote, versamento self service, versamento presso sportello | A | giroconto |  |  | decide | Versamento di contanti
+TESTO:ihre zahlung, zahlung danke | A | giroconto |  |  | decide | Saldo della carta di credito
+TESTO:quota calcetto, quota spesa, quota affitto, quota bolletta, quota bollette, quota benzina, la mia quota, mia quota | A | entrata | Rimborsi | Rimborsi da persone | decide | Rimborso
+# =====================================================================
+# 1. CODICI ISO 20022 (dominio-famiglia-sottofamiglia)
+# Fonte: ISO 20022, "Bank Transaction Codes - External Code Sets", versione 8.0, novembre 2025
+#   https://www.iso20022.org/sites/default/files/media/file/BTC_ExternalCodeListDescription_Nov2025.docx
+# Uso reale nelle banche confrontato con: Postbank (GVC-BTC), ASN Bank, GLKB, Nordea, Handelsbanken.
+# "*" al posto di un pezzo = qualunque valore. Vince prima la riga con la sottofamiglia scritta per esteso
+#   (PMNT-ICDT-CHRG è una commissione, non un bonifico), poi quella con meno asterischi.
+# Se la banca dà solo famiglia e sottofamiglia (Enable Banking ha i campi code e sub_code), si confrontano gli ultimi due pezzi.
+# =====================================================================
+# --- operazioni con la propria carta ---
+ISO:PMNT-CCRD-CWDL | D | giroconto |  |  | decide | Prelievo di contanti
+ISO:PMNT-CCRD-XBCW | D | giroconto |  |  | decide | Prelievo di contanti all'estero
+ISO:PMNT-CCRD-CDPT | A | giroconto |  |  | decide | Versamento di contanti allo sportello automatico
+ISO:PMNT-CCRD-POSD | D | spesa |  |  | indizio | Pagamento con carta di debito
+# sul conto corrente alcune banche (es. Postbank, GVC 006) usano POSC per il saldo mensile della carta di credito
+ISO:PMNT-CCRD-POSC | D | spesa |  |  | indizio | Pagamento con carta di credito
+ISO:PMNT-CCRD-XBCP | D | spesa |  |  | indizio | Pagamento con carta all'estero
+ISO:PMNT-CCRD-SMRT | D | spesa |  |  | indizio | Pagamento con carta a chip
+ISO:PMNT-CCRD-RIMB | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Rimborso sulla carta
+ISO:PMNT-CCRD-NTAV | * | - |  |  | indizio | Operazione con carta
+ISO:PMNT-CCRD-OTHR | * | - |  |  | indizio | Operazione con carta
+# --- bonifici in uscita (ordinari ICDT, istantanei IRCT): il codice non dice se è una spesa, un giroconto o un investimento ---
+ISO:PMNT-ICDT-ESCT | D | spesa |  |  | indizio | Bonifico in uscita
+ISO:PMNT-ICDT-DMCT | D | spesa |  |  | indizio | Bonifico in uscita
+ISO:PMNT-ICDT-XBCT | D | spesa |  |  | indizio | Bonifico estero in uscita
+ISO:PMNT-ICDT-PRCT | D | spesa |  |  | indizio | Bonifico urgente in uscita
+ISO:PMNT-ICDT-SDVA | D | spesa |  |  | indizio | Bonifico urgente in uscita
+ISO:PMNT-ICDT-VCOM | D | spesa |  |  | indizio | Bonifico in uscita
+ISO:PMNT-ICDT-AUTT | D | spesa |  |  | indizio | Trasferimento automatico
+ISO:PMNT-ICDT-STDO | D | spesa |  |  | indizio | Bonifico ripetitivo
+ISO:PMNT-ICDT-XBST | D | spesa |  |  | indizio | Bonifico ripetitivo estero
+# trasferimento interno alla stessa banca: spesso tra conti propri (così lo usa ASN Bank), ma può essere anche verso altri clienti
+ISO:PMNT-ICDT-BOOK | D | giroconto |  |  | indizio + verifica | Trasferimento interno in uscita
+ISO:PMNT-ICDT-SALA | D | spesa |  |  | indizio | Stipendio pagato (es. colf)
+ISO:PMNT-ICDT-XBSA | D | spesa |  |  | indizio | Stipendio pagato all'estero
+ISO:PMNT-ICDT-RRTN | A | - |  |  | indizio | Bonifico tornato indietro
+ISO:PMNT-ICDT-RPCR | A | - |  |  | indizio | Bonifico annullato
+ISO:PMNT-ICDT-XRTN | A | - |  |  | indizio | Bonifico estero tornato indietro
+ISO:PMNT-ICDT-* | D | spesa |  |  | indizio | Bonifico in uscita
+ISO:PMNT-IRCT-BOOK | D | giroconto |  |  | indizio + verifica | Trasferimento interno istantaneo in uscita
+ISO:PMNT-IRCT-RRTN | A | - |  |  | indizio | Bonifico istantaneo tornato indietro
+ISO:PMNT-IRCT-RPCR | A | - |  |  | indizio | Bonifico istantaneo annullato
+ISO:PMNT-IRCT-* | D | spesa |  |  | indizio | Bonifico istantaneo in uscita
+# --- bonifici in entrata (ordinari RCDT, istantanei RRCT) ---
+# in Germania SALA copre anche pensioni e sussidi (GVC 153)
+ISO:PMNT-RCDT-SALA | A | entrata | Stipendio |  | decide | Stipendio
+ISO:PMNT-RCDT-XBSA | A | entrata | Stipendio |  | decide | Stipendio dall'estero
+ISO:PMNT-RRCT-SALA | A | entrata | Stipendio |  | decide | Stipendio
+ISO:PMNT-RRCT-XBSA | A | entrata | Stipendio |  | decide | Stipendio dall'estero
+ISO:PMNT-RCDT-ESCT | A | entrata |  |  | indizio | Bonifico ricevuto
+ISO:PMNT-RCDT-DMCT | A | entrata |  |  | indizio | Bonifico ricevuto
+ISO:PMNT-RCDT-XBCT | A | entrata |  |  | indizio | Bonifico ricevuto dall'estero
+ISO:PMNT-RCDT-STDO | A | entrata |  |  | indizio | Bonifico ripetitivo ricevuto
+ISO:PMNT-RCDT-AUTT | A | entrata |  |  | indizio | Trasferimento automatico ricevuto
+ISO:PMNT-RCDT-BOOK | A | giroconto |  |  | indizio + verifica | Trasferimento interno ricevuto
+ISO:PMNT-RCDT-RRTN | D | - |  |  | indizio | Bonifico ricevuto e restituito
+ISO:PMNT-RCDT-RPCR | D | - |  |  | indizio | Bonifico ricevuto e annullato
+ISO:PMNT-RCDT-XRTN | D | - |  |  | indizio | Bonifico estero ricevuto e restituito
+ISO:PMNT-RCDT-* | A | entrata |  |  | indizio | Bonifico ricevuto
+ISO:PMNT-RRCT-BOOK | A | giroconto |  |  | indizio + verifica | Trasferimento interno istantaneo ricevuto
+ISO:PMNT-RRCT-RRTN | D | - |  |  | indizio | Bonifico istantaneo ricevuto e restituito
+ISO:PMNT-RRCT-* | A | entrata |  |  | indizio | Bonifico istantaneo ricevuto
+# --- addebiti diretti (SDD): la categoria la dice il creditore ---
+ISO:PMNT-RDDT-ESDD | D | spesa |  |  | indizio | Addebito diretto SEPA
+ISO:PMNT-RDDT-BBDD | D | spesa |  |  | indizio | Addebito diretto SEPA B2B
+ISO:PMNT-RDDT-PMDD | D | spesa |  |  | indizio | Addebito diretto
+ISO:PMNT-RDDT-XBDD | D | spesa |  |  | indizio | Addebito diretto dall'estero
+ISO:PMNT-RDDT-OODD | D | spesa |  |  | indizio | Addebito diretto una tantum
+ISO:PMNT-RDDT-PADD | D | spesa |  |  | indizio | Addebito diretto preautorizzato
+ISO:PMNT-RDDT-URDD | D | spesa |  |  | indizio | Addebito diretto salvo buon fine
+ISO:PMNT-RDDT-UPDD | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Addebito diretto stornato
+ISO:PMNT-RDDT-PRDD | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Addebito diretto restituito dal creditore
+ISO:PMNT-RDDT-RCDD | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Addebito diretto annullato
+ISO:PMNT-RDDT-* | D | spesa |  |  | indizio | Addebito diretto
+ISO:PMNT-IDDT-* | A | entrata |  |  | indizio | Incasso con addebito diretto
+# --- contanti e assegni allo sportello ---
+ISO:PMNT-CNTR-CWDL | D | giroconto |  |  | decide | Prelievo di contanti allo sportello
+ISO:PMNT-CNTR-BCWD | D | giroconto |  |  | decide | Prelievo di contanti in filiale
+ISO:PMNT-CNTR-CDPT | A | giroconto |  |  | decide | Versamento di contanti
+ISO:PMNT-CNTR-BCDP | A | giroconto |  |  | decide | Versamento di contanti in filiale
+ISO:PMNT-CNTR-FCWD | D | giroconto |  |  | indizio | Ritiro di banconote estere
+ISO:PMNT-CNTR-FCDP | A | giroconto |  |  | indizio | Versamento di banconote estere
+ISO:PMNT-CNTR-CHKD | A | entrata |  |  | indizio | Versamento di assegni
+ISO:PMNT-CNTR-MIXD | A | entrata |  |  | indizio | Versamento misto di contanti e assegni
+ISO:PMNT-ICHQ-* | D | spesa |  |  | indizio | Assegno
+ISO:PMNT-RCHQ-* | A | entrata |  |  | indizio | Assegno versato
+ISO:PMNT-DRFT-* | D | spesa |  |  | indizio | Effetto o ricevuta bancaria
+# --- spostamenti tra conti propri ---
+ISO:PMNT-ICCN-* | D | giroconto |  |  | decide | Trasferimento tra conti propri
+ISO:PMNT-RCCN-* | A | giroconto |  |  | decide | Trasferimento tra conti propri
+ISO:CAMT-ACCB-* | * | giroconto |  |  | decide | Bilanciamento automatico tra conti
+ISO:CAMT-CAPL-* | * | giroconto |  |  | decide | Accentramento della liquidità
+ISO:ACMT-OPCL-* | * | giroconto |  |  | indizio | Apertura o chiusura del conto
+# --- costi, interessi, tasse: valgono in ogni dominio e famiglia ---
+ISO:*-*-CHRG | D | spesa | Commissioni bancarie | Commissioni | decide | Spese bancarie
+ISO:*-*-FEES | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+ISO:*-*-COMM | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+ISO:*-*-COME | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+ISO:*-*-COMI | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+ISO:*-*-COMT | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+# accredito con lo stesso codice = commissione restituita: resta nella categoria e riduce il totale
+ISO:*-*-CHRG | A | spesa | Commissioni bancarie | Commissioni | decide | Spese bancarie restituite
+ISO:*-*-FEES | A | spesa | Commissioni bancarie | Commissioni | decide | Commissioni restituite
+ISO:*-*-COMM | A | spesa | Commissioni bancarie | Commissioni | decide | Commissioni restituite
+ISO:*-*-INTR | D | spesa | Commissioni bancarie | Interessi passivi | decide | Interessi passivi
+ISO:*-*-INTR | A | entrata | Interessi e dividendi | Interessi | decide | Interessi
+ISO:ACMT-*-TAXE | D | spesa | Tasse e imposte | Bolli | decide | Imposta di bollo
+ISO:*-*-TAXE | D | spesa | Tasse e imposte | Imposte | decide | Imposte
+ISO:*-*-TAXE | A | entrata | Rimborsi | Rimborsi fiscali | indizio | Imposte rimborsate
+ISO:*-*-RIMB | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Rimborso
+ISO:*-*-ADJT | * | - |  |  | indizio | Rettifica
+ISO:*-*-CAJT | * | - |  |  | indizio | Rettifica
+ISO:*-*-DAJT | * | - |  |  | indizio | Rettifica
+ISO:ACMT-*-ERTA | * | spesa | Commissioni bancarie | Cambio valuta | indizio | Rettifica del cambio
+ISO:ACMT-*-PSTE | * | - |  |  | indizio | Correzione di un errore di scrittura
+ISO:ACMT-*-BCKV | * | - |  |  | indizio | Rettifica della valuta
+# --- prestiti, mutui, depositi ---
+ISO:LDAS-MGLN-PPAY | D | spesa | Casa e bollette | Mutuo | decide | Rata del mutuo
+ISO:LDAS-MGLN-INTR | D | spesa | Casa e bollette | Mutuo | decide | Interessi del mutuo
+ISO:LDAS-MGLN-* | D | spesa | Casa e bollette | Mutuo | decide | Mutuo
+ISO:LDAS-CSLN-PPAY | D | spesa | Altro | Prestiti e rate | indizio | Rata di un prestito
+ISO:LDAS-FTLN-PPAY | D | spesa | Altro | Prestiti e rate | indizio | Rata di un prestito
+ISO:LDAS-NTLN-PPAY | D | spesa | Altro | Prestiti e rate | indizio | Rata di un prestito
+ISO:LDAS-*-DDWN | A | giroconto |  |  | indizio | Prestito erogato (non è un reddito)
+ISO:LDAS-FTDP-DPST | D | giroconto |  |  | decide | Deposito vincolato
+ISO:LDAS-FTDP-RPMT | A | giroconto |  |  | decide | Rimborso del deposito vincolato
+ISO:LDAS-NTDP-DPST | D | giroconto |  |  | decide | Deposito a preavviso
+ISO:LDAS-NTDP-RPMT | A | giroconto |  |  | decide | Rimborso del deposito a preavviso
+# --- titoli ---
+ISO:SECU-SETT-* | * | investimento |  |  | decide | Compravendita di titoli
+ISO:SECU-NSET-* | * | investimento |  |  | decide | Compravendita di titoli
+ISO:SECU-CORP-DVCA | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Dividendo
+ISO:SECU-CORP-DVOP | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Dividendo
+ISO:SECU-CORP-INTR | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Cedola
+ISO:SECU-CORP-CAPG | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Distribuzione di plusvalenze
+ISO:SECU-CORP-TREC | A | entrata | Rimborsi | Rimborsi fiscali | decide | Ritenuta estera recuperata
+ISO:SECU-CORP-* | * | investimento |  |  | decide | Operazione societaria sui titoli
+ISO:SECU-CUST-DVCA | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Dividendo
+ISO:SECU-CUST-DVOP | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Dividendo
+ISO:SECU-CUST-INTR | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Cedola
+ISO:SECU-CUST-CAPG | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Distribuzione di plusvalenze
+ISO:SECU-CUST-TREC | A | entrata | Rimborsi | Rimborsi fiscali | decide | Ritenuta estera recuperata
+ISO:SECU-CUST-* | * | investimento |  |  | decide | Titoli in custodia (rimborsi, scadenze)
+ISO:SECU-CASH-BKFE | D | spesa | Commissioni bancarie | Commissioni | decide | Spese di custodia titoli
+ISO:SECU-CASH-BROK | D | spesa | Commissioni bancarie | Commissioni | decide | Commissione di negoziazione
+ISO:SECU-CASH-CHAR | D | spesa | Commissioni bancarie | Commissioni | decide | Spese sui titoli
+ISO:SECU-CASH-MNFE | D | spesa | Commissioni bancarie | Commissioni | decide | Commissione di gestione
+ISO:SECU-CASH-TRFE | D | spesa | Commissioni bancarie | Commissioni | decide | Commissione sulla compravendita
+ISO:SECU-CASH-STAM | D | spesa | Tasse e imposte | Bolli | decide | Bollo sul dossier titoli
+ISO:SECU-CASH-WITH | D | spesa | Tasse e imposte | Imposte | decide | Ritenuta fiscale
+ISO:SECU-CASH-TREC | A | entrata | Rimborsi | Rimborsi fiscali | decide | Ritenuta recuperata
+ISO:SECU-CASH-ERWA | A | entrata | Interessi e dividendi | Interessi | decide | Prestito titoli
+ISO:SECU-*-* | * | investimento |  |  | decide | Operazione su titoli
+# --- valute, metalli, materie prime, derivati ---
+ISO:FORX-*-* | * | giroconto |  |  | indizio | Cambio tra valute
+ISO:PMET-*-* | * | investimento |  |  | decide | Metalli preziosi
+ISO:CMDT-*-* | * | investimento |  |  | decide | Materie prime
+ISO:DERV-*-* | * | investimento |  |  | decide | Derivati
+# =====================================================================
+# 2. CAUSALI ABI / CBI (due caratteri)
+# Fonti: ABI, circolare SP/1270 del 2001, allegato 1 (https://www.mefop.it/cms/doc/5450/Bonifico_previdenza_complementare_ZU.pdf);
+#   elenco aggiornato con ZX (https://babons.it/causaliabi/); Banco Azzoaglio, 9/2/2022
+#   (https://www.azzoaglio.it/assets/trasparenza/Fogli%20Informativi/FICCCAUS.pdf); Banca d'Italia, causali analitiche 2018.
+# Come arrivano: due caratteri nei flussi CBI, poi due caratteri di "causale interna" della banca. Negli estratti:
+#   UniCredit, colonna "Caus.": 048 = ABI 48; Fineco: 043-Pagamento Bancomat, W43-Pagamento Visa Debit, I48-Bonifico SEPA Italia,
+#   V26-Bonifico Istantaneo = ABI 43, 43, 48, 26. Regola: vale "0NN" o "lettera + NN" → NN.
+#   NON vale per altri codici di tre cifre: 208 di UniCredit è un bonifico disposto, non la causale ABI 08.
+# Alcune banche usano codici interni con gli stessi numeri ma altro significato (Banca Valsabbina: 48 = "vostra disposizione"):
+#   se il segno del movimento contraddice la riga, la riga non vale.
+# =====================================================================
+ABI:05 | D | giroconto |  |  | decide | Prelievo di contanti
+ABI:91 | D | giroconto |  |  | decide | Prelievo di contanti presso altra banca
+ABI:52 | D | giroconto |  |  | decide | Prelievo di contanti allo sportello
+ABI:Z6 | D | giroconto |  |  | indizio | Prelievo con delega
+ABI:98 | D | giroconto |  |  | indizio | Prelievo di valuta
+ABI:78 | A | giroconto |  |  | decide | Versamento di contanti
+ABI:34 | * | giroconto |  |  | decide | Giroconto nella stessa banca
+ABI:79 | * | giroconto |  |  | decide | Giroconto con un'altra banca
+ABI:Z1 | * | giroconto |  |  | decide | Giro tra conti (cash pooling)
+ABI:28 | * | giroconto |  |  | indizio | Acquisto o vendita di valuta
+# saldo mensile della carta: giroconto se la carta è tra i conti dell'app
+ABI:45 | D | giroconto |  |  | decide + verifica | Saldo della carta di credito
+ABI:43 | D | spesa |  |  | indizio | Pagamento con carta
+ABI:41 | D | spesa |  |  | indizio | Pagamento allo sportello automatico
+ABI:26 | D | spesa |  |  | indizio | Bonifico in uscita
+ABI:ZL | D | spesa |  |  | indizio | Bonifico estero in uscita
+ABI:39 | D | spesa |  |  | indizio | Stipendio pagato (es. colf)
+ABI:ZX | D | spesa | Casa e bollette | Manutenzione | indizio | Bonifico per detrazioni fiscali (ristrutturazioni)
+ABI:48 | A | entrata |  |  | indizio | Bonifico ricevuto
+ABI:ZI | A | entrata |  |  | indizio | Bonifico ricevuto dall'estero
+# 27 comprende stipendi e pensioni: se la descrizione dice "pensione" o "INPS" → Altre entrate | Pensioni e sussidi
+ABI:27 | A | entrata | Stipendio |  | decide | Stipendio
+ABI:11 | D | spesa | Casa e bollette |  | indizio | Pagamento di utenze
+ABI:ZC | D | spesa | Casa e bollette | Luce e gas | indizio | Bolletta della luce
+ABI:ZD | D | spesa | Casa e bollette | Internet e telefono | indizio | Bolletta del telefono
+ABI:ZE | D | spesa | Casa e bollette |  | indizio | Bolletta di acqua o gas
+ABI:15 | D | spesa | Casa e bollette | Mutuo | indizio | Rata di mutuo o prestito
+ABI:17 | D | spesa |  |  | indizio | Affitto, leasing o premio assicurativo
+# per alcune banche 50 è la causale di tutti gli addebiti SDD
+ABI:50 | D | spesa |  |  | indizio | Pagamento
+ABI:13 | D | spesa |  |  | indizio | Assegno
+ABI:10 | D | spesa |  |  | indizio | Assegno circolare o vaglia
+ABI:31 | D | spesa |  |  | indizio | Ricevuta bancaria o MAV
+ABI:ZT | D | spesa |  |  | indizio | Bollettino bancario
+ABI:16 | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni
+ABI:66 | D | spesa | Commissioni bancarie | Commissioni | decide | Spese bancarie
+ABI:92 | D | spesa | Commissioni bancarie | Commissioni | decide | Costo del libretto di assegni
+ABI:94 | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni sui titoli
+ABI:95 | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni sulle operazioni estere
+ABI:22 | D | spesa | Commissioni bancarie | Commissioni | decide | Diritti di custodia titoli
+ABI:ZP | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni su fideiussioni
+ABI:ZR | D | spesa | Commissioni bancarie | Commissioni | decide | Penali
+ABI:20 | D | spesa | Commissioni bancarie | Canone | decide | Canone della cassetta di sicurezza
+ABI:18 | D | spesa | Commissioni bancarie | Interessi passivi | decide | Interessi e competenze
+ABI:18 | A | entrata | Interessi e dividendi | Interessi | decide | Interessi e competenze
+# babons.it scrive "Commissioni" anche per il 19: è un refuso, ABI e Azzoaglio dicono "Imposte e tasse"
+ABI:19 | D | spesa | Tasse e imposte | Imposte | decide | Imposte e tasse
+ABI:21 | D | spesa | Tasse e imposte | Imposte | decide | Contributi previdenziali
+ABI:74 | D | spesa | Tasse e imposte | Bolli | decide | Valori bollati
+ABI:99 | A | entrata | Rimborsi | Rimborsi fiscali | decide | Rimborso di imposte
+ABI:14 | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Cedole e dividendi
+ABI:70 | * | investimento |  |  | decide | Compravendita di titoli
+ABI:80 | * | investimento |  |  | decide | Compravendita di titoli a termine
+ABI:81 | * | investimento |  |  | decide | Riporto titoli
+ABI:82 | * | investimento |  |  | decide | Riporto titoli
+ABI:83 | D | investimento |  |  | decide | Sottoscrizione di titoli o fondi
+ABI:84 | A | investimento |  |  | decide | Titoli scaduti o estratti
+ABI:85 | * | investimento |  |  | decide | Aumento di capitale
+ABI:ZH | A | investimento |  |  | decide | Rimborso di titoli o fondi
+ABI:ZF | D | investimento |  |  | decide | Derivati
+ABI:ZG | A | investimento |  |  | decide | Derivati
+ABI:ZU | * | investimento |  |  | decide | Fondo pensione
+ABI:ZS | A | giroconto |  |  | indizio | Prestito erogato (non è un reddito)
+ABI:Z2 | A | entrata |  |  | indizio | Versamento di assegni
+ABI:Z3 | A | entrata |  |  | indizio | Versamento di assegni circolari
+ABI:Z4 | A | entrata |  |  | indizio | Versamento di assegni postali
+ABI:Z5 | A | entrata |  |  | indizio | Versamento fatto da altri
+ABI:68 | * | - |  |  | indizio | Storno
+ABI:60 | * | - |  |  | indizio | Rettifica della valuta
+ABI:96 | * | - |  |  | indizio | Rettifica dell'importo
+# 62 = saldo: non è un movimento, la riga va scartata
+ABI:62 | * | - |  |  | decide | Riga di saldo (da scartare)
+# =====================================================================
+# 3. FRASI con cui le banche scrivono l'operazione (assorbono le parole chiave attuali di giroconti, commissioni, entrate)
+# Sulla descrizione normalizzata, a parole intere, nell'ordine del file: la prima che corrisponde vince.
+# "decide" si prova PRIMA degli esercenti; "indizio" solo se nessun esercente, codice MCC o parola di mestiere ha deciso.
+# PRIMA vanno tolte le code fisse di rumore.txt: UniCredit scrive "COMM 0,74 SPESE 0,00 TRN ..." in OGNI bonifico.
+# =====================================================================
+# --- interessi che nominano un deposito, conto gioco, mutuo: prima delle parole più generali ---
+TESTO:interessi conto deposito, interessi su conto deposito, interessi deposito, interessi su deposito, interessi time deposit, interessi deposito vincolato | A | entrata | Interessi e dividendi | Interessi | decide | Interessi
+TESTO:ricarica conto gioco, ricarica conto di gioco, conto gioco, ricarica gioco | D | spesa | Svago e cultura | Giochi e scommesse | decide | Ricarica del conto gioco
+TESTO:rata mutuo, rate mutuo, mutui rata, rata mutui, mutuo rata, quota capitale, quota interessi mutuo, interessi mutuo, pagamento mutuo, rimborso mutuo | D | spesa | Casa e bollette | Mutuo | decide | Rata del mutuo
+TESTO:commissione tasso di cambio, commissione conversione valuta, commissione conversione, commissione cambio, commissioni cambio, commissione di cambio, commissione exchanged to, commissione exchanged, commissione valuta estera, commissioni valuta estera | D | spesa | Commissioni bancarie | Cambio valuta | decide | Costo del cambio
+# --- commissioni che nominano un prelievo, un bonifico o un cambio: prima di prelievi e giroconti ---
+TESTO:^commissione, ^commissioni, ^comm, ^fee, ^fees, ^transaction fee, ^service fee, ^gebuhr, ^gebuhren, ^gebuehr, ^gebuehren, ^spesen, ^entgelt, ^entgelte, ^frais, ^comision, ^comisiones, commissione prelievo, commissioni prelievo, comm prelievo, comm prel, commissione prelevamento, spese prelievo, commissione atm, commissioni atm, atm fee, cash withdrawal fee, commissione bonifico, commissioni bonifico, comm bonifico, commissione su bonifico, commissioni su bonifico, spese bonifico, spese per bonifico, costo bonifico, commissione ricarica, commissioni ricarica, comm ricarica, commissione istantaneo, commissione bollettino, commissioni bollettino, commissione pagamento, commissioni pagamento | D | spesa | Commissioni bancarie | Commissioni | decide | Commissione
+TESTO:commissione cambio valuta, maggiorazione cambio, maggiorazione sul cambio, spread cambio, ^spread, costo cambio, costo del cambio, exchange fee, fx fee, foreign transaction fee, currency conversion fee, auslandseinsatzentgelt, auslandseinsatz entgelt, fremdwahrungsgebuhr, wechselkursgebuhr, bearbeitungsgebuhr ausland, frais de change, frais hors zone euro, comision cambio divisa, comision por cambio de divisa | D | spesa | Commissioni bancarie | Cambio valuta | decide | Costo del cambio
+# --- contanti ---
+TESTO:prelievo bancomat, prelievo contanti, prelievo contante, prelievo di contante, prelievo di contanti, prelievo atm, prelievo carta, prelievo sportello, prelievo postamat, prelievo, prelievi, prelevamento bancomat, prelevamento contanti, prelevamento contante, prelevamento atm, prelevamento, prelevamenti, prelev, prel, cash withdrawal, atm withdrawal, cash advance, withdrawal, bancomatbezug, bezug bancomat, bezug geldautomat, bargeldbezug, bargeldabhebung, bargeldauszahlung, barauszahlung, barabhebung, geldautomat, geldausgabeautomat, ga nr, retrait dab, retrait gab, retrait distributeur, retrait especes, retrait carte, retrait, retirada de efectivo, retirada cajero, reintegro cajero, disposicion cajero, cajero automatico | D | giroconto |  |  | decide | Prelievo di contanti
+TESTO:versamento contanti, versamento contante, versamento in contanti, versamento di contanti, versamento di contante, versamento atm, versamento bancomat, vers contanti, vers contante, cash deposit, bareinzahlung, einzahlung bar, versement especes, ingreso en efectivo, ingreso efectivo | A | giroconto |  |  | decide | Versamento di contanti
+TESTO:versamento assegno, versamento assegni, vers assegni, vers assegno, cheque deposit, remise de cheque, remise cheque | A | entrata |  |  | indizio | Versamento di assegni
+# --- saldo della carta di credito: il mese come lo scrivono la banca e l'estratto della carta ---
+TESTO:^estratto conto, saldo carta di credito, saldo carta, saldo e c carta, saldo estratto conto carta, saldo mensile carta, addebito carta di credito, addebito mensile carta, addebito saldo carta, addebito estratto conto carta, estratto conto carta di credito, estratto conto carta, carta di credito posizione, addebiti carta di credito, addebito e c carta, spese carta di credito, pagamento estratto conto carta, pagamento carta di credito, utilizzo carta di credito, kreditkartenabrechnung, kreditkartenrechnung, abrechnung kreditkarte, lsv kreditkarte, postfinance kreditkarten, prelevement carte credit, reglement carte bancaire differe, liquidacion tarjeta, recibo tarjeta de credito, credit card payment | D | giroconto |  |  | decide + verifica | Saldo della carta di credito
+TESTO:pagamento ricevuto grazie, grazie per il pagamento, payment received thank you, payment received, addebito in c c salvo buon fine, ihre zahlung danke, ihre zahlung besten dank, ihre zahlung, votre paiement merci, paiement recu merci, pago recibido gracias | * | giroconto |  |  | decide | Saldo della carta di credito
+# "ADDEBITO DIRETTO" in entrata, una volta ripulito: così l'estratto di certe carte scrive il pagamento del mese prima
+TESTO:=diretto | A | giroconto |  |  | decide | Saldo della carta di credito
+# --- tra conti propri ---
+TESTO:giroconto, giro conto, giroc, girofondi, giro fondi, giro da miei conti, giro a miei conti, miei conti, tra i miei conti, rientro fondi, spostamento fondi, spostamento liquidita, trasferimento liquidita, own funds transfer, own account transfer, trasferimento fondi propri, trasferimento tra conti, trasferimento tra i miei conti, trasferimento a conto deposito, trasferimento da conto deposito, trasferimento su conto deposito, conto deposito, deposito vincolato, time deposit, vincolo somme, svincolo somme, svincolo deposito, to pocket, from pocket, to savings, from savings, to eur savings, to eur risparmi, eur risparmi, eur savings, =risparmi, =savings, conto risparmio, libretto di risparmio, to vault, from vault, salvadanaio, verso salvadanaio, da salvadanaio, exchanged to, exchanged from, cambiato in, convertito in, cambio valuta eur, cambio valuta chf, cambio valuta usd, cambio valuta gbp, conversione valuta, currency exchange to, transfer between own accounts, internal transfer, eigenubertrag, eigenuebertrag, kontoubertrag, kontouebertrag, umbuchung, ubertrag auf eigenes konto, ubertrag sparkonto, virement interne, virement compte a compte, virement de compte a compte, traspaso interno, traspaso entre cuentas, traspaso | * | giroconto |  |  | decide | Giroconto
+TESTO:=ricarica, ricarica revolut, ricarica hype, ricarica n26, ricarica satispay, ricarica postepay, ricarica paypal, ricarica wise, ricarica bbva, ricarica tinaba, ricarica conto, ricarica carta prepagata, ricarica prepagata, ricarica carta conto, ricarica carta, ricarica carta iban, ^top up, ^topup, top up by, card top up, apple pay top up, google pay top up | * | giroconto |  |  | decide + verifica | Ricarica
+TESTO:trasferimento, trasferimento fondi, risparmi, per risparmi, top up, topup, kontoubertragung, ubertrag, uebertrag | * | giroconto |  |  | indizio + verifica | Trasferimento
+# --- investimenti ---
+TESTO:sottoscrizione fondi, sottoscrizione fondo, sottoscrizione titoli, sottoscrizione btp, sottoscrizione etf, acquisto titoli, acquisto etf, acquisto azioni, acquisto obbligazioni, acquisto btp, vendita titoli, vendita etf, vendita azioni, compravendita titoli, negoziazione titoli, rimborso titoli, rimborso fondi, rimborso btp, rimborso bot, rimborso cct, rimborso etf, rimborso obbligazioni, rimborso quote, titoli scaduti, piano di accumulo, piano accumulo, versamento pac, rata pac, pac etf, pac fondi, conferimento gestione patrimoniale, conferimento gpm, conferimento gpf, asta bot, asta btp, buoni fruttiferi, buono fruttifero, fondo pensione, fondi pensione, previdenza complementare, contributo volontario previdenza, piano individuale pensionistico, pip previdenziale, terzo pilastro, 3 saule, saule 3a, saeule 3a, vorsorge 3a, pilier 3a, wertpapierkauf, wertpapierverkauf, wertpapierabrechnung, fondssparplan, etf sparplan, sparplan, achat titres, achat de titres, compra de valores, compra acciones, savings plan execution, buy trade, sell trade, securities trade, savings plan | * | investimento |  |  | decide | Investimento
+# --- bolli e tasse addebitati dalla banca ---
+TESTO:imposta di bollo, imposta bollo, bollo conto corrente, bollo su conto corrente, bollo estratto conto, bollo su estratto conto, bollo dossier titoli, bollo deposito titoli, bollo rendiconto, addebito bollo, recupero bollo, recupero bolli, bolli su, stamp duty | D | spesa | Tasse e imposte | Bolli | decide | Imposta di bollo
+TESTO:ritenuta fiscale, rit ced su, rit div su, ritenuta su cedole, ritenuta su cedola, ritenuta su dividendi, ritenuta su dividendo, ritenuta su interessi, ritenute su interessi, imposta sostitutiva, imposta capital gain, tassazione capital gain, ritenuta d acconto, withholding tax, verrechnungssteuer, kapitalertragsteuer, abgeltungsteuer | D | spesa | Tasse e imposte | Imposte | decide | Ritenuta fiscale
+# --- costi del conto ---
+TESTO:canone mensile conto, canone mensile di conto, canone conto corrente, canone conto, canone mensile tenuta conto, canone tenuta conto, spese tenuta conto, spese di tenuta conto, spese tenuta c c, tenuta conto, spese gestione conto, spese fisse di tenuta, canone annuo conto, canone carta, canone mensile carta, canone annuo carta, canone annuale carta, quota annuale carta, quota annua carta, quota associativa carta, quota associativa annuale carta, canone carta di credito, canone carta di debito, canone home banking, canone internet banking, canone servizio bancario, canone pacchetto, canone modulo, canone cassetta di sicurezza, cassetta di sicurezza, kontofuhrung, kontofuehrung, kontofuhrungsgebuhr, kontofuehrungsgebuehr, kontogebuhr, kartengebuhr, jahresgebuhr karte, jahresbeitrag karte, paketpreis, bankpaket, dienstleistungspreis, frais de tenue de compte, frais tenue de compte, cotisation carte, cotisation carte bancaire, comision mantenimiento, comision de mantenimiento, cuota tarjeta, monthly account fee, account fee, account maintenance fee, premium plan fee, plan fee, metal plan fee, subscription fee plan | D | spesa | Commissioni bancarie | Canone | decide | Canone del conto o della carta
+TESTO:interessi passivi, interessi e competenze, interessi debitori, interessi a debito, interessi di mora, interessi su scoperto, interessi scoperto, interessi fido, interessi sconfinamento, sollzinsen, uberziehungszinsen, dispozinsen, agios, interets debiteurs, intereses deudores, debit interest, overdraft interest | D | spesa | Commissioni bancarie | Interessi passivi | decide | Interessi passivi
+TESTO:competenze spese ed oneri, competenze spese e oneri, competenze e spese, spese e competenze, competenze di liquidazione, competenze liquidazione, competenze di chiusura, liquidazione competenze, spese liquidazione, spese di liquidazione, spese liq, spese invio estratto conto, spese invio, spese produzione e invio, spese postali, spese di scritturazione, spese scritturazione, diritti di custodia, diritti custodia titoli, spese custodia titoli, spese per operazione, spese per operazioni, spese operazioni, spese unitarie, commissione istruttoria veloce, commissione disponibilita fondi, commissione messa a disposizione, =spese, =competenze, frais bancaires, frais de virement | D | spesa | Commissioni bancarie | Commissioni | decide | Commissioni bancarie
+# --- entrate ---
+# ING scrive "Accr. Stipendio-Pensione" per tutti e due: se l'ordinante è l'INPS è una pensione
+TESTO:ordinante inps, inps note, inps pensione, pensione inps, note pensione | A | entrata | Altre entrate | Pensioni e sussidi | decide | Pensione INPS
+TESTO:premio di produzione, premio produzione, premio di risultato, premio risultato, busta paga, accredito stipendio, accr stipendio, stipendio, stipendi, accredito emolumenti, accr emolumenti, emolumenti, emolumento, retribuzione, retribuzioni, retrib, stip, accr stip, cedolino, accredito competenze, accredito competenz e, competenze mese, competenze mensili, competenze del mese, tredicesima, quattordicesima, mensilita, salary, payroll, wages, gehalt, gehaltszahlung, lohn, lohnzahlung, lohneingang, salaer, salar, salaire, nomina, ^paghe | A | entrata | Stipendio |  | decide | Stipendio
+TESTO:accredito pensione, accr pensione, rata pensione, pensione, altersrente, rentenzahlung, rente, pension payment, retraite | A | entrata | Altre entrate | Pensioni e sussidi | decide | Pensione
+TESTO:interessi attivi, interessi creditori, interessi a credito, interessi maturati, interessi netti, interessi su giacenza, interessi, accredito interessi, interest payment, interest earned, interest, habenzins, habenzinsen, zinsgutschrift, zinsen, zins, interets crediteurs, interets, intereses a su favor, intereses, remunerazione conto | A | entrata | Interessi e dividendi | Interessi | decide | Interessi
+TESTO:interessi, zinsen, zins, interets, intereses, interest | D | spesa | Commissioni bancarie | Interessi passivi | decide | Interessi passivi
+TESTO:div su, ced su, dividendo, dividendi, dividend, dividends, stacco cedola, accredito cedola, cedola, cedole, coupon payment, proventi, provento, dividende, dividenden, ausschuttung, ausschuettung, dividendes, dividendo acciones | A | entrata | Interessi e dividendi | Dividendi e cedole | decide | Dividendo o cedola
+TESTO:disinvestimento, disinvestimenti, riscatto fondi, riscatto fondo, riscatto titoli, riscatto polizza, riscatto totale, riscatto parziale, liquidazione quote, liquidazione fondo, liquidazione polizza | A | investimento |  |  | decide | Disinvestimento
+TESTO:shop with points, travel with points, pay with points, paga con i punti, pagamento con punti | A | entrata | Altre entrate | Cashback e premi | decide | Punti usati
+TESTO:=quota associativa, =quota associativa annuale, =quota annuale, =quota annua, quota annua carta, quota associativa carta, quota annuale carta | D | spesa | Commissioni bancarie | Canone | decide | Quota annuale della carta
+TESTO:cashback, cash back, saveback, stockback, bonus benvenuto, bonus di benvenuto, premio benvenuto, premio invita, bonus invita, invita un amico, referral bonus, referral reward, reward, punti premio, premio fedelta, concorso a premi, vincita, vincite | A | entrata | Altre entrate | Cashback e premi | decide | Cashback o premio
+TESTO:payout vendite, payout, vendite marketplace | A | entrata | Altre entrate | Vendite | decide | Vendita
+TESTO:rimborso credito irpef, rimborsi irpef, rimborsi fiscali, credito irpef, rimborso 730, rimborso irpef, rimborso imposte, rimborso iva, rimborso fiscale, rimborso agenzia delle entrate, rimborso agenzia entrate, steuerruckerstattung, steuererstattung, remboursement impot, tax refund, devolucion hacienda | A | entrata | Rimborsi | Rimborsi fiscali | decide | Rimborso di imposte
+TESTO:nota spese, note spese, rimborso nota spese, rimborso trasferta, rimborso trasferte, rimborso chilometrico, rimborso km, rimborso pie di lista, rimborso spese viaggio, rimborso spese trasferta, spesenabrechnung, reisekosten, expense reimbursement, expense report, note de frais | A | entrata | Rimborsi | Rimborsi dal lavoro | decide | Rimborso dal lavoro
+TESTO:ti restituisco, restituisco, restituzione soldi, i soldi della, quota cena, quota pizza, quota pranzo, quota regalo, quota vacanza, quota viaggio, tua parte, mia parte, divisione spese, split bill, parte cena, parte vacanza, restituzione prestito, ti devo, soldi cena, soldi pizza, rimborso cena, rimborso pranzo, rimborso regalo, rimborso benzina, rimborso bolletta, rimborso bollette, rimborso affitto | A | entrata | Rimborsi | Rimborsi da persone | indizio | Rimborso da una persona
+# se chi paga è una persona (nome di 2-4 parole senza forma societaria) diventa "Rimborsi da persone"
+TESTO:rimborso, rimborsi, rimb, refund, refunds, refunded, riaccredito, riaccr, storno, storni, storno operazione, reversal, chargeback, reso, resi, ruckerstattung, rueckerstattung, ruckzahlung, rueckzahlung, stornierung, remboursement, avoir, reembolso, devolucion | A | entrata | Rimborsi | Rimborsi da negozi | indizio | Rimborso
+TESTO:regalo, regali, regalo compleanno, regalo di compleanno, regalo di natale, auguri, buon compleanno, buon natale, regalo matrimonio, busta nozze, geschenk, cadeau, gift | A | entrata | Altre entrate | Regali ricevuti | indizio | Regalo ricevuto
+TESTO:vendita, vendite, vendita usato, usato, usata, venduto, vendita vinted, vendita subito, accredito vendita, verkauf, vente, venta | A | entrata | Altre entrate | Vendite | indizio | Vendita
+TESTO:sussidio, indennita, indennizzo, contributo regionale, bonus inps, reddito di inclusione, assegno sociale, assegno familiare, assegni familiari, kindergeld, familienzulage, allocations familiales | A | entrata | Altre entrate | Pensioni e sussidi | indizio | Sussidio
+# in mezzo alla descrizione può essere la coda di un normale pagamento ("ESSELUNGA ... COMMISSIONE 0,00"): solo un indizio
+TESTO:commissione, commissioni, fee, fees, transaction fee, service fee, gebuhr, gebuhren, gebuehr, gebuehren, spesen, entgelt, entgelte, frais, comision, comisiones | D | spesa | Commissioni bancarie | Commissioni | indizio | Commissioni bancarie
+TESTO:spread | D | spesa | Commissioni bancarie | Cambio valuta | indizio | Costo del cambio
+# "canone" da solo può essere di qualunque servizio: ultimo indizio
+TESTO:canone mensile, canone annuo, canone annuale, canone | D | spesa | Commissioni bancarie | Canone | indizio | Canone

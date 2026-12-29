@@ -2,204 +2,180 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 import AVFoundation
+import UniformTypeIdentifiers
 import VisionKit
 
-/// Tab "Scansiona": foto dello scontrino → lettura → revisione → salvataggio.
+/// Scheda "Scansiona": si apre sulla fotocamera. Le foto si salvano subito e si leggono da sole; qui si vede com'è andata.
 struct ScansioneView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
-    @Query private var recenti: [Scontrino]
+    @Query private var daControllare: [Scontrino]
+    @Query private var ultimi: [Scontrino]
+    private let coda = CodaScontrini.unica
 
-    @State private var mostraFotocamera = false
-    @State private var selezioneFoto: [PhotosPickerItem] = []
-    @State private var mostraSpesaManuale = false
-    @State private var avanzamento: String?
-    @State private var revisione: ScontrinoInRevisione?
+    /// La fotocamera si apre da sola una volta a ogni visita della scheda.
+    @State private var aperta = false
+    @State private var fotocamera = false
+    @State private var libreria = false
+    @State private var scelte: [PhotosPickerItem] = []
+    @State private var file = false
+    @State private var spesaManuale = false
+    @State private var daRivedere: Scontrino?
     @State private var errore: String?
     @State private var permessoNegato = false
 
     init() {
-        var d = FetchDescriptor<Scontrino>(sortBy: [SortDescriptor(\.creatoIl, order: .reverse)])
-        d.fetchLimit = 10
-        _recenti = Query(d)
+        let controllare = Scontrino.daControllare
+        _daControllare = Query(filter: #Predicate { $0.statoRaw == controllare }, sort: \.creatoIl, order: .reverse)
+        var d = FetchDescriptor<Scontrino>(predicate: #Predicate { $0.statoRaw == "" }, sortBy: [SortDescriptor(\.creatoIl, order: .reverse)])
+        d.fetchLimit = 12
+        _ultimi = Query(d)
     }
 
-    private var fotocameraDisponibile: Bool { VNDocumentCameraViewController.isSupported }
+    private var conFotocamera: Bool {
+        #if FOTOGRAFO
+        true
+        #else
+        VNDocumentCameraViewController.isSupported
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
-                    azioni
-                    if !recenti.isEmpty { ultimiScontrini }
+            List {
+                StatoCodaScontrini()
+                if !daControllare.isEmpty {
+                    Section {
+                        ForEach(daControllare) { s in RigaDaControllare(scontrino: s) { daRivedere = s } }
+                    } header: { Text("Da controllare") }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                if !ultimi.isEmpty {
+                    Section {
+                        ForEach(ultimi) { s in NavigationLink(value: Destinazione.scontrino(s.persistentModelID)) { RigaScontrinoElenco(scontrino: s) } }
+                        NavigationLink(value: Destinazione.archivio) { Text("Tutti gli scontrini") }
+                    } header: { Text("Ultimi scontrini") }
+                }
             }
-            .background(Color(.systemGroupedBackground))
+            .overlay { if ultimi.isEmpty, daControllare.isEmpty, coda.rimaste == 0 { vuoto.sfondoPagina() } }
             .navigationTitle("Scansiona")
-            .disabled(avanzamento != nil)
-            .overlay { if let avanzamento { schermataLettura(avanzamento) } }
-            .fullScreenCover(isPresented: $mostraFotocamera) {
-                FotocameraScansione(
-                    fatto: { immagini in
-                        mostraFotocamera = false
-                        Task { await analizza(immagini) }
-                    },
-                    annullato: { mostraFotocamera = false },
-                    errore: { e in
-                        mostraFotocamera = false
-                        errore = String(localized: "La fotocamera non ha funzionato: \(e.localizedDescription)")
-                    }
-                )
-                .ignoresSafeArea()
-            }
-            .sheet(item: $revisione) { r in
-                NavigationStack { RevisioneScontrinoView(scontrino: r) }
-            }
-            .sheet(isPresented: $mostraSpesaManuale) {
-                NavigationStack { MovimentoEditorView() }
-            }
-            .onChange(of: selezioneFoto) { Task { await caricaFoto() } }
-            .alert("Qualcosa non va", isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: { Text(errore ?? "") }
-            .alert("Accesso alla fotocamera negato", isPresented: $permessoNegato) {
-                Button("Apri Impostazioni") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
-                Button("Annulla", role: .cancel) {}
-            } message: {
-                Text("Per scansionare gli scontrini consenti a Bilancio di usare la fotocamera in Impostazioni › Bilancio. Intanto puoi scegliere una foto dalla libreria.")
-            }
-        }
-    }
-
-    // MARK: Sezioni
-
-    private var azioni: some View {
-        VStack(spacing: 10) {
-            if fotocameraDisponibile {
-                Button(action: apriFotocamera) {
-                    VStack(spacing: 8) {
-                        Image(systemName: "doc.viewfinder").font(.system(size: 44, weight: .regular))
-                        Text("Scansiona scontrino").font(.title3.bold())
-                        Text("Ritaglio automatico. Scontrino lungo? Scatta più foto di seguito.")
-                            .font(.caption).multilineTextAlignment(.center).opacity(0.85)
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 26)
-                    .padding(.horizontal, 12)
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-
-            PhotosPicker(selection: $selezioneFoto, maxSelectionCount: 6, selectionBehavior: .ordered, matching: .images) {
-                Label(fotocameraDisponibile ? "Scegli dalla libreria foto" : "Scegli la foto dello scontrino",
-                      systemImage: "photo.on.rectangle")
-                    .font(fotocameraDisponibile ? .body.weight(.medium) : .title3.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, fotocameraDisponibile ? 14 : 26)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            Text("Puoi selezionare più foto dello stesso scontrino, in ordine dall'alto in basso.")
-                .font(.caption2).foregroundStyle(.secondary)
-
-            Button { mostraSpesaManuale = true } label: {
-                Label("Spesa senza scontrino", systemImage: "square.and.pencil")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-        }
-        .padding(.top, 8)
-    }
-
-    private var ultimiScontrini: some View {
-        Scheda(titolo: "Ultimi scontrini") {
-            VStack(spacing: 0) {
-                ForEach(recenti) { s in
-                    NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: {
-                        HStack(spacing: 10) {
-                            MiniaturaScansione(dati: s.immagine)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(s.negozio.isEmpty ? String(localized: "Scontrino") : s.negozio).font(.subheadline.weight(.medium)).lineLimit(1)
-                                Text("\(s.data.giornoMese) \(String(s.data.anno)) · \(s.righe.count) righe").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(s.totale.euro).font(.callout.monospacedDigit())
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 7)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if s.id != recenti.last?.id { Divider() }
+            .navigationBarTitleDisplayMode(.inline)
+            .destinazioni()
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        if conFotocamera { Button("Scegli dalle foto", systemImage: "photo.on.rectangle") { libreria = true } }
+                        Button("Apri un PDF", systemImage: "doc") { file = true }
+                        Divider()
+                        Button("Spesa senza scontrino", systemImage: "square.and.pencil") { spesaManuale = true }
+                    } label: { Label("Altri modi", systemImage: "plus") }
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                Button { if conFotocamera { apriFotocamera(chiesta: true) } else { libreria = true } } label: {
+                    Label(conFotocamera ? "Fotografa gli scontrini" : "Scegli dalle foto", systemImage: conFotocamera ? "camera.fill" : "photo.on.rectangle")
+                        .font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+            }
         }
+        .onAppear {
+            guard !aperta else { return }
+            aperta = true
+            if VNDocumentCameraViewController.isSupported { apriFotocamera(chiesta: RichiestaFoto.unica.inAttesa) }
+            RichiestaFoto.unica.inAttesa = false
+        }
+        // la scheda si vede già: la fotocamera era stata chiusa
+        .onChange(of: RichiestaFoto.unica.inAttesa) { _, chiesta in
+            guard chiesta, aperta else { return }
+            RichiestaFoto.unica.inAttesa = false
+            if conFotocamera { apriFotocamera(chiesta: true) }
+        }
+        // la fotocamera a schermo intero può far "sparire" la scheda: non è un cambio di scheda
+        .onDisappear { if !fotocamera { aperta = false } }
+        .fullScreenCover(isPresented: $fotocamera) {
+            FotocameraScansione(
+                fatto: { scansione in
+                    fotocamera = false
+                    metti(inCoda: scansione.pageCount) { scansione.foto($0) }
+                },
+                annullato: { fotocamera = false },
+                errore: { e in
+                    fotocamera = false
+                    errore = String(localized: "La fotocamera non ha funzionato: \(e.localizedDescription)")
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $libreria, selection: $scelte, selectionBehavior: .ordered, matching: .images)
+        .onChange(of: scelte) {
+            guard !scelte.isEmpty else { return }
+            let foto = scelte
+            scelte = []
+            metti(inCoda: foto.count) { i in
+                guard let dati = try? await foto[i].loadTransferable(type: Data.self) else { return nil }
+                return await FotoScontrino.ridotta(dati)
+            }
+        }
+        .fileImporter(isPresented: $file, allowedContentTypes: [.pdf, .image]) { esito in
+            guard case .success(let url) = esito else { return }
+            Task { if await CodaScontrini.apri(url, in: context) == nil { errore = String(localized: "In questo file non trovo uno scontrino. Se è un estratto conto, aprilo da Altro › Importa estratto conto.") } }
+        }
+        .sheet(item: $daRivedere) { s in NavigationStack { RevisioneScontrinoView(scontrino: s) } }
+        .sheet(isPresented: $spesaManuale) { NavigationStack { MovimentoEditorView().destinazioni() } }
+        .alert("Qualcosa non va", isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(errore ?? "") }
+        .alert("Accesso alla fotocamera negato", isPresented: $permessoNegato) {
+            Button("Apri Impostazioni") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Per fotografare gli scontrini consenti a Bilancio di usare la fotocamera in Impostazioni › Bilancio. Intanto puoi scegliere una foto dalla libreria.")
+        }
+        .sensoryFeedback(.success, trigger: coda.inCorso) { prima, dopo in prima && !dopo && coda.rimaste == 0 }
     }
 
-    private func schermataLettura(_ testo: String) -> some View {
-        ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 12) {
-                ProgressView().controlSize(.large)
-                Text(testo).font(.headline)
-            }
-            .padding(24)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    // MARK: Parti
+
+    private var vuoto: some View {
+        ContentUnavailableView {
+            Label("Nessuno scontrino", systemImage: "receipt")
+        } description: {
+            Text("Fotografali anche tutti insieme, uno dopo l'altro. Leggo io negozio, totale e prodotti, e collego l'addebito della carta quando arriva.").foregroundStyle(Tinta.secondario)
         }
+        .padding(.bottom, 60)
     }
 
     // MARK: Azioni
 
-    private func apriFotocamera() {
+    /// `chiesta`: l'utente ha toccato il pulsante. Se il permesso manca, aprendo la scheda non si torna a dirglielo ogni volta.
+    private func apriFotocamera(chiesta: Bool) {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            mostraFotocamera = true
-        case .notDetermined:
-            Task {
-                if await AVCaptureDevice.requestAccess(for: .video) { mostraFotocamera = true } else { permessoNegato = true }
-            }
-        default:
-            permessoNegato = true
+        case .authorized: fotocamera = true
+        case .notDetermined: Task { if await AVCaptureDevice.requestAccess(for: .video) { fotocamera = true } }
+        default: permessoNegato = chiesta
         }
     }
 
-    private func caricaFoto() async {
-        guard !selezioneFoto.isEmpty else { return }
-        let elementi = selezioneFoto
-        selezioneFoto = []
-        avanzamento = String(localized: "Apro le foto…")
-        var immagini: [UIImage] = []
-        for e in elementi {
-            if let dati = try? await e.loadTransferable(type: Data.self), let img = UIImage(data: dati) { immagini.append(img) }
-        }
-        guard !immagini.isEmpty else {
-            avanzamento = nil
-            errore = String(localized: "Non riesco ad aprire le foto scelte. Se sono su iCloud, attendi che vengano scaricate e riprova.")
-            return
-        }
-        await analizza(immagini)
-    }
-
-    private func analizza(_ immagini: [UIImage]) async {
-        avanzamento = String(localized: "Leggo lo scontrino…")
-        defer { avanzamento = nil }
-        do {
-            let testo = try await LettoreScontrino.leggiTesto(da: immagini)
-            guard testo.filter(\.isLetter).count >= 5 else {
-                errore = String(localized: "Non trovo testo nella foto. Riprova con più luce, lo scontrino disteso e tutto inquadrato.")
-                return
+    /// Se si esce dall'app subito dopo lo scatto, iOS lascia qualche secondo per finire di salvare e leggere.
+    private func metti(inCoda numero: Int, foto: @escaping (Int) async -> Data?) {
+        Task {
+            var attivita = UIBackgroundTaskIdentifier.invalid
+            func finita() {
+                // `BloccoApp` protegge i file quando si esce dall'app: queste foto sono arrivate dopo
+                if UIApplication.shared.applicationState == .background { Persistenza.proteggi() }
+                if attivita != .invalid { UIApplication.shared.endBackgroundTask(attivita) }
+                attivita = .invalid
             }
-            let spesa = TipoMovimento.spesa.rawValue
-            let categorie = ((try? context.fetch(FetchDescriptor<Categoria>(predicate: #Predicate { $0.tipoRaw == spesa }, sortBy: [SortDescriptor(\.ordine)]))) ?? []).map(\.nome)
-            avanzamento = String(localized: "Capisco le voci…")
-            let esito = await LettoreScontrino.estrai(testo: testo, categorie: categorie) { avanzamento = $0 }
-            revisione = ScontrinoInRevisione.prepara(esito, immagini: immagini, testoOCR: testo, in: context)
-        } catch {
-            errore = String(localized: "Non sono riuscito a leggere lo scontrino: \(error.localizedDescription)")
+            attivita = UIApplication.shared.beginBackgroundTask(expirationHandler: finita)
+            let perse = await coda.accoda(numero, in: context, foto: foto)
+            if perse > 0 { errore = String(localized: "Foto non salvate: \(perse) su \(numero). Se sono su iCloud aspetta che si scarichino e riprova; se manca spazio sul telefono, liberane un po'.") }
+            await coda.leggi(in: context)
+            finita()
         }
     }
 }

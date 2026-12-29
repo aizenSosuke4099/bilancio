@@ -1,13 +1,14 @@
 import SwiftUI
 import SwiftData
 
-/// Crea (movimento == nil) o modifica un movimento. Si presenta dentro un NavigationStack (sheet).
+/// Crea (movimento == nil) o modifica un movimento. Si presenta in un foglio, dentro un NavigationStack, oppure come pagina.
 struct MovimentoEditorView: View {
     let movimento: Movimento?
+    /// Aperto da un elenco: si torna con la freccia, e "Annulla" compare solo se c'è qualcosa da perdere.
+    var inPagina = false
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Categoria.ordine) private var categorie: [Categoria]
     @Query(filter: #Predicate<Conto> { !$0.archiviato }, sort: \Conto.ordine) private var conti: [Conto]
 
     @State private var tipo: TipoMovimento
@@ -17,13 +18,23 @@ struct MovimentoEditorView: View {
     @State private var data: Date
     @State private var titolo: String
     @State private var categoria: Categoria?
+    @State private var sottocategoria: String
     @State private var conto: Conto?
     @State private var nota: String
+    /// La correzione vale per tutto l'esercente, passato e futuro.
+    @State private var perTutti = true
+    /// Com'era quando l'editor si è aperto: una sincronizzazione può cambiarlo mentre l'utente scrive.
+    @State private var aperto: Correzioni.Modifica?
+    /// I movimenti dello stesso esercente, questo compreso.
+    @State private var stessi: [Movimento] = []
     @State private var chiediElimina = false
     @State private var errore: String?
+    /// Dopo l'eliminazione la vista non deve più leggere il modello (SwiftData chiuderebbe l'app).
+    @State private var eliminato = false
 
-    init(movimento: Movimento? = nil) {
+    init(movimento: Movimento? = nil, inPagina: Bool = false) {
         self.movimento = movimento
+        self.inPagina = inPagina
         _tipo = State(initialValue: movimento?.tipo ?? .spesa)
         // conti in valuta estera: si mostra e si modifica l'importo nella valuta del conto
         _importoTesto = State(initialValue: movimento.map { abs($0.importoOriginale ?? $0.importo).formatted(.number.precision(.fractionLength(2))) } ?? "")
@@ -31,13 +42,18 @@ struct MovimentoEditorView: View {
         _data = State(initialValue: movimento?.data ?? Date())
         _titolo = State(initialValue: movimento?.titolo ?? "")
         _categoria = State(initialValue: movimento?.categoria)
+        _sottocategoria = State(initialValue: movimento?.sottocategoria ?? "")
         _conto = State(initialValue: movimento?.conto)
         _nota = State(initialValue: movimento?.nota ?? "")
+        _aperto = State(initialValue: movimento.map(Correzioni.Modifica.init))
+        // dietro un marketplace c'è di tutto: correggere un acquisto non dice niente degli altri
+        _perTutti = State(initialValue: movimento.map { !Classificatore.correzioneSoloQui($0) } ?? true)
     }
 
-    private var daConfermare: Bool { movimento?.daConfermare ?? false }
-    /// Valuta del conto scelto: l'importo si inserisce in questa valuta.
-    private var valuta: String { conto?.valuta ?? "EUR" }
+    // MARK: Valori
+
+    /// Valuta del conto scelto: l'importo si inserisce in questa valuta. Uno scontrino in franchi senza conto resta in franchi.
+    private var valuta: String { conto?.valuta ?? movimento?.valutaOriginale ?? "EUR" }
     private var conCategoria: Bool { tipo == .spesa || tipo == .entrata }
 
     /// Importo con il segno deciso dal tipo (si inserisce sempre positivo).
@@ -57,9 +73,16 @@ struct MovimentoEditorView: View {
         }
     }
 
-    private var categorieTipo: [Categoria] {
-        let t: TipoMovimento = tipo == .entrata ? .entrata : .spesa
-        return categorie.filter { $0.tipo == t || $0 == categoria }
+    private var scelta: Correzioni.Scelta {
+        let c = conCategoria ? categoria : nil
+        return Correzioni.Scelta(titolo: titolo.trimmingCharacters(in: .whitespacesAndNewlines), tipo: tipo, categoria: c, sottocategoria: c == nil ? "" : sottocategoria.trimmingCharacters(in: .whitespaces))
+    }
+
+    private func corretto(_ m: Movimento) -> Bool { Correzioni.corretto(m, scelta) }
+
+    private var modificato: Bool {
+        guard let m = movimento else { return true }
+        return corretto(m) || Correzioni.importoCambiato(m, importoFirmato ?? 0, valuta: valuta) || data != m.data || conto?.persistentModelID != m.conto?.persistentModelID || nota != m.nota
     }
 
     /// Conti attivi più quello già assegnato se è archiviato (altrimenti il Picker resta senza selezione).
@@ -68,109 +91,86 @@ struct MovimentoEditorView: View {
         return conti
     }
 
+    // MARK: Pagina
+
     var body: some View {
+        if eliminato {
+            Color(.systemGroupedBackground).ignoresSafeArea()
+        } else if inPagina { modulo } else { modulo.destinazioni() }
+    }
+
+    private var modulo: some View {
         Form {
-            if daConfermare {
-                Section {
-                    Label("Da confermare: controlla importo e categoria, poi conferma.", systemImage: "bell.badge")
-                        .font(.subheadline)
-                        .foregroundStyle(.blue)
-                }
-            }
-
             Section {
-                Picker("Tipo", selection: $tipo) {
-                    ForEach(TipoMovimento.allCases) { Text($0.etichetta).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
-
                 HStack {
-                    Text(valuta == "EUR" ? "€" : valuta).font(.title2.bold()).foregroundStyle(.secondary)
+                    Text(valuta == "EUR" ? "€" : valuta).font(.title2.bold()).foregroundStyle(Tinta.secondario)
                     TextField("0,00", text: $importoTesto)
                         .keyboardType(.decimalPad)
                         .font(.title2.bold().monospacedDigit())
                 }
-                if let etichettaSegno { Toggle(etichettaSegno, isOn: $positivo) }
+                TextField("Negozio o controparte", text: $titolo)
                 DatePicker("Data", selection: $data, displayedComponents: .date)
-                TextField("Titolo (negozio o controparte)", text: $titolo)
+                Picker("Tipo", selection: $tipo) { ForEach(TipoMovimento.allCases) { Text($0.etichetta).tag($0) } }
+                if let etichettaSegno { Toggle(etichettaSegno, isOn: $positivo) }
             }
 
             if conCategoria {
                 Section {
-                    Picker("Categoria", selection: $categoria) {
-                        Text("Nessuna").tag(Categoria?.none)
-                        ForEach(categorieTipo) { c in
-                            Label { Text(c.nome) } icon: { IconaCategoria(categoria: c, dimensione: 26) }
-                                .tag(Optional(c))
-                        }
-                    }
-                    .pickerStyle(.navigationLink)
+                    CampiCategoria(tipo: tipo, categoria: $categoria, sottocategoria: $sottocategoria)
+                } footer: {
+                    if let nota = notaScontrino { Text(nota).foregroundStyle(Tinta.secondario) }
+                    else if let m = movimento, m.fonte == .ia, !corretto(m) { Text("È una proposta dell'app. Se è sbagliata correggila: vale per tutti i suoi movimenti.").foregroundStyle(Tinta.secondario) }
                 }
             }
+
+            if let m = movimento, corretto(m), stessi.count > 1 || !m.chiave.isEmpty { valePer(m) }
+            if let m = movimento { collegamenti(m) }
 
             Section {
                 Picker("Conto", selection: $conto) {
                     Text("Nessuno").tag(Conto?.none)
-                    ForEach(contiScelta) { c in
-                        Label(c.nome, systemImage: c.tipo.icona).tag(Optional(c))
-                    }
+                    ForEach(contiScelta) { c in Text(c.nome).tag(Optional(c)) }
                 }
                 TextField("Nota", text: $nota, axis: .vertical)
+            } footer: {
+                if let m = movimento, VoceMovimento(m).attendeBanca { Text("L'addebito non è ancora arrivato: si collega da solo.").foregroundStyle(Tinta.secondario) }
             }
 
+            if let m = movimento, m.tipo == .spesa { Section { RigaFiscaleMovimento(movimento: m) } }
+
             if let m = movimento {
-                Section("Provenienza") {
+                Section {
                     LabeledContent("Origine", value: m.origine.etichetta)
                     if !m.descrizioneOriginale.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Descrizione della banca").font(.caption).foregroundStyle(.secondary)
+                            Text(m.idEsterno != nil ? "Descrizione della banca" : m.origine == .scontrino ? "Sullo scontrino" : "Com'è arrivato").font(.caption).foregroundStyle(Tinta.secondario)
                             Text(m.descrizioneOriginale).font(.callout).textSelection(.enabled)
                         }
                     }
-                    if let s = m.scontrino {
-                        NavigationLink {
-                            ScontrinoDettaglioView(scontrino: s)
-                        } label: {
-                            Label(s.righe.isEmpty ? "Scontrino \(s.negozio)" : "Scontrino \(s.negozio) · \(s.righe.count) righe", systemImage: "receipt")
-                        }
-                    }
                 }
-
-                if daConfermare {
-                    Section {
-                        Button("Salva senza confermare") { salva(confermando: false) }
-                            .disabled(importoFirmato == nil)
-                    }
-                }
-
-                Section {
-                    Button("Elimina movimento", role: .destructive) { chiediElimina = true }
-                }
+                Section { Button("Elimina movimento", role: .destructive) { chiediElimina = true } }
             }
         }
+        .menuLeggibili()
         .navigationTitle(movimento == nil ? "Nuovo movimento" : "Movimento")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(inPagina && modificato)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Annulla") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(daConfermare ? "Conferma" : "Salva") { salva(confermando: true) }
-                    .disabled(importoFirmato == nil)
-            }
+            if !inPagina || modificato { ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } } }
+            ToolbarItem(placement: .confirmationAction) { TastoSalva(azione: salva).disabled(importoFirmato == nil || !modificato) }
         }
         .onChange(of: tipo) { _, nuovo in
-            positivo = false
+            positivo = (movimento?.importo ?? -1) > 0   // cambiare il tipo non cambia chi ha pagato chi: il segno resta quello della banca
             let t: TipoMovimento = nuovo == .entrata ? .entrata : .spesa
-            if let c = categoria, c.tipo != t { categoria = nil }
+            if let c = categoria, c.tipo != t { categoria = nil; sottocategoria = "" }
         }
         .onAppear {
             // un movimento inserito a mano di solito è in contanti
-            if movimento == nil && conto == nil { conto = conti.first { $0.tipo == .contanti } }
+            if movimento == nil, conto == nil { conto = conti.first { $0.tipo == .contanti } }
+            if let m = movimento, stessi.isEmpty { stessi = m.titolo.isEmpty ? [m] : Correzioni.movimenti(di: m.titolo, in: context) }
         }
         .confirmationDialog("Eliminare il movimento?", isPresented: $chiediElimina, titleVisibility: .visible) {
-            Button("Elimina", role: .destructive) { elimina() }
+            Button("Elimina", role: .destructive, action: elimina)
         } message: {
             Text("L'operazione non si può annullare.")
         }
@@ -181,57 +181,95 @@ struct MovimentoEditorView: View {
         }
     }
 
-    private func salva(confermando: Bool) {
-        guard let nuovoImporto = importoFirmato else { return }
-        let cat = conCategoria ? categoria : nil
-        let titoloPulito = titolo.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Con lo scontrino decidono le sue righe: va detto quali seguono la categoria del movimento.
+    private var notaScontrino: String? {
+        guard let m = movimento, m.scontrino != nil else { return nil }
+        let quante = Contabilita.spesePerCategoria([m]).count, conta = m.categoriaCheConta
+        let nome = conta?.nome ?? String(localized: "Senza categoria")
+        if quante > 1 { return String(localized: "Lo scontrino divide questa spesa in \(quante) categorie: cambiano solo le righe in «\(nome)».") }
+        return conta?.persistentModelID == m.categoria?.persistentModelID ? nil : String(localized: "Le righe dello scontrino sono tutte in «\(nome)»: la spesa conta lì.")
+    }
 
-        if let m = movimento {
-            // dalla banca/estratto: se l'utente corregge tipo, categoria o titolo, l'app impara
-            let corretto = m.tipo != tipo || m.categoria?.persistentModelID != cat?.persistentModelID || m.titolo != titoloPulito
-            if corretto && !m.descrizioneOriginale.isEmpty {
-                Classificatore.impara(descrizioneBanca: m.descrizioneOriginale, tipo: tipo, categoria: cat, titolo: titoloPulito, in: context)
+    private func valePer(_ m: Movimento) -> some View {
+        let nome = m.titolo.isEmpty ? scelta.titolo : m.titolo
+        let cambiano = Correzioni.cambierebbero(stessi, con: scelta).count
+        return Section {
+            Picker("Vale per", selection: $perTutti) {
+                Text("Tutti i movimenti di \(nome)").tag(true)
+                Text("Solo questo").tag(false)
             }
-            // conferma(nuovoImporto:) riproporziona anche le operazioni PAC collegate se l'importo cambia;
-            // per "salva senza confermare" si rimette lo stato com'era.
-            let eraDaConfermare = m.daConfermare
-            m.conferma(nuovoImporto: Contabilita.inEuro(nuovoImporto, valuta: valuta))
-            Contabilita.imposta(m, importoInValuta: nuovoImporto, valuta: valuta)
-            if !confermando && eraDaConfermare { m.stato = .daConfermare }
-            m.tipo = tipo
-            m.data = data
-            m.titolo = titoloPulito
-            m.categoria = cat
-            m.conto = conto
-            m.nota = nota
-            // segnato a mano come giroconto: anche l'altra metà sull'altro conto smette di contare
-            if tipo == .giroconto { Abbinamento.segnaGiroconto(m, in: context) }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } header: {
+            Text("Vale per")
+        } footer: {
+            Text(!perTutti ? "Gli altri restano come sono." : (cambiano <= 1 ? "Cambia questo movimento, e vale per i prossimi." : "Cambiano \(cambiano) movimenti, e vale per i prossimi.")).foregroundStyle(Tinta.secondario)
+        }
+    }
+
+    @ViewBuilder private func collegamenti(_ m: Movimento) -> some View {
+        Section {
+            if m.tipo == .spesa, !m.titolo.isEmpty {
+                NavigationLink(value: Destinazione.spese(AmbitoSpese(da: m.data.inizioMese, a: m.data.inizioMeseSuccessivo, esercente: m.titolo))) {
+                    Label("Quanto spendi da \(m.titolo)", systemImage: "storefront")
+                }
+            }
+            if m.tipo == .spesa, m.importo < 0 {
+                let capofila = m.rimborsoDi ?? m, divisa = m.quotaAltri != nil || m.rimborsato != 0, mancano = Rimborsi.daRicevere(capofila)
+                NavigationLink { if divisa { DettaglioSpesaDivisaView(spesa: capofila) } else { DividiSpesaView(movimento: m) } } label: {
+                    Label(!divisa ? String(localized: "Dividi con altri") : mancano > 0 ? String(localized: "Divisa: aspetti ancora \(mancano.euro)")
+                        : String(localized: "Divisa: tutto a posto"), systemImage: "person.2")
+                }
+            }
+            if m.tipo == .entrata {
+                NavigationLink { SpeseDelRimborso(entrata: m) { dismiss() } } label: { Label("È un rimborso", systemImage: "arrow.uturn.backward") }
+            }
+            if let s = m.scontrino {
+                NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: {
+                    Label(s.righe.count > 1 ? "Scontrino con \(s.righe.count) righe" : "Scontrino", systemImage: "receipt")
+                }
+            }
+            if let r = m.ricorrenza, !r.ignorata {
+                NavigationLink(value: Destinazione.ricorrenza(r.persistentModelID)) { Label("Pagamento fisso: \(r.nome)", systemImage: "repeat") }
+            }
+        }
+    }
+
+    // MARK: Azioni
+
+    private func salva() {
+        guard let nuovoImporto = importoFirmato else { return }
+        let s = scelta
+        if let m = movimento, let aperto {
+            Correzioni.salva(.init(scelta: s, importo: nuovoImporto, valuta: valuta, data: data, conto: conto, nota: nota), aperto: aperto, perTutti: perTutti, in: m, context: context)
         } else {
-            let m = Movimento(data: data, importo: nuovoImporto, tipo: tipo, titolo: titoloPulito, origine: .manuale, stato: .confermato)
+            let m = Movimento(data: data, importo: nuovoImporto, tipo: s.tipo, titolo: s.titolo, origine: .manuale, stato: .confermato)
             Contabilita.imposta(m, importoInValuta: nuovoImporto, valuta: valuta)
             m.nota = nota
+            m.sottocategoria = s.sottocategoria
             context.insert(m)
             // relazioni dopo l'inserimento, così stanno nello stesso contesto
             m.conto = conto
-            m.categoria = cat
+            m.categoria = s.categoria
         }
-
-        do {
-            try context.save()
-            dismiss()
-        } catch {
-            errore = error.localizedDescription
-        }
+        concludi()
     }
 
     private func elimina() {
         guard let m = movimento else { return }
-        Sincronizzazione.ricordaEliminato(m)
-        context.delete(m)
+        eliminato = true
+        Contabilita.elimina(m, in: context)
+        concludi()
+    }
+
+    private func concludi() {
         do {
+            Contanti.aggiorna(in: context)   // ciò che si suppone speso in contanti dipende da questo movimento
             try context.save()
             dismiss()
         } catch {
+            context.rollback()
+            eliminato = false
             errore = error.localizedDescription
         }
     }

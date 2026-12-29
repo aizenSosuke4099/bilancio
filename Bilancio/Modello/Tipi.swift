@@ -28,17 +28,32 @@ enum StatoMovimento: String, Codable {
     case daConfermare, confermato
 }
 
+/// Chi ha deciso tipo e categoria di un movimento della banca, dal più affidabile al meno affidabile.
+enum FonteClassificazione: String, Codable {
+    /// Scelto dall'utente su quel movimento, o regola imparata da una sua correzione.
+    case utente, regola
+    /// La controparte è un conto proprio (IBAN).
+    case iban
+    /// Archivio degli esercenti, codice dell'operazione, codice merceologico, parole di mestiere.
+    case archivio, banca, mcc, parole
+    /// Apple Intelligence, sul telefono.
+    case ia
+    /// Nessuno l'ha riconosciuto: resta solo il segno dell'importo.
+    case segno
+}
+
 /// Da dove arriva un movimento.
 enum Origine: String, Codable {
-    case manuale, scontrino, banca, estratto, ricorrente, pac
+    case manuale, scontrino, banca, estratto, ricorrente, pac, applePay
     var etichetta: String {
         switch self {
         case .manuale: String(localized: "Inserito a mano")
         case .scontrino: String(localized: "Scontrino")
         case .banca: String(localized: "Banca collegata")
         case .estratto: String(localized: "Estratto conto importato")
-        case .ricorrente: String(localized: "Ricorrente")
+        case .ricorrente: String(localized: "Pagamento fisso")
         case .pac: String(localized: "Piano di accumulo")
+        case .applePay: String(localized: "Apple Pay")
         }
     }
 }

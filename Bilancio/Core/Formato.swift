@@ -3,12 +3,37 @@ import Foundation
 /// Solo per leggere testi italiani (scontrini, estratti conto, parole chiave). Numeri e date si mostrano nella lingua del telefono.
 let localeIT = Locale(identifier: "it_IT")
 
-var calendario: Calendar {
+/// Fuso orario dei conti: quello del telefono al primo avvio, poi non cambia più. In viaggio la mezzanotte del 1° gennaio
+/// diventerebbe il 31 dicembre: i mesi si sposterebbero e i pagamenti ricorrenti si rigenererebbero.
+nonisolated let fusoConti: TimeZone = {
+    let memoria = UserDefaults.standard
+    if let nome = memoria.string(forKey: "fusoConti"), let fuso = TimeZone(identifier: nome) { return fuso }
+    memoria.set(TimeZone.current.identifier, forKey: "fusoConti")
+    return .current
+}()
+
+nonisolated let calendario: Calendar = {
     var c = Calendar(identifier: .gregorian)
     c.locale = .current
+    c.timeZone = fusoConti
     c.firstWeekday = 2
     return c
+}()
+
+/// `DateFormatter` a formato fisso nel fuso dei conti: per leggere e scrivere date di banche, estratti e scontrini.
+/// Crearne uno costa più che leggere cento date: si riusa. Va solo usato, mai modificato.
+nonisolated func formatoData(_ formato: String, locale: Locale = Locale(identifier: "en_US_POSIX")) -> DateFormatter {
+    let chiave = (formato + "|" + locale.identifier) as NSString
+    if let pronto = formattatori.object(forKey: chiave) { return pronto }
+    let f = DateFormatter()
+    f.locale = locale
+    f.calendar = Calendar(identifier: .gregorian)
+    f.timeZone = fusoConti
+    f.dateFormat = formato
+    formattatori.setObject(f, forKey: chiave)
+    return f
 }
+private nonisolated(unsafe) let formattatori = NSCache<NSString, DateFormatter>()   // si può usare da più thread
 
 extension Double {
     /// "1.234,56 €"
@@ -30,26 +55,29 @@ extension Double {
 extension Date {
     var inizioMese: Date { calendario.date(from: calendario.dateComponents([.year, .month], from: self))! }
     var inizioMeseSuccessivo: Date { calendario.date(byAdding: .month, value: 1, to: inizioMese)! }
-    var inizioAnno: Date { calendario.date(from: calendario.dateComponents([.year], from: self))! }
-    var inizioAnnoSuccessivo: Date { calendario.date(byAdding: .year, value: 1, to: inizioAnno)! }
     var anno: Int { calendario.component(.year, from: self) }
     var mese: Int { calendario.component(.month, from: self) }
     var giorno: Int { calendario.component(.day, from: self) }
     func aggiungendo(mesi: Int) -> Date { calendario.date(byAdding: .month, value: mesi, to: self)! }
     func aggiungendo(giorni: Int) -> Date { calendario.date(byAdding: .day, value: giorni, to: self)! }
+    /// L'ultimo istante del giorno.
+    var fineGiorno: Date { calendario.startOfDay(for: self).aggiungendo(giorni: 1).addingTimeInterval(-1) }
+
+    /// Come `.dateTime`, ma nel fuso dei conti.
+    static var stile: Date.FormatStyle { Date.FormatStyle(timeZone: fusoConti) }
 
     /// "novembre 2026"
-    var meseAnno: String { formatted(.dateTime.month(.wide).year()) }
+    var meseAnno: String { formatted(Date.stile.month(.wide).year()) }
     /// "Novembre"
-    var nomeMese: String { formatted(.dateTime.month(.wide)).capitalized(with: .current) }
+    var nomeMese: String { formatted(Date.stile.month(.wide)).capitalized(with: .current) }
     /// "novembre" (minuscolo in italiano, "November" in inglese): per il mese dentro una frase.
-    var meseInFrase: String { formatted(.dateTime.month(.wide)) }
+    var meseInFrase: String { formatted(Date.stile.month(.wide)) }
     /// "nov"
-    var meseBreve: String { formatted(.dateTime.month(.abbreviated)) }
+    var meseBreve: String { formatted(Date.stile.month(.abbreviated)) }
     /// "13 nov"
-    var giornoMese: String { formatted(.dateTime.day().month(.abbreviated)) }
+    var giornoMese: String { formatted(Date.stile.day().month(.abbreviated)) }
     /// "13/11/2026"
-    var breve: String { formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()) }
+    var breve: String { formatted(Date.stile.day(.twoDigits).month(.twoDigits).year()) }
 }
 
 /// Data di inizio di un anno.

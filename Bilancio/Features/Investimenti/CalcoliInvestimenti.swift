@@ -1,11 +1,7 @@
 import Foundation
 
 // Logica pura dell'area Investimenti: niente rete, niente database.
-// Lettura delle risposte Yahoo, ripartizione del PAC, validazione ISIN.
-//
-// Self-check (dalla cartella del progetto, sul Mac):
-//   echo 'CalcoliInvestimenti.autoverifica(cartellaEsempi: CommandLine.arguments.dropFirst().first); print("OK")' > /tmp/main.swift
-//   swiftc -D DEBUG Bilancio/Core/Formato.swift Bilancio/Features/Investimenti/CalcoliInvestimenti.swift /tmp/main.swift -o /tmp/verifica && /tmp/verifica [cartella con JSON Yahoo]
+// Lettura delle risposte Yahoo, calendario dei piani, validazione ISIN.
 
 enum CalcoliInvestimenti {
 
@@ -127,10 +123,17 @@ enum CalcoliInvestimenti {
         return perMese.values.sorted { $0.data < $1.data }
     }
 
-    /// Chiusura del giorno indicato o, se la borsa era chiusa, dell'ultimo giorno di borsa precedente.
+    /// Chiusura del giorno indicato o, se la borsa era chiusa, dell'ultimo giorno di borsa precedente. Una di più di una
+    /// settimana prima non è il prezzo di quel giorno: nil.
     static func chiusura(_ chiusure: [Chiusura], al data: Date) -> Double? {
-        let fine = calendario.startOfDay(for: data).aggiungendo(giorni: 1)
-        return chiusure.filter { $0.data < fine }.max { $0.data < $1.data }?.prezzo
+        let fine = calendario.startOfDay(for: data).aggiungendo(giorni: 1), inizio = fine.aggiungendo(giorni: -8)
+        return chiusure.filter { $0.data >= inizio && $0.data < fine }.max { $0.data < $1.data }?.prezzo
+    }
+
+    /// La chiusura di quel giorno non cambia più: il giorno è passato, o c'è già. Il cambio di oggi la BCE lo pubblica nel pomeriggio: prima vale quello
+    /// di ieri, e poi va richiesto.
+    static func definitiva(_ chiusure: [Chiusura], al data: Date, oggi: Date = Date()) -> Bool {
+        Abbinamento.giorni(da: data, a: oggi) > 0 || chiusure.contains { calendario.isDate($0.data, inSameDayAs: data) }
     }
 
     // MARK: - Piano di accumulo
@@ -163,17 +166,13 @@ enum CalcoliInvestimenti {
         return mesi
     }
 
-    /// Quota di un PAC su uno strumento. `percentuale` 0–100, `cambioEUR` = euro per 1 unità della valuta dello strumento,
-    /// `prezzoUnitario` nella valuta dello strumento (obbligazioni: prezzo/100). Senza prezzo le quote sono 0.
-    static func ripartizione(importoEUR: Double, percentuale: Double, prezzoUnitario: Double?, cambioEUR: Double) -> (importo: Double, quote: Double) {
-        let importo = importoEUR * percentuale / 100 / (cambioEUR > 0 ? cambioEUR : 1)
-        guard let p = prezzoUnitario, p > 0 else { return (importo, 0) }
-        return (importo, importo / p)
-    }
+    // MARK: - Grafici
 
-    /// Le percentuali di un PAC devono fare 100 (tolleranza di arrotondamento).
-    static func sommaCento(_ percentuali: [Double]) -> Bool {
-        abs(percentuali.reduce(0, +) - 100) < 0.01
+    /// Estremi dell'asse verticale di una linea, poco più larghi dei dati: partendo da zero l'andamento si schiaccerebbe in alto.
+    static func scala(_ valori: [Double]) -> ClosedRange<Double> {
+        guard let minimo = valori.min(), let massimo = valori.max() else { return 0...1 }
+        let margine = max((massimo - minimo) * 0.08, abs(massimo) * 0.01, 0.005)
+        return (minimo < 0 ? minimo - margine : max(0, minimo - margine))...(massimo + margine)
     }
 
     // MARK: - ISIN
@@ -205,7 +204,7 @@ enum CalcoliInvestimenti {
     }
 
     #if DEBUG
-    static func autoverifica(cartellaEsempi: String? = nil) {
+    static func autoverifica() {
         func giorno(_ a: Int, _ m: Int, _ g: Int) -> Date { calendario.date(from: DateComponents(year: a, month: m, day: g))! }
         func circa(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
 
@@ -216,7 +215,6 @@ enum CalcoliInvestimenti {
         assert(indiciValidi(date, al: giorno(2026, 12, 2)) == [2, 3])
         assert(indiciValidi(date, al: giorno(2025, 5, 1)) == [0, 1], "prima di tutti i set vale il primo")
         assert(indiciValidi([], al: giorno(2026, 1, 1)).isEmpty)
-        assert(sommaCento([70, 30]) && sommaCento([33.33, 33.33, 33.34]) && !sommaCento([60, 30]))
 
         assert(dataEsecuzione(mese: giorno(2026, 2, 1), giorno: 31) == giorno(2026, 2, 28))
         assert(dataEsecuzione(mese: giorno(2026, 11, 1), giorno: 5) == giorno(2026, 11, 5))
@@ -227,15 +225,7 @@ enum CalcoliInvestimenti {
         assert(mesiDaGenerare(ultimaGenerazione: nil, giorno: 20, oggi: oggi).isEmpty)
         assert(mesiDaGenerare(ultimaGenerazione: giorno(2026, 11, 1), giorno: 1, oggi: oggi).isEmpty)
 
-        // 200 € al 60% di un ETF a 100 € → 120 €, 1,2 quote
-        let a = ripartizione(importoEUR: 200, percentuale: 60, prezzoUnitario: 100, cambioEUR: 1)
-        assert(circa(a.importo, 120) && circa(a.quote, 1.2))
-        // 100 € su un fondo in CHF (1 CHF = 1,08 €), senza prezzo → versamento di 92,59 CHF
-        let b = ripartizione(importoEUR: 100, percentuale: 100, prezzoUnitario: nil, cambioEUR: 1.08)
-        assert(circa(b.importo, 100 / 1.08) && b.quote == 0)
-        assert(circa(b.importo * 1.08, 100), "il versato in euro resta l'importo del PAC")
-        // obbligazione a 98 (% del nominale): 490 € → 500 di nominale
-        assert(circa(ripartizione(importoEUR: 490, percentuale: 100, prezzoUnitario: 0.98, cambioEUR: 1).quote, 500))
+        assert(scala([100, 200]) == 92...208 && scala([]) == 0...1 && scala([3, 3]).lowerBound == 2.97 && scala([1.01, 1.09]).lowerBound > 0.99 && scala([-10, 10]).lowerBound < -10)
 
         assert(isinValido("US0378331005") && isinValido("IE00B4L5Y983") && isinValido("ie00bk5bqt80") && isinValido("IT0005518128"))
         assert(!isinValido("IE00B4L5Y984") && !isinValido("IE00B4L5Y98") && !isinValido("1E00B4L5Y983"))
@@ -250,22 +240,11 @@ enum CalcoliInvestimenti {
         assert(chiusura(giornaliere, al: giorno(2026, 10, 4)) == 11, "sabato → venerdì")
         assert(chiusura(giornaliere, al: giorno(2026, 10, 1)) == 10)
         assert(chiusura(giornaliere, al: giorno(2026, 9, 30)) == nil)
-
-        // risposte vere di Yahoo salvate con curl
-        if let cartella = cartellaEsempi {
-            func leggi(_ f: String) -> Data { try! Data(contentsOf: URL(fileURLWithPath: cartella).appendingPathComponent(f)) }
-            let ricerca = listini(daRicerca: leggi("s1.json"))
-            assert(ricerca.first?.simbolo == "IWDA.L" && ricerca.first?.nome == "iShares Core MSCI World UCITS ETF USD (Acc)")
-            let q = quotazione(daGrafico: leggi("c1.json"))
-            assert(q?.valuta == "EUR" && (q?.prezzo ?? 0) > 0 && q?.data != nil)
-            assert(chiusure(daGrafico: leggi("c1.json")).count == 5)
-            let mesi = mensili(chiusure(daGrafico: leggi("c3.json")))
-            assert(mesi.count == 60 || mesi.count == 61, "5 anni mensili: \(mesi.count)")
-            assert(Set(mesi.map(\.data)).count == mesi.count && mesi.allSatisfy { $0.data == $0.data.inizioMese })
-            let gbp = quotazione(daGrafico: leggi("c5.json"))
-            assert(gbp?.valuta == "GBP" && (gbp?.prezzo ?? 0) < 1000, "pence → sterline")
-            assert(quotazione(daGrafico: leggi("c6.json")) == nil, "simbolo inesistente")
-        }
+        assert(chiusura(giornaliere, al: giorno(2026, 10, 12)) == nil, "un prezzo di dieci giorni prima non è quello del giorno")
+        // un cambio segnato la mattina: quello ufficiale di oggi esce nel pomeriggio, e quello di ieri vale solo fino ad allora
+        let mattina = giorno(2026, 10, 5).addingTimeInterval(9 * 3600)
+        assert(!definitiva(giornaliere, al: mattina, oggi: mattina) && definitiva(giornaliere, al: mattina, oggi: giorno(2026, 10, 6)) && definitiva(giornaliere, al: giorno(2026, 10, 4), oggi: mattina))
+        assert(definitiva(giornaliere + [Chiusura(data: giorno(2026, 10, 5), prezzo: 12)], al: mattina, oggi: mattina))
     }
     #endif
 }

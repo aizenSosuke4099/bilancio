@@ -1,31 +1,28 @@
 import Foundation
 import SwiftData
 
-/// Propone ogni mese i movimenti ricorrenti (da confermare). Gira all'apertura dell'app.
+/// Segna da solo i pagamenti fissi scritti a mano che nessuna banca porterà: quelli in contanti. Gira all'apertura dell'app.
 enum GeneratoreRicorrenze {
 
-    static func genera(in context: ModelContext) {
-        genera(in: context, oggi: Date())
-    }
-
-    static func genera(in context: ModelContext, oggi: Date) {
-        let ricorrenze = (try? context.fetch(FetchDescriptor<Ricorrenza>(predicate: #Predicate { $0.attiva }))) ?? []
+    static func genera(in context: ModelContext, oggi: Date = Date()) {
+        let ricorrenze = (try? context.fetch(FetchDescriptor<Ricorrenza>(predicate: #Predicate { $0.attiva && !$0.automatica && !$0.ignorata }))) ?? []
         for r in ricorrenze {
+            guard let conto = r.conto, segna(conto, in: context) else { continue }
             for data in dateDovute(ultimaGenerazione: r.ultimaGenerazione, ogniMesi: r.ogniMesi, giorno: r.giorno, oggi: oggi) {
                 r.ultimaGenerazione = data.inizioMese
-                // se la banca ha già portato lo stesso pagamento, lo collego invece di duplicarlo
-                let giaArrivato = Contabilita.movimenti(da: data.aggiungendo(giorni: -Abbinamento.giorniTolleranza),
-                                                        a: data.aggiungendo(giorni: Abbinamento.giorniTolleranza + 1), in: context).first { m in
-                    m.idEsterno != nil && m.ricorrenza == nil && abs(Abbinamento.nelConto(m) - r.importo) < 0.011
-                        && (r.conto == nil || m.conto?.persistentModelID == r.conto?.persistentModelID)
+                // l'utente l'ha già segnato a mano: lo collego invece di contarlo due volte
+                let giaSegnato = Contabilita.movimenti(da: data.aggiungendo(giorni: -Abbinamento.giorniTolleranza),
+                                                       a: data.aggiungendo(giorni: Abbinamento.giorniTolleranza + 1), in: context).first { m in
+                    m.ricorrenza == nil && m.conto?.persistentModelID == conto.persistentModelID && abs(Abbinamento.nelConto(m) - r.importo) < 0.011
                 }
-                if let giaArrivato {
-                    giaArrivato.ricorrenza = r
+                if let giaSegnato {
+                    giaSegnato.ricorrenza = r
                     continue
                 }
                 let m = Movimento(data: data, importo: r.importo, tipo: r.tipo, titolo: r.nome, origine: .ricorrente,
-                                  stato: .daConfermare, conto: r.conto, categoria: r.categoria)
-                Contabilita.imposta(m, importoInValuta: r.importo, valuta: r.conto?.valuta ?? "EUR")   // l'importo è nella valuta del conto
+                                  stato: .confermato, conto: conto, categoria: r.categoria)
+                Contabilita.imposta(m, importoInValuta: r.importo, valuta: conto.valuta)   // l'importo è nella valuta del conto
+                m.sottocategoria = r.sottocategoria
                 m.ricorrenza = r
                 context.insert(m)
             }
@@ -33,16 +30,22 @@ enum GeneratoreRicorrenze {
         try? context.save()
     }
 
-    /// Giorni in cui la ricorrenza va proposta: dal mese dopo l'ultima generazione (ogni `ogniMesi`),
-    /// oppure dal mese corrente se mai generata, fino a oggi. Il giorno si ferma all'ultimo del mese (31 → 28 febbraio).
+    /// Conti che si tengono a mano. Su quelli collegati, sulle carte e su quelli con un estratto il pagamento lo porta la banca.
+    static func segna(_ conto: Conto, in context: ModelContext) -> Bool {
+        if conto.tipo == .contanti { return true }
+        guard conto.ebAccountUid == nil, conto.tipo != .carta, conto.profiliImport.isEmpty else { return false }
+        let id = conto.persistentModelID
+        return ((try? context.fetchCount(FetchDescriptor<Movimento>(predicate: #Predicate { $0.conto?.persistentModelID == id && $0.idEsterno != nil }))) ?? 0) == 0
+    }
+
+    /// Giorni in cui la ricorrenza va segnata: dal mese dopo l'ultima volta (ogni `ogniMesi`), oppure dal mese corrente se è la prima,
+    /// fino a oggi. Il giorno si ferma all'ultimo del mese (31 → 28 febbraio).
     static func dateDovute(ultimaGenerazione: Date?, ogniMesi: Int, giorno: Int, oggi: Date) -> [Date] {
-        let passo = max(ogniMesi, 1)
+        let passo = max(ogniMesi, 1), fine = calendario.startOfDay(for: oggi)
         var mese = ultimaGenerazione.map { $0.inizioMese.aggiungendo(mesi: passo) } ?? oggi.inizioMese
-        let fine = calendario.startOfDay(for: oggi)
         var date: [Date] = []
         while mese <= fine {
-            let giorniNelMese = calendario.range(of: .day, in: .month, for: mese)?.count ?? 28
-            let data = mese.aggiungendo(giorni: min(max(giorno, 1), giorniNelMese) - 1)
+            let data = Ricorrenti.data(giorno, delMese: mese)
             guard data <= fine else { break }
             date.append(data)
             mese = mese.aggiungendo(mesi: passo)
@@ -68,30 +71,30 @@ extension GeneratoreRicorrenze {
         precondition(GeneratoreRicorrenze.dateDovute(ultimaGenerazione: g(2026, 1, 1), ogniMesi: 3, giorno: 1, oggi: g(2026, 7, 5)) == [g(2026, 4, 1), g(2026, 7, 1)])
         precondition(GeneratoreRicorrenze.dateDovute(ultimaGenerazione: g(2026, 4, 1), ogniMesi: 1, giorno: 15, oggi: g(2026, 4, 30)).isEmpty)
 
-        // generazione su un database in memoria
-        let container = try ModelContainer(for: Persistenza.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let ctx = ModelContext(container)
-        let netflix = Ricorrenza(nome: "Netflix", importo: -12.99, tipo: .spesa, giorno: 31)
-        netflix.ultimaGenerazione = g(2026, 1, 1)
-        let spenta = Ricorrenza(nome: "Vecchia palestra", importo: -40, tipo: .spesa, giorno: 1)
-        spenta.attiva = false
-        let stipendio = Ricorrenza(nome: "Stipendio", importo: 1800, tipo: .entrata, giorno: 27)
-        stipendio.ultimaGenerazione = g(2026, 2, 1)
-        [netflix, spenta, stipendio].forEach(ctx.insert)
-        // lo stipendio di marzo è già arrivato dalla banca: va collegato, non duplicato
-        let banca = Movimento(data: g(2026, 3, 26), importo: 1800, tipo: .entrata, titolo: "Acme", origine: .banca)
-        banca.idEsterno = "tx-1"
-        ctx.insert(banca)
+        let b = BancoProva(), contanti = DatiIniziali.contoContanti(in: b.ctx), banca = b.conto("Banca", sync: g(2026, 4, 15), saldo: 100), carta = b.conto("Carta", .carta)
+        func ricorrenza(_ nome: String, _ importo: Double, giorno: Int, conto: Conto?) -> Ricorrenza {
+            let r = Ricorrenza(nome: nome, importo: importo, tipo: .spesa, giorno: giorno)
+            b.ctx.insert(r)
+            r.ultimaGenerazione = g(2026, 1, 1)
+            r.conto = conto
+            return r
+        }
+        let nuoto = ricorrenza("Corso di nuoto", -45, giorno: 31, conto: contanti), pulizie = ricorrenza("Pulizie", -60, giorno: 10, conto: contanti)
+        ricorrenza("In pausa", -40, giorno: 1, conto: contanti).attiva = false
+        ricorrenza("Trovata dall'app", -12.99, giorno: 5, conto: contanti).automatica = true
+        _ = [ricorrenza("Sul conto collegato", -20, giorno: 5, conto: banca), ricorrenza("Sulla carta", -20, giorno: 5, conto: carta), ricorrenza("Senza conto", -20, giorno: 5, conto: nil)]
+        // le pulizie di marzo l'utente le ha già segnate: si collegano, non si raddoppiano
+        let segnato = Movimento(data: g(2026, 3, 9), importo: -60, tipo: .spesa, titolo: "Signora delle pulizie", origine: .manuale, stato: .confermato)
+        b.ctx.insert(segnato)
+        segnato.conto = contanti
 
-        GeneratoreRicorrenze.genera(in: ctx, oggi: g(2026, 4, 15))
-        GeneratoreRicorrenze.genera(in: ctx, oggi: g(2026, 4, 15)) // seconda volta: niente di nuovo
-        let movimenti = try ctx.fetch(FetchDescriptor<Movimento>(sortBy: [SortDescriptor(\.data)]))
-        let generati = movimenti.filter { $0.origine == .ricorrente }
-        precondition(generati.map(\.data) == [g(2026, 2, 28), g(2026, 3, 31)], "\(generati.map(\.data))")
-        precondition(generati.allSatisfy { $0.ricorrenza === netflix && $0.importo == -12.99 && $0.daConfermare })
-        precondition(netflix.ultimaGenerazione == g(2026, 3, 1) && stipendio.ultimaGenerazione == g(2026, 3, 1))
-        precondition(banca.ricorrenza === stipendio && movimenti.count == 3)
-        print("Ricorrenze OK: date dovute, fine mese, trimestrali, nessun doppione, pagamento già arrivato collegato")
+        genera(in: b.ctx, oggi: g(2026, 4, 15))
+        genera(in: b.ctx, oggi: g(2026, 4, 15)) // seconda volta: niente di nuovo
+        let generati = try b.ctx.fetch(FetchDescriptor<Movimento>(sortBy: [SortDescriptor(\.data)])).filter { $0.origine == .ricorrente }
+        precondition(generati.map(\.data) == [g(2026, 2, 10), g(2026, 2, 28), g(2026, 3, 31), g(2026, 4, 10)], "\(generati.map(\.data))")
+        precondition(generati.allSatisfy { !$0.daConfermare && $0.conto === contanti && ($0.ricorrenza === nuoto || $0.ricorrenza === pulizie) })
+        precondition(segnato.ricorrenza === pulizie && nuoto.ultimaGenerazione == g(2026, 3, 1))
+        print("GeneratoreRicorrenze.autoverifica OK")
     }
 }
 

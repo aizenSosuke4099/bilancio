@@ -1,45 +1,36 @@
 import SwiftUI
 import SwiftData
 
-/// Elenco dei piani di accumulo (pushata dalla tab Investimenti).
+/// Elenco dei piani di accumulo: quanto esce ogni mese e su cosa si divide.
 struct PianiPACView: View {
     @Query(sort: \PianoPAC.nome) private var piani: [PianoPAC]
     @State private var nuovo = false
-    @State private var inModifica: PianoPAC?
+    @State private var aperto: PianoPAC?
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                if piani.isEmpty {
-                    Scheda {
-                        VStack(spacing: 10) {
-                            Image(systemName: "calendar.badge.clock").font(.system(size: 36)).foregroundStyle(Tinta.investito)
-                            Text("Nessun piano di accumulo").font(.headline)
-                            Text("Indica quanto versi ogni mese e come si divide tra gli strumenti: l'app crea da sola l'addebito da confermare e le quote comprate al prezzo del giorno. Vale anche per i versamenti periodici ai fondi pensione (un solo strumento al 100%).")
-                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            Button { nuovo = true } label: { Label("Crea piano", systemImage: "plus") }
-                                .buttonStyle(.borderedProminent)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                    }
+            if piani.isEmpty {
+                ContentUnavailableView {
+                    Label("Nessun piano di accumulo", systemImage: "calendar")
+                } description: {
+                    Text("Scrivi quanto va ogni mese su ciascuno strumento. Quando arriva l'addebito lo divido così, con la data e l'importo veri.").foregroundStyle(Tinta.secondario)
+                } actions: {
+                    Button("Crea un piano") { nuovo = true }.tastoPrincipale()
                 }
-                ForEach(piani) { p in
-                    Button { inModifica = p } label: { SchedaPianoPAC(piano: p) }
-                        .buttonStyle(.plain)
+                .containerRelativeFrame(.vertical) { altezza, _ in altezza * 0.85 }
+            } else {
+                VStack(spacing: 14) {
+                    ForEach(piani) { p in Button { aperto = p } label: { SchedaPianoPAC(piano: p) }.buttonStyle(.plain) }
                 }
+                .padding(16)
             }
-            .padding(16)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Piani di accumulo")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { nuovo = true } label: { Label("Nuovo piano", systemImage: "plus") }
-            }
-        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Nuovo piano", systemImage: "plus") { nuovo = true } }
         .sheet(isPresented: $nuovo) { PianoPACEditorView(piano: nil) }
-        .sheet(item: $inModifica) { PianoPACEditorView(piano: $0) }
+        .sheet(item: $aperto) { PianoPACEditorView(piano: $0) }
     }
 }
 
@@ -54,161 +45,133 @@ private struct SchedaPianoPAC: View {
     let piano: PianoPAC
 
     var body: some View {
-        let correnti = setAllocazioniPAC(piano).first?.voci ?? []
-        Scheda(titolo: "\(piano.nome)", etichetta: piano.attivo ? "attivo" : "in pausa") {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(piano.importoMensile.euro) al mese").font(.title3.bold()).foregroundStyle(piano.attivo ? Tinta.investito : .secondary)
-                Spacer()
-                Text("il \(piano.giorno)").foregroundStyle(.secondary)
+        Scheda {
+            HStack(spacing: 8) {
+                RigaNumero { Text(piano.nome).font(.headline) } numero: { Text("\(piano.importoMensile.euro) al mese").font(.subheadline.monospacedDigit()) }
+                Freccia()
             }
-            Text([piano.piattaforma, piano.conto.map { String(localized: "da \($0.nome)") }].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary)
-            if correnti.isEmpty {
-                Text("Nessuno strumento: tocca per scegliere la ripartizione.").font(.caption).foregroundStyle(.orange)
+            ForEach(setAllocazioniPAC(piano).first?.voci ?? []) { a in
+                RigaNumero { Text(a.strumento.map(Portafoglio.nomeBreve) ?? "") } numero: { Text((piano.importoMensile * a.percentuale / 100).euro).monospacedDigit() }
+                .font(.subheadline).foregroundStyle(Tinta.secondario)
             }
-            ForEach(correnti) { a in
-                HStack {
-                    Text(a.strumento?.nome ?? "").font(.subheadline).lineLimit(1)
-                    Spacer()
-                    Text((a.percentuale / 100).percento).font(.subheadline.monospacedDigit())
-                    Text((piano.importoMensile * a.percentuale / 100).euro).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        .frame(minWidth: 70, alignment: .trailing)
-                }
-            }
-            if let u = piano.ultimaGenerazione {
-                Text("Generato fino a \(u.meseAnno)").font(.caption2).foregroundStyle(.tertiary)
-            }
+            Text(quando).font(.footnote).foregroundStyle(Tinta.secondario)
         }
+        .opacity(piano.attivo ? 1 : 0.6)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var quando: String {
+        guard piano.attivo else { return String(localized: "In pausa") }
+        guard let conto = piano.conto else { return String(localized: "Ogni mese il \(piano.giorno)") }
+        return conto.ebAccountUid != nil ? String(localized: "Quando arriva l'addebito su \(conto.nome)") : String(localized: "Ogni mese il \(piano.giorno) da \(conto.nome)")
     }
 }
 
-/// Riga modificabile della ripartizione.
-private struct RigaAllocazionePAC: Identifiable {
-    let id = UUID()
-    var strumento: Strumento?
-    var percentuale: String
-}
-
-/// Creazione/modifica di un piano. Cambiare la ripartizione crea un nuovo set "valido dal": lo storico resta.
+/// Creazione e modifica di un piano: basta scrivere gli euro per strumento. Cambiarli crea un nuovo gruppo "valido dal": lo storico resta.
 struct PianoPACEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let piano: PianoPAC?
+    /// Controparte di un versamento da assegnare: il piano nasce per lei.
+    var piattaformaProposta: String?
 
-    @Query(sort: \Strumento.nome) private var strumenti: [Strumento]
-    @Query(sort: \Conto.ordine) private var conti: [Conto]
+    @Query(filter: #Predicate<Strumento> { !$0.archiviato }, sort: \Strumento.nome) private var strumenti: [Strumento]
+    @Query(filter: #Predicate<Conto> { !$0.archiviato }, sort: \Conto.ordine) private var conti: [Conto]
 
-    private static let altra = "__altra"
+    private struct Riga: Identifiable {
+        let id = UUID()
+        var strumento: Strumento?
+        var importo = ""
+        var euro: Double { leggiNumero(importo) ?? 0 }
+    }
 
+    @State private var righe: [Riga] = []
     @State private var nome = ""
-    @State private var piattaforma = Portafoglio.piattaformeNote[0]
-    @State private var piattaformaAltra = ""
-    @State private var importo = ""
-    @State private var giorno = 1
     @State private var conto: Conto?
+    @State private var giorno = 1
     @State private var attivo = true
-    @State private var primoMese = Date()
-    @State private var righe: [RigaAllocazionePAC] = []
-    @State private var righeIniziali: [(Strumento?, Double)] = []
     @State private var validaDal = Date()
+    @State private var ultimoAddebito: Movimento?
     @State private var caricato = false
+    @ScaledMetric private var campo = 72
+    @Environment(\.dynamicTypeSize) private var carattere
     @State private var chiediElimina = false
 
-    private var nomePiattaforma: String { piattaforma == Self.altra ? piattaformaAltra.trimmingCharacters(in: .whitespaces) : piattaforma }
-    private var percentuali: [Double] { righe.map { leggiNumero($0.percentuale) ?? 0 } }
-    private var totale: Double { percentuali.reduce(0, +) }
-    private var ripartizioneCambiata: Bool {
-        let attuali = righe.map { ($0.strumento?.persistentModelID, leggiNumero($0.percentuale) ?? 0) }
-        let prima = righeIniziali.map { ($0.0?.persistentModelID, $0.1) }
-        return attuali.count != prima.count || zip(attuali, prima).contains { $0.0 != $1.0 || abs($0.1 - $1.1) > 1e-9 }
-    }
-    private var ripartizioneOK: Bool {
-        let scelti = righe.compactMap(\.strumento).map(\.persistentModelID)
-        return !righe.isEmpty && scelti.count == righe.count && Set(scelti).count == scelti.count
-            && percentuali.allSatisfy { $0 > 0 } && CalcoliInvestimenti.sommaCento(percentuali)
-    }
+    /// Quelle con un importo: le altre erano solo proposte.
+    private var scelte: [Riga] { righe.filter { $0.euro > 0 } }
+    private var totale: Double { righe.reduce(0) { $0 + $1.euro } }
+    private var collegato: Bool { conto?.ebAccountUid != nil }
     private var valido: Bool {
-        !nome.trimmingCharacters(in: .whitespaces).isEmpty && !nomePiattaforma.isEmpty && (leggiNumero(importo) ?? 0) > 0 && ripartizioneOK
+        let strumenti = scelte.compactMap { $0.strumento?.persistentModelID }
+        return !strumenti.isEmpty && strumenti.count == scelte.count && Set(strumenti).count == strumenti.count
     }
-    /// Strumenti della piattaforma del piano per primi.
-    private var strumentiOrdinati: [Strumento] {
-        let attivi = strumenti.filter { !$0.archiviato }
-        return attivi.filter { $0.piattaforma == nomePiattaforma } + attivi.filter { $0.piattaforma != nomePiattaforma }
+    private var ripartizioneCambiata: Bool {
+        guard let attuale = piano.flatMap({ setAllocazioniPAC($0).first?.voci }), attuale.count == scelte.count, totale > 0 else { return true }
+        return !scelte.allSatisfy { r in attuale.contains { $0.strumento === r.strumento && abs($0.percentuale - r.euro / totale * 100) < 0.01 } }
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Nome (es. ETF mensile)", text: $nome)
-                    Picker("Piattaforma", selection: $piattaforma) {
-                        ForEach(Portafoglio.piattaformeNote, id: \.self) { Text($0).tag($0) }
-                        Text("Altra…").tag(Self.altra)
-                    }
-                    if piattaforma == Self.altra { TextField("Nome piattaforma", text: $piattaformaAltra) }
-                    CampoNumeroInvestimenti(titolo: "Importo mensile", testo: $importo, unita: "€")
-                    Stepper("Giorno di esecuzione: \(giorno)", value: $giorno, in: 1...31)
-                    Picker("Addebito su", selection: $conto) {
-                        Text("Nessun conto").tag(Conto?.none)
-                        ForEach(conti.filter { !$0.archiviato }) { c in Text(c.nome).tag(Optional(c)) }
-                    }
-                    Toggle("Attivo", isOn: $attivo)
-                    if piano == nil {
-                        DatePicker("Registra dal mese di", selection: $primoMese, in: ...Date().aggiungendo(mesi: 12), displayedComponents: .date)
-                    }
-                } header: {
-                    Text("Piano")
-                } footer: {
-                    if piano == nil {
-                        Text("Ogni mese, passato il giorno di esecuzione, arriva un addebito da confermare con le quote già calcolate. Se l'addebito di questo mese è già compreso nella situazione iniziale degli strumenti, parti dal mese prossimo; scegliendo un mese passato vengono registrati anche gli addebiti arretrati, ai prezzi di allora.")
-                    }
-                }
-
-                Section {
-                    if strumenti.isEmpty {
-                        Text("Aggiungi prima gli strumenti dalla tab Investimenti (tasto +).").foregroundStyle(.secondary)
-                    }
-                    ForEach($righe) { $riga in
-                        HStack {
-                            Picker("Strumento", selection: $riga.strumento) {
-                                Text("Scegli…").tag(Strumento?.none)
-                                ForEach(strumentiOrdinati) { s in Text(s.nome).tag(Optional(s)) }
+                    ForEach($righe) { $r in
+                        let disposizione = carattere.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                        disposizione {
+                            Menu {
+                                Picker("Strumento", selection: $r.strumento) { ForEach(strumenti) { s in Text(Portafoglio.nomeBreve(s)).tag(Optional(s)) } }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(r.strumento.map(Portafoglio.nomeBreve) ?? String(localized: "Scegli…")).lineLimit(carattere.isAccessibilitySize ? 3 : 1).multilineTextAlignment(.leading).foregroundStyle(r.strumento == nil ? Color.accentColor : .primary)
+                                    Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Tinta.secondario)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            .labelsHidden()
-                            Spacer()
-                            TextField("0", text: $riga.percentuale)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 60)
-                            Text("%").foregroundStyle(.secondary)
+                            .buttonStyle(.plain)
+                            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                            HStack {
+                                TextField("0", text: $r.importo).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: campo)
+                                    .accessibilityLabel("Euro al mese")
+                                Text("€").foregroundStyle(Tinta.secondario)
+                            }
                         }
                     }
                     .onDelete { righe.remove(atOffsets: $0) }
-                    if !strumenti.isEmpty {
-                        Button { righe.append(RigaAllocazionePAC(strumento: nil, percentuale: righe.isEmpty ? "100" : "")) } label: {
-                            Label("Aggiungi strumento", systemImage: "plus.circle")
-                        }
-                    }
-                    if piano != nil && ripartizioneCambiata {
-                        DatePicker("Nuova ripartizione valida dal", selection: $validaDal, displayedComponents: .date)
+                    Button("Aggiungi strumento", systemImage: "plus") { righe.append(Riga()) }.disabled(strumenti.isEmpty)
+                    if righe.count > 1 { LabeledContent("Totale") { Text(totale.euro).foregroundStyle(.primary) }.fontWeight(.semibold) }
+                    if piano != nil && valido && ripartizioneCambiata {
+                        DatePicker("Vale dal", selection: $validaDal, displayedComponents: .date)
                     }
                 } header: {
-                    Text("Ripartizione")
+                    Text("Quanto al mese su ogni strumento")
                 } footer: {
-                    let colore: Color = CalcoliInvestimenti.sommaCento(percentuali) ? .secondary : .red
-                    Text(CalcoliInvestimenti.sommaCento(percentuali) ? String(localized: "Totale \((totale / 100).percento)") : String(localized: "Totale \((totale / 100).percento) — deve fare 100%"))
-                        .foregroundStyle(colore)
+                    if strumenti.isEmpty { Text("Prima aggiungi gli strumenti con il tasto + in Investimenti.").foregroundStyle(Tinta.secondario) }
+                    else if let m = ultimoAddebito { Text("L'ultimo addebito: \((-m.importo).euro) il \(m.data.breve).").foregroundStyle(Tinta.secondario) }
                 }
 
-                if let p = piano {
+                Section {
+                    Picker("Addebito su", selection: $conto) {
+                        Text("Nessun conto").tag(Conto?.none)
+                        ForEach(conti) { c in Text(c.nome).tag(Optional(c)) }
+                    }
+                    .menuLeggibili()
+                    if !collegato { Picker("Giorno del mese", selection: $giorno) { ForEach(1...31, id: \.self) { Text($0.formatted()).tag($0) } } }
+                    LabeledContent("Nome") { TextField("Facoltativo", text: $nome).multilineTextAlignment(.trailing) }
+                    if piano != nil { Toggle("Attivo", isOn: $attivo) }
+                } footer: {
+                    Text(collegato ? "Quando la banca mostra l'addebito lo divido così, con la data e l'importo veri. Anche se un mese versi di più o di meno."
+                                   : "L'app non vede questo conto: l'addebito lo scrivo io ogni mese, a partire dal prossimo.").foregroundStyle(Tinta.secondario)
+                }
+
+                if let p = piano, p.esiste {
                     let storico = setAllocazioniPAC(p)
-                    if storico.count > 1 || (storico.count == 1 && ripartizioneCambiata) {
-                        Section("Ripartizioni precedenti") {
-                            ForEach(storico, id: \.dal) { set in
+                    if storico.count > 1 {
+                        Section("Com'era prima") {
+                            ForEach(storico.dropFirst(), id: \.dal) { set in
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("dal \(set.dal.breve)").font(.caption).foregroundStyle(.secondary)
-                                    Text(set.voci.map { ($0.percentuale / 100).percento + " " + ($0.strumento?.nome ?? "") }.joined(separator: " · "))
-                                        .font(.subheadline)
+                                    Text("dal \(set.dal.breve)").font(.caption).foregroundStyle(Tinta.secondario)
+                                    Text(set.voci.map { ($0.percentuale / 100).percento + " " + ($0.strumento.map(Portafoglio.nomeBreve) ?? "") }.joined(separator: " · ")).font(.subheadline)
                                 }
                             }
                         }
@@ -216,15 +179,15 @@ struct PianoPACEditorView: View {
                     Section {
                         Button("Elimina piano", role: .destructive) { chiediElimina = true }
                     } footer: {
-                        Text("Gli addebiti e le operazioni già registrati restano.")
+                        Text("I versamenti già registrati restano.").foregroundStyle(Tinta.secondario)
                     }
                 }
             }
-            .navigationTitle(piano == nil ? "Nuovo piano" : "Modifica piano")
+            .navigationTitle(piano == nil ? "Nuovo piano" : "Piano di accumulo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Salva") { salva() }.disabled(!valido) }
+                ToolbarItem(placement: .confirmationAction) { TastoSalva(azione: salva).disabled(!valido) }
             }
             .confirmationDialog("Eliminare il piano?", isPresented: $chiediElimina, titleVisibility: .visible) {
                 Button("Elimina", role: .destructive) {
@@ -239,46 +202,49 @@ struct PianoPACEditorView: View {
     private func carica() {
         guard !caricato else { return }
         caricato = true
-        guard let p = piano else { return }
+        guard let p = piano else {
+            ultimoAddebito = PAC.daAssegnare(in: context).first { $0.titolo == piattaformaProposta }?.movimenti.last
+            conto = ultimoAddebito?.conto ?? conti.first { $0.ebAccountUid != nil && $0.tipo == .corrente } ?? conti.first { $0.ebAccountUid != nil }
+            giorno = ultimoAddebito?.data.giorno ?? 1
+            // gli strumenti di quella piattaforma (o del broker con più ETF) sono già in elenco: basta scrivere gli euro
+            let broker = Dictionary(grouping: strumenti.filter { !$0.valoreManuale }, by: \.piattaforma).max { $0.value.count < $1.value.count }?.key
+            let piattaforma = Classificatore.parole(piattaformaProposta ?? broker)
+            let suoi = strumenti.filter { Classificatore.parole($0.piattaforma).isSubset(of: piattaforma) }
+            righe = (suoi.isEmpty ? strumenti : suoi).map { Riga(strumento: $0) }
+            return
+        }
         nome = p.nome
-        if Portafoglio.piattaformeNote.contains(p.piattaforma) { piattaforma = p.piattaforma } else { piattaforma = Self.altra; piattaformaAltra = p.piattaforma }
-        importo = CalcoliInvestimenti.testoNumero(p.importoMensile)
         giorno = p.giorno
         conto = p.conto
         attivo = p.attivo
-        let correnti = setAllocazioniPAC(p).first?.voci ?? []
-        righe = correnti.map { RigaAllocazionePAC(strumento: $0.strumento, percentuale: CalcoliInvestimenti.testoNumero($0.percentuale)) }
-        righeIniziali = correnti.map { ($0.strumento, $0.percentuale) }
+        righe = (setAllocazioniPAC(p).first?.voci ?? []).map { Riga(strumento: $0.strumento, importo: CalcoliInvestimenti.testoNumero((p.importoMensile * $0.percentuale / 100).centesimi)) }
+        ultimoAddebito = p.allocazioni.compactMap(\.strumento).flatMap(\.operazioni).compactMap(\.movimento).filter { $0.importo < 0 }.max { $0.data < $1.data }
     }
 
     private func salva() {
-        let p = piano ?? PianoPAC(nome: nome, piattaforma: nomePiattaforma, importoMensile: 0, giorno: giorno)
-        if piano == nil {
-            context.insert(p)
-            // il primo mese da generare è quello scelto: si segna come generato il mese prima
-            p.ultimaGenerazione = primoMese.inizioMese.aggiungendo(mesi: -1)
-        }
-        p.nome = nome.trimmingCharacters(in: .whitespaces)
-        p.piattaforma = nomePiattaforma
-        p.importoMensile = leggiNumero(importo) ?? 0
+        let piattaforma = piattaformaProposta ?? scelte.first?.strumento?.piattaforma ?? ""
+        let cambiata = ripartizioneCambiata
+        let p = piano ?? PianoPAC(nome: "", piattaforma: piattaforma, importoMensile: 0, giorno: giorno)
+        if piano == nil { context.insert(p) }
+        let scritto = nome.trimmingCharacters(in: .whitespaces)
+        p.nome = scritto.isEmpty ? p.piattaforma : scritto
+        p.importoMensile = totale
         p.giorno = giorno
         p.conto = conto
-        // riattivato dopo una pausa: i mesi saltati non si generano tutti insieme, si riparte da questo mese
-        if piano != nil, !p.attivo, attivo, var u = p.ultimaGenerazione {
-            while u.aggiungendo(mesi: 1) < Date().inizioMese { u = u.aggiungendo(mesi: 1) }
-            p.ultimaGenerazione = u
+        // nuovo, o riattivato dopo una pausa: il calendario riparte dal prossimo giorno di addebito, gli arretrati sono già nella situazione iniziale
+        if piano == nil || (attivo && !p.attivo) {
+            let oggi = Date()
+            p.ultimaGenerazione = CalcoliInvestimenti.dataEsecuzione(mese: oggi, giorno: giorno) <= oggi ? oggi.inizioMese : oggi.inizioMese.aggiungendo(mesi: -1)
         }
         p.attivo = attivo
-
-        if piano == nil || ripartizioneCambiata {
-            // nuovo piano: la ripartizione vale dal primo mese; modifica: dalla data scelta
-            let dal = calendario.startOfDay(for: piano == nil ? primoMese.inizioMese : validaDal)
+        if cambiata {
+            let dal = calendario.startOfDay(for: piano == nil ? Date() : validaDal)   // la prima ripartizione vale anche per gli addebiti già arrivati
             p.allocazioni.filter { calendario.startOfDay(for: $0.validaDal) == dal }.forEach(context.delete)
-            for (riga, perc) in zip(righe, percentuali) {
-                let a = AllocazionePAC(percentuale: perc, validaDal: dal)
+            for r in scelte {
+                let a = AllocazionePAC(percentuale: r.euro / totale * 100, validaDal: dal)
                 context.insert(a)
                 a.piano = p
-                a.strumento = riga.strumento
+                a.strumento = r.strumento
             }
         }
         try? context.save()

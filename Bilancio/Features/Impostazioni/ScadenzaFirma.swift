@@ -1,9 +1,8 @@
-import SwiftUI
-import SwiftData
+import Foundation
 import UserNotifications
 
-/// L'app firmata con Apple ID gratuito scade dopo 7 giorni: legge la scadenza dal profilo
-/// di provisioning incorporato e avvisa per tempo (notifiche + banner).
+/// L'app firmata con un Apple ID gratuito dura 7 giorni. Di solito la rinnova il Mac da solo (strumenti/rinnovo-automatico.sh); qui si
+/// legge la scadenza dal profilo di firma e si avvisa se il Mac non c'è riuscito.
 enum ScadenzaFirma {
 
     /// Data di scadenza del profilo `embedded.mobileprovision`. nil su simulatore (il file non c'è).
@@ -17,79 +16,48 @@ enum ScadenzaFirma {
         return plist["ExpirationDate"] as? Date
     }()
 
-    /// Giorni interi mancanti alla scadenza (0 = scade oggi).
-    static func giorniMancanti(da oggi: Date = Date()) -> Int? {
-        guard let s = dataScadenza else { return nil }
-        return calendario.dateComponents([.day], from: calendario.startOfDay(for: oggi), to: calendario.startOfDay(for: s)).day
-    }
+    /// Giorni di calendario che mancano (0 = scade oggi).
+    static func giorniMancanti(_ scadenza: Date, da oggi: Date = Date()) -> Int { Abbinamento.giorni(da: oggi, a: scadenza) }
 
-    static func testoAvviso(_ quando: String) -> String {
-        String(localized: "Bilancio scade \(quando): collega l'iPhone al Mac e lancia installa.sh. I tuoi dati restano.", comment: "quando = «domani alle 20:00» ecc.")
-    }
-
-    /// Chiamata a ogni avvio: riprogramma gli avvisi di scadenza e il promemoria backup.
-    static func programmaNotifiche() {
-        Task {
-            let centro = UNUserNotificationCenter.current()
-            guard (try? await centro.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
-            let vecchie = await centro.pendingNotificationRequests().map(\.identifier)
-                .filter { $0.hasPrefix("scadenza.") || $0.hasPrefix("backup.") }
-            centro.removePendingNotificationRequests(withIdentifiers: vecchie)
-
-            if let scadenza = dataScadenza {
-                let ora = scadenza.formatted(.dateTime.hour().minute())
-                let avvisi: [(String, Int, Int, String)] = [
-                    // id, giorni prima, ora del giorno, quando
-                    ("scadenza.2", -2, 20, String(localized: "dopodomani alle \(ora)")),
-                    ("scadenza.1", -1, 20, String(localized: "domani alle \(ora)")),
-                    ("scadenza.0", 0, 8, String(localized: "oggi alle \(ora)")),
-                ]
-                for (id, giorni, oraGiorno, quando) in avvisi {
-                    let giorno = calendario.startOfDay(for: scadenza).aggiungendo(giorni: giorni)
-                    guard let data = calendario.date(bySettingHour: oraGiorno, minute: 0, second: 0, of: giorno),
-                          data > Date(), data < scadenza else { continue }
-                    try? await centro.add(richiesta(id: id, titolo: String(localized: "Rinnova Bilancio"), testo: testoAvviso(quando), data: data))
-                }
-            }
-
-            // Promemoria: un backup fuori dall'iPhone almeno ogni 30 giorni.
-            let base = Backup.ultimoEsportato ?? Backup.primoUso
-            let prossimeDiciannove = calendario.date(bySettingHour: 19, minute: 0, second: 0, of: Date().aggiungendo(giorni: 1))!
-            let data = max(base.aggiungendo(giorni: 30), prossimeDiciannove)
-            try? await centro.add(richiesta(id: "backup.promemoria", titolo: String(localized: "Backup di Bilancio"),
-                                            testo: String(localized: "È passato più di un mese dall'ultimo backup salvato fuori dall'iPhone. Apri Altro › Backup e salvalo su iCloud Drive."),
-                                            data: data))
+    /// "domani alle 20:14"
+    static func quando(_ scadenza: Date, da oggi: Date = Date()) -> String {
+        let ora = scadenza.formatted(Date.stile.hour().minute())
+        return switch giorniMancanti(scadenza, da: oggi) {
+        case ..<1: String(localized: "oggi alle \(ora)")
+        case 1: String(localized: "domani alle \(ora)")
+        default: scadenza.formatted(Date.stile.weekday(.wide).day().month(.wide).hour().minute())
         }
     }
 
-    private static func richiesta(id: String, titolo: String, testo: String, data: Date) -> UNNotificationRequest {
-        let contenuto = UNMutableNotificationContent()
-        contenuto.title = titolo
-        contenuto.body = testo
-        contenuto.sound = .default
-        let componenti = calendario.dateComponents([.year, .month, .day, .hour, .minute], from: data)
-        return UNNotificationRequest(identifier: id, content: contenuto,
-                                     trigger: UNCalendarNotificationTrigger(dateMatching: componenti, repeats: false))
+    /// Il Mac ci prova da quando mancano tre giorni: se ne restano due qualcosa non va, se ne resta uno bisogna pensarci.
+    static func avvisi(_ scadenza: Date? = dataScadenza, oggi: Date = Date()) -> [Avviso] {
+        guard let scadenza, giorniMancanti(scadenza, da: oggi) <= 2 else { return [] }
+        return [Avviso(id: "firma", gravita: giorniMancanti(scadenza, da: oggi) <= 1 ? .problema : .daGuardare, icona: "clock.badge.exclamationmark",
+                       testo: String(localized: "Bilancio smette di aprirsi \(quando(scadenza, da: oggi)): collega l'iPhone al Mac e lancia installa.sh. I dati restano."), destinazione: .backup)]
     }
-}
 
-/// Banner "l'app scade tra N giorni": va messo in cima ad Anno e Mese. Vuoto se manca molto.
-struct BannerScadenza: View {
-    var body: some View {
-        if let scadenza = ScadenzaFirma.dataScadenza, let giorni = ScadenzaFirma.giorniMancanti(), giorni <= 3 {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                    Text("Bilancio scade tra \(Text(scadenza, style: .relative))").bold()
-                }
-                Text("\(scadenza.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())). Collega l'iPhone al Mac e lancia installa.sh: i dati restano.")
-                    .font(.caption)
-            }
-            .font(.subheadline)
-            .foregroundStyle(.white)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orange, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    /// La sera prima e la mattina stessa. Le date dipendono solo dalla scadenza: riprogrammarle a ogni apertura non le sposta.
+    /// Se nel frattempo il Mac ha rinnovato l'app, finché non la si riapre restano quelle vecchie: per questo il "se".
+    static func notifiche(_ scadenza: Date, ora: Date) -> [(quando: Date, id: String, testo: String)] {
+        let giorno = calendario.startOfDay(for: scadenza)
+        return [(-1, 20, "scadenza.1"), (0, 8, "scadenza.0")].compactMap { giorni, oraDelGiorno, id in
+            guard let data = calendario.date(bySettingHour: oraDelGiorno, minute: 0, second: 0, of: giorno.aggiungendo(giorni: giorni)), data > ora, data < scadenza else { return nil }
+            return (data, id, String(localized: "Smette di aprirsi \(quando(scadenza, da: data)), se il Mac non l'ha già rinnovato. Aprilo per controllare: i dati restano."))
+        }
+    }
+
+    static func programmaNotifiche() async {
+        guard let centro = UNUserNotificationCenter.mio else { return }
+        let vecchie = await centro.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("scadenza.") || $0.hasPrefix("backup.") }
+        centro.removePendingNotificationRequests(withIdentifiers: vecchie)
+        guard let dataScadenza, await centro.notificationSettings().authorizationStatus == .authorized else { return }
+        for n in notifiche(dataScadenza, ora: Date()) {
+            let contenuto = UNMutableNotificationContent()
+            contenuto.title = String(localized: "Bilancio va rinnovato")
+            contenuto.body = n.testo
+            contenuto.sound = .default
+            let componenti = calendario.dateComponents([.year, .month, .day, .hour, .minute], from: n.quando)
+            try? await centro.add(UNNotificationRequest(identifier: n.id, content: contenuto, trigger: UNCalendarNotificationTrigger(dateMatching: componenti, repeats: false)))
         }
     }
 }

@@ -2,362 +2,388 @@ import SwiftUI
 import SwiftData
 import Charts
 
-/// Limite annuo di deducibilità dei fondi pensione italiani.
-private let limiteDeducibile = 5164.57
-
-/// Dettaglio di uno strumento: numeri, grafico, operazioni, valutazioni e azioni rapide.
+/// Uno strumento: quanto vale, come è andato, cosa possiedi, cosa è successo. I numeri che si possono correggere si toccano.
 struct DettaglioStrumentoView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let strumento: Strumento
 
     @State private var storico: [Prezzi.Chiusura] = []
-    @State private var modifica = false
-    @State private var nuovaOperazione = false
-    @State private var operazioneInModifica: Operazione?
+    @State private var andamento: [Portafoglio.Punto] = []
     @State private var foglio: Foglio?
     @State private var aggiornando = false
 
-    private enum Foglio: String, Identifiable {
-        case valore, riallinea, prezzo
-        var id: String { rawValue }
+    private enum Foglio: Identifiable {
+        case modifica, operazione(Operazione?), valore, quote, prezzo, piano(PianoPAC)
+        var id: AnyHashable {
+            switch self {
+            case .modifica: "modifica"
+            case .operazione(let op): op?.persistentModelID ?? AnyHashable("nuova")
+            case .valore: "valore"
+            case .quote: "quote"
+            case .prezzo: "prezzo"
+            case .piano(let p): p.persistentModelID
+            }
+        }
     }
 
     var body: some View {
-        if strumento.isDeleted || strumento.modelContext == nil {
-            ContentUnavailableView("Strumento eliminato", systemImage: "trash")
-        } else {
-            contenuto
-        }
+        if strumento.esiste { contenuto } else { ContentUnavailableView("Strumento eliminato", systemImage: "trash") }
     }
 
     private var contenuto: some View {
-        let s = strumento
+        let s = strumento, storia = Portafoglio.Storia(s)
         return ScrollView {
-            VStack(spacing: 12) {
-                riquadri
-                if s.fondoPensioneItaliano { deducibilita }
+            VStack(spacing: 14) {
+                TestataInvestimenti(titolo: Text(s.nome), valore: storia.valoreOggiEUR, guadagno: storia.guadagno, versato: storia.versato, investito: storia.investito, preciso: true)
+                if !Prezzi.fermi([s]).isEmpty { prezzoFermo }
                 grafico
-                azioni
-                info
+                if s.valoreManuale { aggiornaValore }
+                if s.fondoPensioneItaliano { deducibilita }
+                posizione(storia)
                 operazioni
-                if !s.valutazioni.isEmpty { valutazioni }
+                Text([s.tipo.etichetta, s.isin, s.ticker ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(Tinta.secondario).textSelection(.enabled)
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(s.nome)
+        .navigationTitle(s.piattaforma)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Modifica") { modifica = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button("Nuova operazione", systemImage: "plus") { foglio = .operazione(nil) } }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { Button("Modifica") { foglio = .modifica } }
         }
         .refreshable { await aggiornaPrezzo() }
-        .task(id: s.ticker) { await caricaStorico() }
-        .sheet(isPresented: $modifica) {
-            StrumentoEditorView(strumento: s) {
-                dismiss()
-                context.delete(s)
-                try? context.save()
-            }
-        }
-        .sheet(isPresented: $nuovaOperazione) { OperazioneEditorView(strumento: s, operazione: nil) }
-        .sheet(item: $operazioneInModifica) { op in OperazioneEditorView(strumento: s, operazione: op) }
+        .ricalcola(quando: s.ticker) { await calcola() }
         .sheet(item: $foglio) { f in
             switch f {
-            case .valore:
-                FoglioValoreInvestimenti(titolo: "Aggiorna valore", etichetta: "Valore attuale", unita: s.valuta, conData: true,
-                                         nota: "Il valore totale della posizione come lo vedi nell'app della piattaforma.",
-                                         iniziale: Portafoglio.valore(s).centesimi) { v, data in
-                    let val = Valutazione(data: data, valore: v)
-                    context.insert(val)
-                    val.strumento = s
+            case .modifica:
+                StrumentoEditorView(strumento: s, onElimina: {
+                    dismiss()
+                    context.delete(s)
                     try? context.save()
-                }
-            case .riallinea:
-                FoglioValoreInvestimenti(titolo: "Riallinea quote", etichetta: s.tipo == .obbligazione ? "Nominale reale" : "Quote reali", unita: nil, conData: false,
-                                         nota: "Inserisci le quote che vedi sulla piattaforma: la differenza diventa un'operazione con importo 0, il versato non cambia.",
-                                         iniziale: Portafoglio.quote(s)) { q, _ in riallinea(a: q) }
+                })
+            case .operazione(let op): OperazioneEditorView(strumento: s, operazione: op)
+            case .valore: AggiornaValoreView(strumento: s)
+            case .quote:
+                FoglioNumeroInvestimenti(titolo: "Quote vere", etichetta: s.tipo == .obbligazione ? "Nominale" : "Quote", unita: nil,
+                                         nota: "Quelle che leggi sulla piattaforma. Il versato non cambia.", iniziale: Portafoglio.quote(s)) { Portafoglio.riallinea(s, a: $0, in: context) }
             case .prezzo:
-                FoglioValoreInvestimenti(titolo: "Prezzo a mano", etichetta: s.tipo == .obbligazione ? "Prezzo (% nominale)" : "Prezzo", unita: s.tipo == .obbligazione ? "%" : s.valuta, conData: false,
-                                         nota: s.ticker == nil ? "Yahoo non ha questo strumento: aggiorna il prezzo quando vuoi." : "Il prezzo verrà sovrascritto al prossimo aggiornamento automatico.",
-                                         iniziale: s.ultimoPrezzo ?? 0) { p, _ in
-                    s.ultimoPrezzo = p
+                FoglioNumeroInvestimenti(titolo: "Prezzo a mano", etichetta: s.tipo == .obbligazione ? "Prezzo (% nominale)" : "Prezzo", unita: s.tipo == .obbligazione ? "%" : s.valuta,
+                                         nota: (s.ticker ?? "").isEmpty ? "Yahoo non ha questo strumento: aggiorna il prezzo quando vuoi." : "Vale fino al prossimo aggiornamento automatico.", iniziale: s.ultimoPrezzo ?? 0) {
+                    s.ultimoPrezzo = $0
                     s.ultimoPrezzoData = Date()
-                    try? context.save()
                 }
+            case .piano(let p): PianoPACEditorView(piano: p)
             }
         }
     }
 
     // MARK: - Sezioni
 
-    private var riquadri: some View {
-        let s = strumento
-        let valore = Portafoglio.valoreEUR(s)
-        let versato = Portafoglio.versatoEUR(s)
-        let guadagno = Portafoglio.guadagnoEUR(s)   // con dividendi e cedole
-        let investito = Portafoglio.investitoEUR(s)
-        let colore = guadagno >= 0 ? Tinta.entrate : Tinta.spese
-        let quote = Portafoglio.quote(s)
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-            RiquadroKPI(titolo: "Valore", valore: valore.euro, nota: s.valuta != "EUR" ? "\(Portafoglio.valore(s).valuta(s.valuta))" : nil, colore: Tinta.investito)
-            RiquadroKPI(titolo: "Versato", valore: versato.euro)
-            RiquadroKPI(titolo: "Guadagno", valore: (guadagno >= 0 ? "+" : "") + guadagno.euro,
-                        nota: investito > 0 ? "\((guadagno / investito).percentoConSegno)" : nil, colore: colore, coloreNota: colore)
-            if !s.valoreManuale || quote > 0 {
-                RiquadroKPI(titolo: s.tipo == .obbligazione ? "Nominale" : "Quote", valore: quote.quote,
-                            nota: Portafoglio.prezzoMedio(s).map { "carico medio \(prezzoTesto($0))" })
+    private var prezzoFermo: some View {
+        Scheda {
+            Label { Text(strumento.ultimoPrezzoData.map { "Prezzo fermo dal \($0.breve): il valore qui sopra è vecchio." } ?? "Manca il prezzo: il valore qui sopra non è vero.") } icon: {
+                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Tinta.avviso)
             }
+            .font(.subheadline)
+            HStack(spacing: 10) {
+                Button { Task { await aggiornaPrezzo() } } label: { Text(aggiornando ? "Aggiorno…" : "Riprova").frame(maxWidth: .infinity, minHeight: 28) }.disabled(aggiornando)
+                Button { foglio = .prezzo } label: { Text("Scrivi il prezzo").frame(maxWidth: .infinity, minHeight: 28) }
+            }
+            .buttonStyle(.bordered)
+            Text("Se non riparte, forse quel listino non esiste più: scegline un altro da Modifica.").font(.footnote).foregroundStyle(Tinta.secondario)
         }
     }
 
-    private var deducibilita: some View {
-        let anno = Date().anno
-        let versato = strumento.operazioni.filter { $0.data.anno == anno && $0.tipo.entraCapitale && !Portafoglio.èSituazioneIniziale($0) }
-            .reduce(0) { $0 + ($1.importo + $1.commissioni) * $1.cambioEUR }
-        return Scheda(titolo: "Deducibilità \(String(anno))") {
-            Text("Versato quest'anno **\(versato.euro)** di \(limiteDeducibile.euro) deducibili")
-                .font(.subheadline)
-            ProgressView(value: min(versato, limiteDeducibile), total: limiteDeducibile)
-                .tint(versato > limiteDeducibile ? .orange : Tinta.entrate)
-            Text(versato < limiteDeducibile ? "Puoi ancora dedurre \((limiteDeducibile - versato).euro)." : "Hai raggiunto il limite: l'eccedenza non è deducibile.")
-                .font(.caption).foregroundStyle(.secondary)
+    private var aggiornaValore: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { foglio = .valore } label: { Label("Aggiorna il valore", systemImage: "pencil").frame(maxWidth: .infinity, minHeight: 28) }.buttonStyle(.bordered)
+            if let v = strumento.valutazioni.max(by: { $0.data < $1.data }) {
+                Text("L'ultimo che hai scritto: \(v.valore.valuta(strumento.valuta)) il \(v.data.breve)").font(.footnote).foregroundStyle(Tinta.secondario)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var grafico: some View {
-        let s = strumento
-        if !storico.isEmpty && !s.valoreManuale {
-            Scheda(titolo: "Prezzo", etichetta: "5 anni · \(s.ticker ?? "")") {
-                Chart(storico, id: \.data) { c in
-                    LineMark(x: .value("Mese", c.data, unit: .month), y: .value("Prezzo", c.prezzo))
-                        .foregroundStyle(Tinta.investito)
+        if strumento.valoreManuale {
+            if andamento.count >= 2 { GraficoAndamento(punti: andamento).frame(height: 160) }
+        } else if storico.count >= 2 {
+            GraficoPrezzo(chiusure: storico, carico: Portafoglio.prezzoMedio(strumento).map { $0 * (strumento.tipo == .obbligazione ? 100 : 1) }, testo: { prezzoTesto($0) }).frame(height: 160)
+        }
+    }
+
+    /// Il limite è uno per tutti i fondi pensione italiani insieme.
+    private var deducibilita: some View {
+        let d = Portafoglio.deducibilita(anno: Date().anno, in: context)
+        return Scheda(titolo: "Deducibile nel \(String(d.anno))") {
+            ProgressView(value: min(d.daTe + d.bustaPaga, d.limite), total: d.limite).tint(.accentColor)
+            Text(d.residuo > 0 ? "Hai usato \(corto(d.daTe + d.bustaPaga)) di \(corto(d.limite)): puoi versarne ancora \(corto(d.residuo)) e dedurli." : "Hai raggiunto il limite di \(corto(d.limite)): ciò che versi in più non si deduce.")
+                .font(.subheadline)
+            Text(d.nel730 > 0 ? "Nel 730 vanno i \(corto(d.nel730)) versati da te. I contributi in busta paga sono già dedotti, il TFR non conta." : "I contributi in busta paga sono già dedotti, il TFR non conta.")
+                .font(.footnote).foregroundStyle(Tinta.secondario)
+        }
+    }
+
+    /// Ciò che possiedi. Le righe con la freccia si toccano per correggere il numero.
+    @ViewBuilder private func posizione(_ storia: Portafoglio.Storia) -> some View {
+        let s = strumento, incassato = storia.incassato
+        if !s.valoreManuale || incassato != 0 || s.valuta != "EUR" || !piani.isEmpty {
+            SchedaRighe {
+                VStack(spacing: 0) {
+                    if !s.valoreManuale {
+                        riga(s.tipo == .obbligazione ? "Nominale" : "Quote", Portafoglio.quote(s).quote) { foglio = .quote }
+                        riga("Ultimo prezzo", s.ultimoPrezzo.map { prezzoTesto($0) + (s.ultimoPrezzoData.map { " · " + $0.giornoMese } ?? "") } ?? "–") { foglio = .prezzo }
+                        if let medio = Portafoglio.prezzoMedio(s) { riga("Pagate in media", prezzoTesto(medio * (s.tipo == .obbligazione ? 100 : 1))) }
+                    }
+                    ForEach(piani, id: \.piano.persistentModelID) { p in riga("Nel piano \(p.piano.nome)", p.quota.formatted(.percent.precision(.fractionLength(0...1)))) { foglio = .piano(p.piano) } }
+                    if s.valuta != "EUR" { riga("Valore in \(s.valuta)", storia.valoreOggi.valuta(s.valuta)); riga("Cambio", "1 \(s.valuta) = " + Portafoglio.cambio(s.valuta).formatted(.number.precision(.fractionLength(4))) + " €") }
+                    if incassato != 0 { riga("Dividendi e cedole", "+" + incassato.euro) }
+                    if let c = s.cedola { riga("Cedola", String(localized: "\((c / 100).percento) annua")) }
+                    if let d = s.scadenza { riga("Scadenza", d.breve) }
                 }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .frame(height: 170)
-            }
-        } else if s.valutazioni.count >= 2 {
-            let punti = s.valutazioni.sorted { $0.data < $1.data }
-            Scheda(titolo: "Valore", etichetta: "\(s.valuta)") {
-                Chart(punti) { v in
-                    LineMark(x: .value("Data", v.data), y: .value("Valore", v.valore))
-                        .interpolationMethod(.stepEnd)
-                        .foregroundStyle(Tinta.investito)
-                    PointMark(x: .value("Data", v.data), y: .value("Valore", v.valore))
-                        .foregroundStyle(Tinta.investito)
-                        .symbolSize(20)
-                }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .frame(height: 170)
             }
         }
     }
 
-    private var azioni: some View {
-        let s = strumento
-        return Scheda {
-            VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Button { nuovaOperazione = true } label: { Label("Operazione", systemImage: "plus").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
-                    if s.valoreManuale {
-                        Button { foglio = .valore } label: { Label("Aggiorna valore", systemImage: "pencil").frame(maxWidth: .infinity) }
-                            .buttonStyle(.bordered)
-                    } else {
-                        Button { foglio = .riallinea } label: { Label("Riallinea quote", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity) }
-                            .buttonStyle(.bordered)
-                    }
-                }
-                if !s.valoreManuale {
-                    HStack(spacing: 8) {
-                        if s.ticker != nil {
-                            Button { Task { await aggiornaPrezzo() } } label: {
-                                Label(aggiornando ? String(localized: "Aggiorno…") : String(localized: "Aggiorna prezzo"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                            .disabled(aggiornando)
-                        }
-                        Button { foglio = .prezzo } label: { Label("Prezzo a mano", systemImage: "hand.point.up.left").frame(maxWidth: .infinity) }
-                            .buttonStyle(.bordered)
-                    }
-                }
-            }
-            .font(.subheadline)
-        }
-    }
-
-    private var info: some View {
-        let s = strumento
-        return Scheda(titolo: "Informazioni") {
-            VStack(spacing: 6) {
-                riga("Tipo", s.tipo.etichetta)
-                riga("Piattaforma", s.piattaforma)
-                if !s.isin.isEmpty { riga("ISIN", s.isin) }
-                if let t = s.ticker { riga("Listino Yahoo", t) }
-                riga("Valuta", s.valuta)
-                if s.valuta != "EUR" { riga("Cambio", "1 \(s.valuta) = " + Portafoglio.cambio(s.valuta).formatted(.number.precision(.fractionLength(4))) + " €") }
-                if let p = s.ultimoPrezzo, !s.valoreManuale {
-                    riga("Ultimo prezzo", prezzoTesto(s.tipo == .obbligazione ? p / 100 : p) + (s.ultimoPrezzoData.map { " · " + $0.breve } ?? ""))
-                }
-                if let c = s.cedola { riga("Cedola", String(localized: "\((c / 100).percento) annua")) }
-                if let d = s.scadenza { riga("Scadenza", d.breve) }
-                if s.valoreManuale { riga("Valore", String(localized: "aggiornato a mano")) }
-            }
-            .font(.subheadline)
+    /// Piani attivi che comprano questo strumento, con la quota di oggi.
+    private var piani: [(piano: PianoPAC, quota: Double)] {
+        Set(strumento.allocazioni.compactMap(\.piano)).filter(\.attivo).compactMap { p in
+            let tutte = p.allocazioni.filter { $0.strumento != nil }
+            return CalcoliInvestimenti.indiciValidi(tutte.map(\.validaDal), al: Date()).map { tutte[$0] }.first { $0.strumento === strumento }.map { (p, $0.percentuale / 100) }
         }
     }
 
     private var operazioni: some View {
-        let ops = strumento.operazioni.sorted { $0.data > $1.data }
-        return Scheda(titolo: "Operazioni", etichetta: "\(ops.count)") {
-            if ops.isEmpty {
-                Text("Nessuna operazione. Aggiungi acquisti, versamenti, dividendi…").font(.subheadline).foregroundStyle(.secondary)
+        let voci = VoceStorico.di(strumento)
+        return SchedaRighe(titolo: "Cosa è successo") {
+            if voci.isEmpty { Text("Ancora niente: gli acquisti arrivano da soli con i movimenti della banca.").font(.subheadline).foregroundStyle(Tinta.secondario).padding(.bottom, 4) }
+            ForEach(voci.prefix(5)) { v in
+                if v.id != voci.first?.id { Divider() }
+                RigaStorico(voce: v, valuta: strumento.valuta) { foglio = .operazione($0) }
             }
-            ForEach(ops) { op in
-                if op.id != ops.first?.id { Divider() }
-                Button { operazioneInModifica = op } label: { RigaOperazioneInvestimenti(operazione: op, valuta: strumento.valuta) }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Elimina", systemImage: "trash", role: .destructive) {
-                            context.delete(op)
-                            try? context.save()
-                        }
-                    }
-            }
-        }
-    }
-
-    private var valutazioni: some View {
-        let vals = strumento.valutazioni.sorted { $0.data > $1.data }
-        return Scheda(titolo: "Valutazioni", etichetta: "tieni premuto per eliminare") {
-            ForEach(vals) { v in
-                HStack {
-                    Text(v.data.breve).foregroundStyle(.secondary)
-                    Spacer()
-                    Text(v.valore.valuta(strumento.valuta)).monospacedDigit()
-                }
-                .font(.subheadline)
-                .contentShape(Rectangle())
-                .contextMenu {
-                    Button("Elimina", systemImage: "trash", role: .destructive) {
-                        context.delete(v)
-                        try? context.save()
-                    }
-                }
+            if voci.count > 5 {
+                Divider()
+                NavigationLink { StoricoStrumentoView(strumento: strumento) } label: { RigaCollegamentoInvestimenti(icona: "list.bullet", testo: Text("Tutto"), valore: voci.count.formatted()) }
             }
         }
     }
 
     // MARK: - Supporto
 
-    private func riga(_ titolo: LocalizedStringKey, _ valore: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(titolo).foregroundStyle(.secondary)
-            Spacer()
-            Text(valore).multilineTextAlignment(.trailing)
+    /// "5.300 €", ma "5.164,57 €".
+    private func corto(_ x: Double) -> String { x.centesimi == x.rounded() ? x.euroTondo : x.euro }
+
+    /// Con `azione` la riga si tocca e porta a correggere quel numero.
+    @ViewBuilder private func riga(_ titolo: LocalizedStringKey, _ valore: String, azione: (() -> Void)? = nil) -> some View {
+        let contenuto = HStack(spacing: 8) {
+            RigaNumero { Text(titolo).foregroundStyle(Tinta.secondario) } numero: { Text(valore).monospacedDigit() }
+            if !strumento.valoreManuale || !piani.isEmpty { Freccia().opacity(azione == nil ? 0 : 1) }   // il posto resta: i numeri stanno in colonna
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+        if let azione { Button(action: azione) { contenuto }.accessibilityHint("Apre la correzione") } else { contenuto.accessibilityElement(children: .combine) }
+    }
+
+    /// Per le obbligazioni il prezzo è in % del nominale.
+    private func prezzoTesto(_ p: Double) -> String {
+        strumento.tipo == .obbligazione ? p.formatted(.number.precision(.fractionLength(2))) + " %" : p.valuta(strumento.valuta)
+    }
+
+    /// Lo storico dei prezzi per uno strumento quotato, valore e versato nel tempo per gli altri.
+    private func calcola() async {
+        guard strumento.esiste else { return }
+        if !strumento.valoreManuale {
+            guard let t = strumento.ticker, !t.isEmpty else { return storico = [] }
+            if Prezzi.storicoMensile(t).isEmpty { _ = await Prezzi.quotazione(t) }
+            return storico = Prezzi.storicoMensile(t)
+        }
+        let storia = Portafoglio.Storia(strumento)
+        guard let primo = storia.primo else { return andamento = [] }
+        let corrente = Date().inizioMese, inizio = max(primo.inizioMese, corrente.aggiungendo(mesi: -59))
+        andamento = (0..<60).map { inizio.aggiungendo(mesi: $0) }.filter { $0 <= corrente }.map { mese in
+            if mese == corrente { return .init(mese: mese, valore: storia.valoreOggiEUR, versato: storia.versato) }
+            let p = storia.posizione(aFine: mese)
+            return .init(mese: mese, valore: p.valore, versato: p.versato)
         }
     }
 
-    /// Prezzo unitario; per le obbligazioni in % del nominale.
-    private func prezzoTesto(_ unitario: Double) -> String {
-        strumento.tipo == .obbligazione
-            ? (unitario * 100).formatted(.number.precision(.fractionLength(2))) + " %"
-            : unitario.valuta(strumento.valuta)
-    }
-
-    private func caricaStorico() async {
-        guard let t = strumento.ticker, !strumento.valoreManuale else { storico = []; return }
-        storico = await Prezzi.storicoMensile(t)
-    }
-
     private func aggiornaPrezzo() async {
-        guard let t = strumento.ticker else { return }
+        guard let t = strumento.ticker, !t.isEmpty else { return }
         aggiornando = true
         defer { aggiornando = false }
         if let q = await Prezzi.quotazione(t), q.valuta == strumento.valuta {   // un prezzo in un'altra valuta non è il suo
             strumento.ultimoPrezzo = q.prezzo
             strumento.ultimoPrezzoData = q.data ?? Date()
         }
-        if strumento.valuta != "EUR", let c = await Prezzi.cambio(strumento.valuta) {
-            Portafoglio.salvaCambio(strumento.valuta, c)
-        }
-        try? context.save()
-    }
-
-    /// Porta le quote al valore reale con un acquisto/vendita a importo 0 (il versato non cambia).
-    private func riallinea(a quoteReali: Double) {
-        let differenza = quoteReali - Portafoglio.quote(strumento)
-        guard abs(differenza) > 1e-9 else { return }
-        let op = Operazione(data: Date(), tipo: differenza > 0 ? .acquisto : .vendita, quote: abs(differenza), prezzo: 0, importo: 0,
-                            cambioEUR: Portafoglio.cambio(strumento.valuta))
-        op.nota = String(localized: "Riallineamento")
-        context.insert(op)
-        op.strumento = strumento
         try? context.save()
     }
 }
 
-private struct RigaOperazioneInvestimenti: View {
-    let operazione: Operazione
-    let valuta: String
+/// Prezzo di borsa di fine mese, con la linea di quanto è stata pagata in media una quota: sopra si guadagna, sotto si perde.
+struct GraficoPrezzo: View {
+    var nome: LocalizedStringKey = "prezzo di borsa"
+    let chiusure: [Prezzi.Chiusura]
+    let carico: Double?
+    let testo: (Double) -> String
+    @State private var scelto: Date?
+
+    private var punto: Prezzi.Chiusura? { scelto.flatMap { s in chiusure.min { abs($0.data.timeIntervalSince(s)) < abs($1.data.timeIntervalSince(s)) } } }
 
     var body: some View {
-        let op = operazione
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(op.tipo.etichetta).font(.subheadline.weight(.medium))
-                    if op.movimento?.daConfermare == true {
-                        Text("da confermare").font(.caption2).foregroundStyle(.blue)
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            Chart {
+                ForEach(chiusure, id: \.data) { c in
+                    LineMark(x: .value("Mese", c.data), y: .value("Prezzo", c.prezzo))
+                        .foregroundStyle(Color.accentColor)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        .accessibilityLabel(c.data.meseAnno)
+                        .accessibilityValue(testo(c.prezzo))
                 }
-                Text(([op.data.breve] + (op.nota.isEmpty ? [] : [op.nota])).joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(op.importo.valuta(valuta)).font(.subheadline.monospacedDigit())
-                    .foregroundStyle(op.tipo.esceCapitale ? Tinta.spese : (op.tipo == .dividendo || op.tipo == .cedola ? Tinta.entrate : .primary))
-                if op.quote > 0 {
-                    Text((op.tipo == .vendita ? "−" : "+") + String(localized: "\(op.quote.quote) q.")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if let carico { RuleMark(y: .value("Prezzo", carico)).foregroundStyle(Tinta.secondario).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3])).accessibilityHidden(true) }
+                if let p = punto {
+                    RuleMark(x: .value("Mese", p.data)).foregroundStyle(Tinta.secondario.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1)).accessibilityHidden(true)
+                    PointMark(x: .value("Mese", p.data), y: .value("Prezzo", p.prezzo)).foregroundStyle(Color.accentColor).symbolSize(70).accessibilityHidden(true)
                 }
             }
+            .accessibilityLabel(Text(nome))
+            .chartXSelection(value: $scelto)
+            .chartYScale(domain: CalcoliInvestimenti.scala(chiusure.map(\.prezzo) + [carico].compactMap { $0 }))
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 3)) { v in
+                    AxisGridLine().foregroundStyle(Color(.separator).opacity(0.6))
+                    AxisValueLabel { if let d = v.as(Double.self) { Text(testo(d)).font(.caption2).foregroundStyle(Tinta.secondario) } }
+                }
+            }
+            .asseMesi(chiusure.map(\.data))
+            HStack(spacing: 12) {
+                if let p = punto {
+                    Text(p.data.meseAnno).fontWeight(.semibold)
+                    Text(testo(p.prezzo))
+                } else {
+                    Tratto(nome: nome, colore: .accentColor, stile: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    if let carico { Tratto(nome: "pagato in media \(testo(carico))", colore: Tinta.secondario, stile: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(punto == nil ? Tinta.secondario : .primary)
+            .accessibilityHidden(true)
         }
-        .contentShape(Rectangle())
+        .sensoryFeedback(.selection, trigger: punto?.data)
     }
 }
 
-/// Foglio con un solo numero (e una data facoltativa): valore, quote reali, prezzo a mano.
-private struct FoglioValoreInvestimenti: View {
+// MARK: - Storico
+
+/// Operazioni e valori scritti a mano, in un elenco solo dal più recente.
+private struct VoceStorico: Identifiable {
+    let id: PersistentIdentifier
+    let data: Date
+    let operazione: Operazione?
+    let valutazione: Valutazione?
+
+    static func di(_ s: Strumento) -> [VoceStorico] {
+        // le valutazioni di uno strumento quotato servono solo a ricostruire il passato; i movimenti già compresi nella situazione iniziale non hanno mosso nulla
+        let valori = s.valoreManuale ? s.valutazioni.map { VoceStorico(id: $0.persistentModelID, data: $0.data, operazione: nil, valutazione: $0) } : []
+        return (s.operazioni.filter { !$0.soloMemoria }.map { VoceStorico(id: $0.persistentModelID, data: $0.data, operazione: $0, valutazione: nil) } + valori).sorted { $0.data > $1.data }
+    }
+}
+
+private struct RigaStorico: View {
+    let voce: VoceStorico
+    let valuta: String
+    let apri: (Operazione) -> Void
+
+    var body: some View {
+        if let op = voce.operazione {
+            Button { apri(op) } label: {
+                contenuto(titolo: op.nota.isEmpty || !Portafoglio.èSituazioneIniziale(op) ? op.tipo.etichetta : op.nota, sotto: dettagli(op), importo: (op.tipo.esceCapitale ? "−" : "") + op.importo.valuta(valuta), attesa: op.inAttesaDelPrezzo && op.strumento?.valoreManuale == false)
+            }
+        } else if let v = voce.valutazione {
+            contenuto(titolo: String(localized: "Valore scritto da te"), sotto: v.data.breve, importo: v.valore.valuta(valuta), attesa: false)
+        }
+    }
+
+    private func contenuto(titolo: String, sotto: String, importo: String, attesa: Bool) -> some View {
+        RigaNumero {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titolo).font(.subheadline)
+                Text(sotto).font(.caption).foregroundStyle(Tinta.secondario).fixedSize(horizontal: false, vertical: true)
+                if attesa { Label("Aspetto il prezzo di quel giorno", systemImage: "clock").font(.caption).foregroundStyle(Tinta.secondario) }
+            }
+        } numero: { Text(importo).font(.subheadline.monospacedDigit()) }
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func dettagli(_ op: Operazione) -> String {
+        var parti = [op.data.breve]
+        if op.quote > 0 { parti.append(String(localized: "\(op.quote.quote) quote")) }
+        if let n = NaturaVersamento(rawValue: op.natura), n != .volontario { parti.append(n.etichetta) }
+        if let m = op.movimento { parti.append(m.titolo) } else if !op.nota.isEmpty, !Portafoglio.èSituazioneIniziale(op) { parti.append(op.nota) }
+        return parti.joined(separator: " · ")
+    }
+}
+
+private struct StoricoStrumentoView: View {
+    @Environment(\.modelContext) private var context
+    let strumento: Strumento
+    @State private var aperta: Operazione?
+    @State private var daEliminare: VoceStorico?
+
+    var body: some View {
+        List {
+            ForEach(VoceStorico.di(strumento)) { v in
+                RigaStorico(voce: v, valuta: strumento.valuta) { aperta = $0 }.buttonStyle(.plain)
+                    .swipeActions { Button("Elimina", systemImage: "trash") { daEliminare = v }.tint(.red) }
+            }
+        }
+        .confirmationDialog("Eliminare dallo storico?", isPresented: Binding(get: { daEliminare != nil }, set: { if !$0 { daEliminare = nil } }), titleVisibility: .visible) {
+            Button("Elimina", role: .destructive) {
+                guard let v = daEliminare else { return }
+                daEliminare = nil
+                if let op = v.operazione { context.delete(op) } else if let x = v.valutazione { context.delete(x) }
+                try? context.save()
+            }
+        } message: { Text("Valore e guadagno si ricalcolano senza. Non si può annullare.") }
+        .navigationTitle("Cosa è successo")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $aperta) { OperazioneEditorView(strumento: strumento, operazione: $0) }
+    }
+}
+
+// MARK: - Fogli
+
+/// Un numero solo: quote vere, prezzo a mano.
+private struct FoglioNumeroInvestimenti: View {
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let titolo: LocalizedStringKey
     let etichetta: LocalizedStringKey
     let unita: String?
-    let conData: Bool
     let nota: LocalizedStringKey
     let iniziale: Double
-    let onSalva: (Double, Date) -> Void
-
+    let salva: (Double) -> Void
     @State private var testo = ""
-    @State private var data = Date()
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    CampoNumeroInvestimenti(titolo: etichetta, testo: $testo, unita: unita)
-                    if conData { DatePicker("Data", selection: $data, in: ...Date(), displayedComponents: .date) }
-                } footer: {
-                    Text(nota)
-                }
+                Section { CampoNumeroInvestimenti(titolo: etichetta, testo: $testo, unita: unita) } footer: { Text(nota).foregroundStyle(Tinta.secondario) }
             }
             .navigationTitle(titolo)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salva") {
-                        if let v = leggiNumero(testo), v >= 0 { onSalva(v, data) }
+                    TastoSalva {
+                        if let v = leggiNumero(testo), v >= 0 { salva(v); try? context.save() }
                         dismiss()
                     }
                     .disabled(leggiNumero(testo) == nil)
@@ -369,14 +395,77 @@ private struct FoglioValoreInvestimenti: View {
     }
 }
 
+/// Valore di un fondo o di una gestione, come scritto nel rendiconto. Per un fondo pensione chiede anche ciò che non passa dalla
+/// banca (TFR e busta paga): altrimenti sembrerebbe un guadagno.
+private struct AggiornaValoreView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    let strumento: Strumento
+    @State private var valore = ""
+    @State private var data = Date()
+    @State private var tfr = ""
+    @State private var bustaPaga = ""
+
+    private var ultima: Date? { strumento.valutazioni.map(\.data).max() }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    CampoNumeroInvestimenti(titolo: "Valore totale", testo: $valore, unita: strumento.valuta)
+                    DatePicker("Alla data del", selection: $data, in: ...Date(), displayedComponents: .date)
+                } footer: {
+                    Text("Il totale che leggi nell'app o nel rendiconto della piattaforma.").foregroundStyle(Tinta.secondario)
+                }
+                if strumento.tipo == .fondoPensione {
+                    Section {
+                        CampoNumeroInvestimenti(titolo: "TFR", testo: $tfr, unita: strumento.valuta)
+                        CampoNumeroInvestimenti(titolo: "Contributi in busta paga", testo: $bustaPaga, unita: strumento.valuta)
+                    } header: {
+                        Text("Arrivati dal lavoro")
+                    } footer: {
+                        Text(ultima.map { "Quanto è entrato dal \($0.breve) senza passare dalla banca, compresa la parte del datore. Serve a non scambiarlo per un guadagno." }
+                             ?? "Quanto è entrato senza passare dalla banca, compresa la parte del datore. Serve a non scambiarlo per un guadagno.").foregroundStyle(Tinta.secondario)
+                    }
+                }
+            }
+            .navigationTitle("Aggiorna il valore")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { TastoSalva(azione: salva).disabled((leggiNumero(valore) ?? -1) < 0) }
+            }
+            .onAppear { if valore.isEmpty { valore = CalcoliInvestimenti.testoNumero(Portafoglio.valore(strumento).centesimi) } }
+        }
+    }
+
+    private func salva() {
+        let v = Valutazione(data: data, valore: leggiNumero(valore) ?? 0)
+        context.insert(v)
+        v.strumento = strumento
+        // stessa data del valore: ci sono già dentro
+        for (testo, natura) in [(tfr, NaturaVersamento.tfr), (bustaPaga, .bustaPaga)] {
+            guard let importo = leggiNumero(testo), importo > 0 else { continue }
+            let op = Operazione(data: data, tipo: .versamento, quote: 0, prezzo: 0, importo: importo, cambioEUR: Portafoglio.cambio(strumento.valuta))
+            op.natura = natura.rawValue
+            context.insert(op)
+            op.strumento = strumento
+        }
+        try? context.save()
+        dismiss()
+    }
+}
+
 /// Aggiunta o modifica di un'operazione su uno strumento.
 struct OperazioneEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query(filter: #Predicate<Strumento> { !$0.archiviato }, sort: \Strumento.nome) private var strumenti: [Strumento]
     let strumento: Strumento
     let operazione: Operazione?
 
     @State private var tipo: TipoOperazione = .acquisto
+    @State private var natura = NaturaVersamento.volontario
     @State private var data = Date()
     @State private var importo = ""
     @State private var quote = ""
@@ -386,24 +475,22 @@ struct OperazioneEditorView: View {
     @State private var nota = ""
     @State private var caricato = false
     @State private var cercaPrezzo = false
+    @State private var chiediElimina = false
 
     private var conQuote: Bool { tipo == .acquisto || tipo == .vendita }
     private var obbligazione: Bool { strumento.tipo == .obbligazione }
-    private var fattore: Double { obbligazione ? 100 : 1 }
 
+    /// Di importo, quote e prezzo ne bastano due.
     private var valori: (importo: Double, quote: Double, prezzo: Double) {
-        let q = conQuote ? (leggiNumero(quote) ?? 0) : 0
-        var p = conQuote ? (leggiNumero(prezzo) ?? 0) : 0
+        let fattore = obbligazione ? 100.0 : 1
         var i = leggiNumero(importo) ?? 0
-        if i == 0 && q > 0 && p > 0 { i = q * p / fattore }
-        if p == 0 && q > 0 && i > 0 { p = i / q * fattore }
+        guard conQuote else { return (i, 0, 0) }
+        var q = leggiNumero(quote) ?? 0, p = leggiNumero(prezzo) ?? 0
+        if i == 0 { i = q * p / fattore } else if q == 0, p > 0 { q = i / p * fattore } else if p == 0, q > 0 { p = i / q * fattore }
         return (i, q, p)
     }
 
-    private var valido: Bool {
-        let v = valori
-        return conQuote ? v.quote > 0 : v.importo > 0
-    }
+    private var valido: Bool { conQuote ? valori.quote > 0 : valori.importo > 0 }
 
     var body: some View {
         NavigationStack {
@@ -413,13 +500,20 @@ struct OperazioneEditorView: View {
                         ForEach(TipoOperazione.allCases) { Text($0.etichetta).tag($0) }
                     }
                     DatePicker("Data", selection: $data, displayedComponents: .date)
+                    if strumento.fondoPensioneItaliano && tipo.entraCapitale {
+                        Picker("Da dove arriva", selection: $natura) { ForEach(NaturaVersamento.allCases) { Text($0.etichetta).tag($0) } }
+                    }
+                } footer: {
+                    if strumento.fondoPensioneItaliano && tipo.entraCapitale {
+                        Text(natura == .volontario ? "Si deduce nel 730." : natura == .bustaPaga ? "Già dedotto in busta paga: consuma il limite ma non va nel 730." : "Il TFR non si deduce e non consuma il limite.").foregroundStyle(Tinta.secondario)
+                    }
                 }
                 Section {
+                    CampoNumeroInvestimenti(titolo: "Importo", testo: $importo, unita: strumento.valuta)
                     if conQuote {
-                        CampoNumeroInvestimenti(titolo: obbligazione ? "Nominale" : "Quote", testo: $quote)
                         HStack {
                             CampoNumeroInvestimenti(titolo: "Prezzo", testo: $prezzo, unita: obbligazione ? "%" : strumento.valuta)
-                            if let t = strumento.ticker {
+                            if let t = strumento.ticker, !t.isEmpty {
                                 Button {
                                     Task {
                                         cercaPrezzo = true
@@ -433,9 +527,7 @@ struct OperazioneEditorView: View {
                                 .accessibilityLabel("Prezzo di chiusura del giorno")
                             }
                         }
-                    }
-                    CampoNumeroInvestimenti(titolo: "Importo", testo: $importo, unita: strumento.valuta)
-                    if conQuote {
+                        CampoNumeroInvestimenti(titolo: obbligazione ? "Nominale" : "Quote", testo: $quote)
                         CampoNumeroInvestimenti(titolo: "Commissioni", testo: $commissioni, unita: strumento.valuta)
                     }
                     if strumento.valuta != "EUR" {
@@ -444,29 +536,41 @@ struct OperazioneEditorView: View {
                 } footer: {
                     if conQuote {
                         let v = valori
-                        Text("Lascia vuoto l'importo o il prezzo: lo calcolo dagli altri due. Totale \(v.importo.valuta(strumento.valuta)).")
+                        Text("Scrivine due, il terzo lo calcolo io: \(v.quote.quote) quote a \(v.prezzo.formatted(.number.precision(.fractionLength(0...4)))), totale \(v.importo.valuta(strumento.valuta)).").foregroundStyle(Tinta.secondario)
                     }
                 }
-                Section("Nota") {
-                    TextField("Facoltativa", text: $nota)
+                if operazione.map({ $0.esiste && Portafoglio.èSituazioneIniziale($0) }) != true {   // la nota della situazione iniziale la riconosce: non si tocca
+                    Section("Nota") { TextField("Facoltativa", text: $nota) }
                 }
-                if let op = operazione {
+                if let op = operazione, op.esiste {
+                    if let m = op.movimento {
+                        Section {
+                            NavigationLink { VistaDestinazione(destinazione: .movimento(m.persistentModelID)) } label: { LabeledContent(m.titolo, value: m.importo.euro) }
+                            Menu("Sposta su un altro strumento") {
+                                ForEach(strumenti.filter { $0 !== strumento }) { s in
+                                    Button(Portafoglio.nomeBreve(s)) { dismiss(); Task { await PAC.assegna([m], a: s, in: context) } }
+                                }
+                            }
+                        } header: { Text("Movimento della banca") } footer: { Text("Spostandolo, anche i prossimi versamenti verso la stessa controparte seguono la tua scelta.").foregroundStyle(Tinta.secondario) }
+                    }
                     Section {
-                        Button("Elimina operazione", role: .destructive) {
-                            context.delete(op)
-                            try? context.save()
-                            dismiss()
-                        }
-                    } footer: {
-                        if op.movimento != nil { Text("Fa parte di un addebito del piano di accumulo.") }
+                        Button("Elimina operazione", role: .destructive) { chiediElimina = true }
+                            .confirmationDialog("Eliminare dallo storico?", isPresented: $chiediElimina, titleVisibility: .visible) {
+                                Button("Elimina", role: .destructive) {
+                                    context.delete(op)
+                                    try? context.save()
+                                    dismiss()
+                                }
+                            } message: { Text("Valore e guadagno si ricalcolano senza. Non si può annullare.") }
                     }
                 }
             }
+            .menuLeggibili()
             .navigationTitle(operazione == nil ? "Nuova operazione" : "Modifica operazione")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Salva") { salva() }.disabled(!valido) }
+                ToolbarItem(placement: .confirmationAction) { TastoSalva(azione: salva).disabled(!valido) }
             }
             .onAppear(perform: carica)
         }
@@ -479,6 +583,7 @@ struct OperazioneEditorView: View {
         if strumento.valoreManuale { tipo = .versamento }
         guard let op = operazione else { return }
         tipo = op.tipo
+        natura = NaturaVersamento(rawValue: op.natura) ?? .volontario
         data = op.data
         importo = CalcoliInvestimenti.testoNumero(op.importo)
         quote = op.quote > 0 ? CalcoliInvestimenti.testoNumero(op.quote) : ""
@@ -495,6 +600,7 @@ struct OperazioneEditorView: View {
         if operazione == nil { context.insert(op) }
         op.data = data
         op.tipo = tipo
+        op.natura = strumento.fondoPensioneItaliano && tipo.entraCapitale ? natura.rawValue : ""
         op.quote = v.quote
         op.prezzo = v.prezzo
         op.importo = v.importo

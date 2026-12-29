@@ -35,7 +35,22 @@
 	     si leggerebbero senza passare da Face ID. Per mostrarla servirebbe anche UIFileSharingEnabled: manca apposta. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
-	<!-- Commit da cui è compilata l'app (lo passa installa.sh): serve ad "Aggiorna app" -->
+	<!-- Aggiornamento in sottofondo (AggiornamentoInSottofondo), quando iOS lo concede e il telefono è sbloccato -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>bilancio.aggiorna</string>
+	</array>
+	<!-- Una finestra sola, anche dove iOS ne concede di più: `BloccoApp` ne copre una, la seconda resterebbe scoperta -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<!-- Commit da cui è compilata l'app (lo passa installa.sh): serve alla pagina "Versione" -->
 	<key>BilancioCommit</key>
 	<string>$(BILANCIO_COMMIT)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

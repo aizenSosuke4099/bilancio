@@ -2,531 +2,477 @@ import SwiftUI
 import SwiftData
 import Charts
 
-// MARK: - Dati
-
-/// Un acquisto di un prodotto, letto da una riga di scontrino.
-private struct AcquistoInflazione: Identifiable {
-    let id: PersistentIdentifier
-    let data: Date
-    let negozio: String
-    let testo: String
-    let prezzoConfezione: Double
-    /// Nell'unità del prodotto (€/kg, €/l, €/pz).
-    let prezzo: Double
-    let quantita: Double
-    let totale: Double
-    /// Lo scontrino da cui viene il prezzo: la prova.
-    let scontrino: Scontrino
-}
-
-private struct VoceInflazione: Identifiable {
-    let prodotto: Prodotto
-    let acquisti: [AcquistoInflazione]
-    /// Acquisti con un prezzo lontanissimo dagli altri (di solito un errore di lettura): non entrano nei calcoli.
-    var anomali: [AcquistoInflazione] = []
-
-    var id: PersistentIdentifier { prodotto.persistentModelID }
-    var primo: Double { acquisti.first?.prezzo ?? 0 }
-    var ultimo: Double { acquisti.last?.prezzo ?? 0 }
-    var variazione: Double { primo > 0 ? ultimo / primo - 1 : 0 }
-    var serie: [CalcoloInflazione.Acquisto] { acquisti.map { .init(data: $0.data, prezzo: $0.prezzo, spesa: $0.totale) } }
-    var spesaAnno: Double {
-        let inizio = Date().aggiungendo(mesi: -12)
-        return acquisti.filter { $0.data >= inizio }.reduce(0) { $0 + $1.totale }
-    }
-    var dateDiverse: Int { Set(acquisti.map { calendario.startOfDay(for: $0.data) }).count }
-
-    init(_ prodotto: Prodotto) {
-        self.prodotto = prodotto
-        let tutti: [AcquistoInflazione] = prodotto.righe.compactMap { r in
-            guard let s = r.scontrino else { return nil }
-            let confezione = r.prezzoUnitario > 0 ? r.prezzoUnitario : (r.quantita > 0 ? r.totale / r.quantita : r.totale)
-            return AcquistoInflazione(
-                id: r.persistentModelID, data: s.data, negozio: s.negozio, testo: r.testo, prezzoConfezione: confezione,
-                prezzo: CalcoloInflazione.prezzoConfrontabile(prezzoConfezione: confezione, testo: r.testo, unita: prodotto.unita, formato: prodotto.formato),
-                quantita: r.quantita, totale: r.totale, scontrino: s)
-        }
-        .sorted { $0.data < $1.data }
-        // un prezzo letto male ("12,9" invece di "1,29") da solo porterebbe l'inflazione a +2000%:
-        // con almeno tre acquisti si tengono fuori quelli sotto 0,4 o sopra 2,5 volte la mediana
-        let prezzi = tutti.map(\.prezzo).filter { $0 > 0 }.sorted()
-        let mediana = prezzi.count >= 3 ? prezzi[prezzi.count / 2] : nil
-        func normale(_ a: AcquistoInflazione) -> Bool { mediana.map { a.prezzo >= $0 * 0.4 && a.prezzo <= $0 * 2.5 } ?? true }
-        acquisti = tutti.filter(normale)
-        anomali = tutti.filter { !normale($0) }
-    }
-}
-
-private func etichettaUnita(_ p: Prodotto) -> String {
-    p.unita == "pz" ? (p.formato == nil ? String(localized: "a confezione") : String(localized: "€/pz")) : "€/\(p.unita)"
-}
-
-private func coloreVariazione(_ v: Double) -> Color {
-    v > 0.005 ? Tinta.spese : (v < -0.005 ? Tinta.entrate : .secondary)
-}
-
-// MARK: - Pagina
+// "Quanto mi è aumentata la vita?": la risposta in alto (tu, l'Italia, da cosa dipende), poi scontrini, rincari e negozi più convenienti.
 
 struct InflazioneView: View {
-    @Query(sort: \Prodotto.nome) private var prodotti: [Prodotto]
-    @Query(sort: \Categoria.ordine) private var categorie: [Categoria]
-    /// Indice NIC dell'ISTAT, scaricato da solo (vedi `ISTAT`).
-    @State private var nic = ISTAT.indice
-    @State private var ricerca = ""
-    @State private var categoriaScelta: PersistentIdentifier?
-    @State private var negozioScelto: String?
-    @State private var perSpesa = false
-
-    private enum Ordine: String, CaseIterable { case variazione = "Variazione", spesa = "Spesa" }
+    enum Parte { case voci, rincari, convenienze }
+    /// nil = la pagina; altrimenti solo quell'elenco, completo.
+    var parte: Parte?
+    @Environment(\.modelContext) private var context
+    @Query private var categorie: [Categoria]
+    /// Calcolato fuori dal body, e la lettura del database fuori dal thread principale. nil = non ancora.
+    @State var r: RiepilogoInflazione?
+    @State private var scarico = false
 
     var body: some View {
-        let tutte = prodotti.map { VoceInflazione($0) }.filter { $0.dateDiverse >= 2 }
-        let voci = filtra(tutte)
-        let inflazione = CalcoloInflazione.inflazionePersonale(voci.map(\.serie), oggi: Date())
-        let indice = indiceMensile(voci)
-        let paniere = indice.count > 1 ? indice.last!.indice / 100 - 1 : nil
-        let ufficiale = ISTAT.ultimaVariazioneAnnua(nic)
-        let curvaISTAT = ISTAT.serie(mesi: indice.map(\.mese), valori: nic)
-        let tu = String(localized: "Tu"), istat = "ISTAT"
-
-        ScrollView {
-            VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    RiquadroKPI(titolo: "La tua inflazione",
-                                valore: inflazione.map { $0.valore.percentoConSegno } ?? "—",
-                                nota: inflazione.map { "ultimi 12 mesi, su \($0.prodotti) prodotti" } ?? "servono più acquisti ripetuti",
-                                colore: inflazione.map { coloreVariazione($0.valore) } ?? .secondary)
-                    RiquadroKPI(titolo: "ISTAT",
-                                valore: ufficiale.map(\.valore.percentoConSegno) ?? "—",
-                                nota: notaISTAT(ufficiale, personale: inflazione?.valore),
-                                coloreNota: (inflazione?.valore ?? 0) > (ufficiale?.valore ?? .infinity) ? Tinta.spese : .secondary)
+        List {
+            if let r {
+                switch parte {
+                case nil:
+                    RispostaInflazione(r: r, scarico: scarico)
+                    if r.personale != nil { voci(r) }
+                    scontrini(r)
+                    if !r.rincari.isEmpty { rincari(r.rincari) }
+                    if !r.convenienze.isEmpty { convenienze(r.convenienze) }
+                    ComeSiCalcola()
+                case .voci: voci(r)
+                case .rincari: rincari(r.rincari)
+                case .convenienze: convenienze(r.convenienze)
                 }
-
-                if indice.count > 1 {
-                    Scheda(titolo: "Il tuo paniere nel tempo", etichetta: LocalizedStringKey(etichettaPaniere(paniere, istat: curvaISTAT))) {
-                        Chart {
-                            RuleMark(y: .value("Base", 100)).foregroundStyle(.secondary.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 4]))
-                            ForEach(indice, id: \.mese) { p in
-                                LineMark(x: .value("Mese", p.mese, unit: .month), y: .value("Indice", p.indice), series: .value("Serie", tu))
-                                    .foregroundStyle(by: .value("Serie", tu))
-                                    .interpolationMethod(.monotone)
-                                PointMark(x: .value("Mese", p.mese, unit: .month), y: .value("Indice", p.indice))
-                                    .foregroundStyle(by: .value("Serie", tu)).symbolSize(18)
-                            }
-                            ForEach(curvaISTAT, id: \.mese) { p in
-                                LineMark(x: .value("Mese", p.mese, unit: .month), y: .value("Indice", p.indice), series: .value("Serie", istat))
-                                    .foregroundStyle(by: .value("Serie", istat))
-                                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                            }
-                        }
-                        .chartForegroundStyleScale([tu: Color.accentColor, istat: Color.gray])
-                        .chartYScale(domain: .automatic(includesZero: false))
-                        .chartLegend(position: .bottom)
-                        .frame(height: 190)
-                        Text("Base 100 = \(indice[0].mese.formatted(.dateTime.month(.wide).year())). La linea ISTAT è l'indice NIC, che esce con circa un mese di ritardo.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                filtri(tutte)
-
-                Scheda(titolo: "Prodotti", etichetta: "\(voci.count)") {
-                    if voci.isEmpty {
-                        Text(tutte.isEmpty ? "Scansiona qualche scontrino: i prodotti comprati almeno due volte compaiono qui." : "Nessun prodotto con questi filtri.")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    ForEach(voci) { v in
-                        NavigationLink { DettaglioProdottoInflazione(prodotto: v.prodotto) } label: { RigaProdottoInflazione(voce: v) }
-                            .buttonStyle(.plain)
-                        if v.id != voci.last?.id { Divider() }
-                    }
-                }
-
-                Text("""
-                Come si calcola: per ogni prodotto comprato in almeno due giorni diversi si confronta il prezzo medio degli ultimi 3 mesi \
-                con quello di un anno prima (acquisti tra 9 e 15 mesi prima). Se lo storico è più breve si confronta il primo acquisto con l'ultimo \
-                e la variazione viene riportata su base annua (servono almeno 3 mesi di distanza). Il prezzo è al kg o al litro quando il formato \
-                è noto, così anche le confezioni più piccole allo stesso prezzo contano. L'inflazione personale è la media delle variazioni pesata \
-                su quanto hai speso per ciascun prodotto negli ultimi 12 mesi. L'indice concatena mese per mese le variazioni medie dei prezzi.
-                """)
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
             }
-            .padding()
         }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle("Inflazione")
-        .searchable(text: $ricerca, prompt: "Cerca un prodotto")
-        .toolbar {
-            NavigationLink { GestioneProdottiInflazione() } label: { Label("Gestisci prodotti", systemImage: "slider.horizontal.3") }
-        }
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .overlay { if r == nil { ProgressView() } }
+        .navigationTitle(titolo)
+        .navigationBarTitleDisplayMode(.inline)
+        // rifatto a ogni ritorno sulla pagina: nel frattempo si può essere corretto un prodotto
         .task {
-            #if DEBUG
-            CalcoloInflazione.autoverifica()
-            ISTAT.autoverifica()
-            #endif
+            r = await CalcoloInflazione.riepilogo(in: context)
+            let prima = ISTAT.ultimoMese()
+            scarico = true
             await ISTAT.aggiornaSeServe()
-            nic = ISTAT.indice
+            scarico = false
+            if ISTAT.ultimoMese() != prima { r = await CalcoloInflazione.riepilogo(in: context) }
         }
     }
 
-    private func filtri(_ tutte: [VoceInflazione]) -> some View {
-        let negozi = Set(tutte.flatMap { $0.acquisti.map(\.negozio) }).sorted()
-        let categorieUsate = categorie.filter { c in tutte.contains { $0.prodotto.categoria?.persistentModelID == c.persistentModelID } }
-        return HStack {
-            Picker("Categoria", selection: $categoriaScelta) {
-                Text("Tutte le categorie").tag(PersistentIdentifier?.none)
-                ForEach(categorieUsate) { c in Text(c.nome).tag(Optional(c.persistentModelID)) }
+    private var titolo: LocalizedStringKey {
+        switch parte {
+        case nil: "Inflazione"
+        case .voci: "Da cosa dipende"
+        case .rincari: "Rincari"
+        case .convenienze: "Dove costa meno"
+        }
+    }
+
+    private func categoria(_ id: PersistentIdentifier?) -> Categoria? { categorie.first { $0.persistentModelID == id } }
+
+    /// I primi di un elenco nella pagina, tutti nell'elenco completo.
+    private func primi<T>(_ n: Int, di tutti: [T]) -> [T] { parte == nil ? Array(tutti.prefix(n)) : tutti }
+
+    @ViewBuilder private func tutti(_ nome: LocalizedStringKey, _ parte: Parte, _ quanti: Int, oltre n: Int) -> some View {
+        if self.parte == nil, quanti > n { NavigationLink { InflazioneView(parte: parte, r: r) } label: { LabeledContent(nome, value: quanti.formatted()) } }
+    }
+
+    // MARK: Da cosa dipende
+
+    @ViewBuilder private func voci(_ r: RiepilogoInflazione) -> some View {
+        Section {
+            ForEach(primi(4, di: r.voci)) { v in
+                NavigationLink { VoceInflazioneView(voce: v, r: r) } label: {
+                    RigaInflazione(categoria: categoria(v.categoria), nome: v.nome,
+                                   dettaglio: String(localized: "Prezzi \(v.variazione.segno), \(v.quota.parte) della spesa"), valore: r.euroAlMese(v.contributo).euroConSegno,
+                                   nota: abs(v.contributo) < 0.0005 ? nil : String(localized: "\(v.contributo.punti) punti"),
+                                   barra: v.contributo < 0.0005 ? nil : v.contributo / r.voci[0].contributo)
+                }
             }
-            Picker("Negozio", selection: $negozioScelto) {
-                Text("Tutti i negozi").tag(String?.none)
-                ForEach(negozi, id: \.self) { n in Text(n).tag(Optional(n)) }
+            tutti("Tutte le voci", .voci, r.voci.count, oltre: 4)
+        } header: { IntestazioneInflazione(titolo: parte == nil ? "Da cosa dipende" : "In tutto \((r.personale ?? 0).segno)", valore: "al mese") } footer: {
+            if parte != nil { Text("Gli euro sono quanto spendi in più al mese per le stesse cose. I punti dicono quanta parte di \((r.personale ?? 0).segno) viene da ogni voce.").foregroundStyle(Tinta.secondario) }
+        }
+        if parte != nil, !r.fuori.isEmpty {
+            Section {
+                ForEach(r.fuori) { v in
+                    NavigationLink(value: Destinazione.spese(v.ambito)) { RigaInflazione(categoria: categoria(v.categoria), nome: v.nome, valore: v.spesa.euroTondo) }
+                }
+            } header: { Text("Fuori dal calcolo") } footer: {
+                Text("Tasse, mutuo e donazioni non hanno un prezzo al consumo, e di una spesa non riconosciuta non si sa cosa sia. Tocca per vederle.").foregroundStyle(Tinta.secondario)
             }
+        }
+    }
+
+    // MARK: Scontrini
+
+    @ViewBuilder private func scontrini(_ r: RiepilogoInflazione) -> some View {
+        let ricomprati = r.storie.filter { !$0.variazioni(da: .distantPast, a: .distantFuture).isEmpty }.count
+        Section {
+            if let c = r.scontrini {
+                NavigationLink { CarrelloView(r: r) } label: {
+                    RigaInflazione(simbolo: "cart", nome: String(localized: "Il tuo carrello"), dettaglio: c.descrizione, valore: c.tu.segno,
+                                   nota: c.istat.map { String(localized: "Italia \($0.segno)") })
+                }
+            } else {
+                Text(r.storie.isEmpty
+                     ? "Scansiona gli scontrini della spesa: quando ricompri un prodotto nello stesso negozio, qui vedi se è aumentato e dove costa meno."
+                     : "Per confrontare il tuo carrello servono \(CalcoloInflazione.prodottiMinimi) prodotti ricomprati nello stesso negozio in due mesi diversi. Finora: \(ricomprati).")
+                    .font(.subheadline).foregroundStyle(Tinta.secondario)
+            }
+            if r.scontrini == nil, !r.storie.isEmpty {
+                NavigationLink { CarrelloView(r: r) } label: { LabeledContent("Tutti i prodotti", value: r.storie.count.formatted()) }
+            }
+        } header: { Text("Dai tuoi scontrini") }
+    }
+
+    // MARK: Rincari
+
+    private func rincari(_ elenco: [CalcoloInflazione.Rincaro]) -> some View {
+        Section {
+            ForEach(primi(3, di: elenco)) { x in
+                let riga = RigaInflazione(categoria: categoria(x.categoria), nome: x.nome, dettaglio: x.descrizione, valore: x.euroAnno.euroConSegno, nota: x.variazione.segno)
+                switch x.tipo {
+                case .pagamento, .bolletta: NavigationLink(value: Destinazione.ricorrenza(x.oggetto)) { riga }
+                case .prodotto, .confezione: collegamentoProdotto(x.oggetto) { riga }
+                }
+            }
+            tutti("Tutti i rincari", .rincari, elenco.count, oltre: 3)
+        } header: { IntestazioneInflazione(titolo: parte == nil ? "Rincari" : "In tutto", valore: "\(elenco.reduce(0) { $0 + $1.euroAnno }.euroConSegno) l'anno") } footer: {
+            if parte != nil {
+                Text("Un prodotto è rincarato se gli ultimi due prezzi superano di oltre il 5% quello solito nello stesso negozio. Gli euro all'anno dipendono da quanto lo compri. Le bollette si confrontano con gli stessi mesi di un anno prima: può essere cambiato il prezzo o il consumo.").foregroundStyle(Tinta.secondario)
+            }
+        }
+    }
+
+    // MARK: Dove costa meno
+
+    private func convenienze(_ elenco: [CalcoloInflazione.Convenienza]) -> some View {
+        Section {
+            ForEach(primi(3, di: elenco)) { x in
+                collegamentoProdotto(x.id) {
+                    RigaInflazione(categoria: categoria(x.categoria), nome: x.nome,
+                                   dettaglio: "\(x.negozio) \(x.prezzo.euro)\(x.unita.alUnita), \(x.altro) \(x.prezzoAltro.euro)\(x.unita.alUnita)", valore: (-x.euroAnno).euroConSegno)
+                }
+            }
+            tutti("Tutti i prodotti", .convenienze, elenco.count, oltre: 3)
+        } header: { IntestazioneInflazione(titolo: parte == nil ? "Dove costa meno" : "In tutto", valore: "fino a \(elenco.reduce(0) { $0 + $1.euroAnno }.euroTondo) l'anno") } footer: {
+            if parte != nil {
+                Text("Prodotti comprati negli ultimi 6 mesi almeno due volte in più negozi, con oltre il 5% di differenza. Il risparmio è quello di un anno comprandoli sempre dove costano meno.").foregroundStyle(Tinta.secondario)
+            }
+        }
+    }
+
+    @ViewBuilder private func collegamentoProdotto(_ id: PersistentIdentifier, @ViewBuilder _ riga: () -> some View) -> some View {
+        if let s = r?.storie.first(where: { $0.id == id }) { NavigationLink { DettaglioProdottoInflazione(storia: s) } label: { riga() } } else { riga() }
+    }
+}
+
+// MARK: - La risposta
+
+/// Il numero, cosa vuol dire in euro, e come ci si è arrivati mese per mese.
+private struct RispostaInflazione: View {
+    let r: RiepilogoInflazione
+    /// I prezzi ISTAT si stanno scaricando.
+    let scarico: Bool
+
+    var body: some View {
+        TestaElenco {
+            VStack(alignment: .leading, spacing: 0) {
+                let avviso = ISTAT.avvisi().first?.testo
+                if let v = r.personale ?? r.istat, let mese = r.mese {
+                    if let avviso {
+                        Label { Text(avviso) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tinta.avviso) }.font(.subheadline).padding(.bottom, 8)
+                    }
+                    Text(r.personale == nil ? "Inflazione in Italia, \(mese.meseAnno)" : "La tua inflazione, \(mese.meseAnno)").font(.subheadline).foregroundStyle(Tinta.secondario)
+                    Cifra(v.segno)
+                    Text(frase).font(.subheadline)
+                    GraficoInflazione(punti: r.curva.map { .init(mese: $0.mese, tu: $0.tu, italia: $0.italia) }).padding(.top, 12)
+                } else if scarico {
+                    ProgressView("Scarico i prezzi ISTAT…").frame(maxWidth: .infinity, minHeight: 200)
+                } else {
+                    ContentUnavailableView("Mancano i prezzi ISTAT", systemImage: avviso == nil ? "wifi.slash" : "exclamationmark.triangle",
+                                           description: Text(avviso ?? String(localized: "Si scaricano da soli appena c'è internet.")).foregroundStyle(Tinta.secondario))
+                }
+            }
+        }
+        if r.personale == nil, r.giorni == 0 {
+            Section {
+                NavigationLink(value: Destinazione.banche) { Label("Collega una banca", systemImage: "link") }
+                NavigationLink(value: Destinazione.importa) { Label("Importa un estratto conto", systemImage: "square.and.arrow.down") }
+            }
+        }
+    }
+
+    private var frase: String {
+        guard let tu = r.personale, let italia = r.istat else {
+            return r.giorni == 0 ? String(localized: "Per calcolare la tua mi servono le tue spese.")
+                : String(localized: "Per calcolare la tua servono \(CalcoloInflazione.giorniMinimi) giorni di spese. Finora: \(r.giorni).")
+        }
+        let confronto = abs(tu - italia) < 0.003 ? String(localized: "Come la media in Italia.") : (tu > italia ? String(localized: "Più della media in Italia.") : String(localized: "Meno della media in Italia."))
+        let euro = r.euroAlMese(tu)
+        let costo = abs(euro) < 1 ? String(localized: "Per le stesse cose spendi come un anno prima.")
+            : euro > 0 ? String(localized: "Per le stesse cose spendi circa \(euro.euroTondo) in più al mese.") : String(localized: "Per le stesse cose spendi circa \((-euro).euroTondo) in meno al mese.")
+        let stima = r.giorni < 330 ? String(localized: "È una stima su \(r.giorni) giorni di spese.") : nil
+        return [confronto, costo, stima].compactMap { $0 }.joined(separator: " ")
+    }
+}
+
+/// Due linee che partono insieme un anno prima e arrivano ai due numeri: tu e l'Italia (o una voce e l'Italia).
+struct GraficoInflazione: View {
+    struct Punto: Identifiable {
+        let mese: Date
+        let tu: Double?
+        let italia: Double
+        var id: Date { mese }
+    }
+    let punti: [Punto]
+    var nome = String(localized: "Tu")
+    var confronto = String(localized: "Italia")
+    /// false se il nome è già il titolo della pagina: in fondo alla linea resta il numero.
+    var conNome = true
+    @Environment(\.dynamicTypeSize) private var carattere
+    @State private var scelta: Date?
+    @ScaledMetric(relativeTo: .caption) private var etichette = 58
+    private let altezza = 150.0
+
+    var body: some View {
+        let valori: [Double] = punti.map(\.italia) + punti.compactMap(\.tu)
+        let minimo = min(valori.min() ?? 0, 0), massimo = max(valori.max() ?? 0, 0.01), ampiezza = massimo - minimo
+        let scelto = scelta.flatMap { d in punti.min { abs($0.mese.timeIntervalSince(d)) < abs($1.mese.timeIntervalSince(d)) } }
+        VStack(alignment: .leading, spacing: 6) {
+            Chart {
+                ForEach(punti) { p in
+                    LineMark(x: .value("Mese", p.mese), y: .value("Prezzi", p.italia), series: .value("Serie", "Italia")).foregroundStyle(Tinta.secondario)
+                    if let tu = p.tu { LineMark(x: .value("Mese", p.mese), y: .value("Prezzi", tu), series: .value("Serie", "Tu")).foregroundStyle(Color.accentColor) }
+                }
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                if let ultimo = punti.last {
+                    // le due etichette non si devono toccare quando i numeri sono vicini
+                    let distanza = ultimo.tu.map { ($0 - ultimo.italia) / ampiezza * altezza * 0.75 } ?? 100
+                    let spinta = max(0, 32 - abs(distanza)) / 2 * (distanza < 0 ? -1 : 1)
+                    PointMark(x: .value("Mese", ultimo.mese), y: .value("Prezzi", ultimo.italia)).foregroundStyle(Tinta.secondario).symbolSize(30)
+                        .annotation(position: .trailing, spacing: 6, overflowResolution: .init(x: .disabled, y: .disabled)) { etichetta(confronto, ultimo.italia).offset(y: spinta) }
+                    if let tu = ultimo.tu {
+                        PointMark(x: .value("Mese", ultimo.mese), y: .value("Prezzi", tu)).foregroundStyle(Color.accentColor).symbolSize(30)
+                            .annotation(position: .trailing, spacing: 6, overflowResolution: .init(x: .disabled, y: .disabled)) { etichetta(conNome ? nome : nil, tu).offset(y: -spinta) }
+                    }
+                }
+                if let scelto { RuleMark(x: .value("Mese", scelto.mese)).foregroundStyle(Color(.systemGray)).lineStyle(StrokeStyle(lineWidth: 1)) }
+            }
+            .chartYScale(domain: (minimo - ampiezza * 0.05)...(massimo + ampiezza * 0.1))
+            .chartYAxis {
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { v in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(Color(.separator))
+                    AxisValueLabel { if let x = v.as(Double.self) { Text(x.formatted(.percent.precision(.fractionLength(0)))).font(.caption2).foregroundStyle(Tinta.secondario) } }
+                }
+            }
+            .chartXAxis {
+                AxisMarks(values: punti.enumerated().filter { $0.offset % (carattere >= .xxLarge ? 12 : 4) == 0 }.map(\.element.mese)) { v in
+                    // la prima e l'ultima etichetta stanno dentro il grafico, altrimenti vengono tolte
+                    let prima = v.index == 0, ultima = v.index == v.count - 1
+                    AxisValueLabel(anchor: prima ? .topLeading : (ultima ? .topTrailing : .top)) {
+                        if let d = v.as(Date.self) { Text(prima || ultima ? d.formatted(Date.stile.month(.abbreviated).year(.twoDigits)) : d.meseBreve).font(.caption2).foregroundStyle(Tinta.secondario) }
+                    }
+                }
+            }
+            .chartXSelection(value: $scelta)
+            .padding(.trailing, etichette)   // lo spazio dei nomi in fondo alle linee
+            .frame(height: altezza)
+            .accessibilityElement()
+            .accessibilityLabel("Andamento dei prezzi in un anno")
+            .accessibilityValue(punti.map(descrizione).joined(separator: "; "))
+
+            if let scelto { Text(descrizione(scelto)).font(.footnote).foregroundStyle(Tinta.secondario).monospacedDigit() }
+        }
+    }
+
+    private func etichetta(_ nome: String?, _ valore: Double) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let nome { Text(nome).font(.caption2).foregroundStyle(Tinta.secondario).fixedSize() }
+            Text(valore.segno).font(.caption.weight(.semibold)).monospacedDigit().fixedSize()
+        }
+        .frame(width: etichette, alignment: .leading)
+    }
+
+    private func descrizione(_ p: Punto) -> String {
+        "\(p.mese.meseAnno): " + (p.tu.map { "\(nome) \($0.segno), " } ?? "") + "\(confronto) \(p.italia.segno)"
+    }
+}
+
+// MARK: - Una voce
+
+/// Perché una voce pesa: quanto ci spendi, quanto è cambiato il suo prezzo, e i prezzi che paghi tu se si conoscono.
+struct VoceInflazioneView: View {
+    let voce: CalcoloInflazione.Voce
+    let r: RiepilogoInflazione
+    @Query private var ricorrenze: [Ricorrenza]
+
+    var body: some View {
+        let pagamenti = voce.pagamenti.compactMap { id in ricorrenze.first { $0.persistentModelID == id } }
+        List {
+            TestaElenco {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Prezzi in un anno").font(.subheadline).foregroundStyle(Tinta.secondario)
+                    Cifra(voce.variazione.segno)
+                    Text("\(r.periodo) ci hai speso \(voce.spesa.euroTondo) (\(voce.quota.parte) del totale).").font(.subheadline)
+                    Text(costo).font(.subheadline)
+                    if let mese = r.mese {
+                        GraficoInflazione(punti: zip(voce.livelli, r.livelliISTAT).enumerated().map { k, l in .init(mese: mese.aggiungendo(mesi: k - 12), tu: l.0 - 1, italia: l.1 - 1) },
+                                          nome: voce.nome, confronto: String(localized: "In media"), conNome: false).padding(.top, 12)
+                    }
+                }
+            }
+            if !pagamenti.isEmpty {
+                Section {
+                    ForEach(pagamenti) { p in NavigationLink(value: Destinazione.ricorrenza(p.persistentModelID)) { rigaPagamento(p) } }
+                } header: { Text("Il prezzo che paghi tu") } footer: {
+                    Text("Di un pagamento fisso conosco il prezzo, quindi uso quello. Per i mesi prima del primo pagamento che ho visto uso l'aumento medio in Italia.").foregroundStyle(Tinta.secondario)
+                }
+            }
+            Section {
+                NavigationLink(value: Destinazione.spese(voce.ambito)) { LabeledContent("Le tue spese", value: voce.spesa.euroTondo) }
+            } footer: {
+                if !voce.codice.isEmpty, let mese = r.mese { Text("Prezzi al consumo ISTAT, voce \(voce.codice), \(mese.meseAnno).").foregroundStyle(Tinta.secondario) }
+            }
+        }
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .navigationTitle(voce.nome)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var costo: String {
+        let euro = r.euroAlMese(voce.contributo), punti = voce.contributo.punti, tutti = (r.personale ?? 0).punti
+        if euro >= 1 { return String(localized: "Ti costa circa \(euro.euroTondo) in più al mese: \(punti) dei tuoi \(tutti) punti di inflazione.") }
+        if euro <= -1 { return String(localized: "Ti costa circa \((-euro).euroTondo) in meno al mese: \(punti) punti sui tuoi \(tutti) di inflazione.") }
+        return String(localized: "Cambia meno di 1 € al mese.")
+    }
+
+    private func rigaPagamento(_ p: Ricorrenza) -> some View {
+        let pagati = p.movimenti.filter { $0.importo < 0 }.sorted { $0.data < $1.data }
+        let prima = -(pagati.first?.importo ?? 0), dopo = -(pagati.last?.importo ?? 0), dal = pagati.first?.data ?? Date()
+        return RigaInflazione(nome: p.nome, dettaglio: abs(dopo - prima) < 0.01 ? String(localized: "Uguale da \(dal.meseAnno)") : String(localized: "Prima \(prima.euro) (\(dal.meseAnno))"),
+                              valore: dopo.euro)
+    }
+}
+
+// MARK: - Spiegazione
+
+private struct ComeSiCalcola: View {
+    var body: some View {
+        Section {
+            DisclosureGroup("Come si calcola") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("**La tua inflazione** è quanto spendi in ogni voce per quanto sono cambiati i suoi prezzi in un anno secondo l'ISTAT. Per affitto, abbonamenti e altri pagamenti fissi uso il prezzo che paghi tu. È una stima: il tuo negozio può aumentare più o meno della media.")
+                    Text("**Il carrello** confronta ogni prodotto con sé stesso, nello stesso negozio, tra il primo e l'ultimo mese in cui l'hai comprato. L'ISTAT è misurato sugli stessi mesi. Se cambi negozio o compri in offerta il numero non si muove.")
+                    Text("**Restano fuori** i prodotti al banco senza il peso sullo scontrino, i prezzi letti male e gli acquisti in un'altra valuta.")
+                }
+                .font(.subheadline).foregroundStyle(Tinta.secondario)
+            }
+        }
+    }
+}
+
+// MARK: - Pezzi in comune
+
+/// Una riga: di cosa si parla, perché, e il numero. Con i caratteri grandi il numero va sotto.
+struct RigaInflazione: View {
+    var categoria: Categoria?
+    /// Al posto dell'icona della categoria.
+    var simbolo: String?
+    let nome: String
+    var dettaglio: String?
+    let valore: String
+    var nota: String?
+    /// Lunghezza della barra, da 0 a 1.
+    var barra: Double?
+    @Environment(\.dynamicTypeSize) private var carattere
+
+    var body: some View {
+        Group {
+            if carattere >= .xxLarge {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 12) { icona; Text(nome).fixedSize(horizontal: false, vertical: true) }
+                    spiegazione
+                    HStack(alignment: .firstTextBaseline, spacing: 12) { numero }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    icona
+                    VStack(alignment: .leading, spacing: 4) { Text(nome).lineLimit(2); spiegazione }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: 4) { numero }.layoutPriority(1)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([nome, dettaglio?.replacingOccurrences(of: "→", with: String(localized: "a", comment: "da un prezzo a un altro, letto da VoiceOver")), valore, nota].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    @ViewBuilder private var icona: some View {
+        if let simbolo {
+            Image(systemName: simbolo).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32).background(Color.accentColor, in: Circle())
+        } else if let categoria { IconaCategoria(categoria: categoria, dimensione: 32) }
+    }
+
+    @ViewBuilder private var spiegazione: some View {
+        if let barra {
+            GeometryReader { g in Capsule().fill(Color.accentColor).frame(width: max(4, g.size.width * min(max(barra, 0), 1))) }.frame(height: 5)
+        }
+        if let dettaglio { Text(dettaglio).font(.footnote).foregroundStyle(Tinta.secondario) }
+    }
+
+    @ViewBuilder private var numero: some View {
+        Text(valore).fontWeight(.semibold).monospacedDigit()
+        if let nota { Text(nota).font(.footnote).foregroundStyle(Tinta.secondario).monospacedDigit() }
+    }
+}
+
+/// Titolo di una sezione con il suo totale a destra.
+struct IntestazioneInflazione: View {
+    let titolo: LocalizedStringKey
+    let valore: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(titolo)
             Spacer()
-            Picker("Ordina", selection: $perSpesa) {
-                Text("Per variazione").tag(false)
-                Text("Per spesa").tag(true)
-            }
+            Text(valore).font(.subheadline).fontWeight(.regular).monospacedDigit()
         }
-        .pickerStyle(.menu)
-        .font(.subheadline)
-    }
-
-    private func filtra(_ voci: [VoceInflazione]) -> [VoceInflazione] {
-        let filtrate = voci.compactMap { v -> VoceInflazione? in
-            if let c = categoriaScelta, v.prodotto.categoria?.persistentModelID != c { return nil }
-            if !ricerca.isEmpty, !v.prodotto.nome.localizedStandardContains(ricerca) { return nil }
-            guard let n = negozioScelto else { return v }
-            // con un negozio scelto si guardano solo i suoi acquisti
-            let solo = VoceFiltrata(v, negozio: n)
-            return solo.dateDiverse >= 2 ? solo : nil
-        }
-        return perSpesa ? filtrate.sorted { $0.spesaAnno > $1.spesaAnno } : filtrate.sorted { $0.variazione > $1.variazione }
-    }
-
-    private func notaISTAT(_ ufficiale: (mese: Date, valore: Double)?, personale: Double?) -> LocalizedStringKey {
-        guard let ufficiale else { return "si scarica da solo (serve internet)" }
-        guard let personale else { return "NIC, \(ufficiale.mese.formatted(.dateTime.month(.abbreviated).year())) sull'anno prima" }
-        let punti = (personale - ufficiale.valore) * 100
-        return "tu: \(punti >= 0 ? "+" : "−")\(abs(punti).formatted(.number.precision(.fractionLength(1)))) punti"
-    }
-
-    /// "tu +4,2% · ISTAT +2,1%" dall'inizio del grafico.
-    private func etichettaPaniere(_ paniere: Double?, istat: [(mese: Date, indice: Double)]) -> String {
-        var parti: [String] = []
-        if let paniere { parti.append(String(localized: "tu \(paniere.percentoConSegno)")) }
-        if let ultimo = istat.last, istat.count > 1 { parti.append("ISTAT \((ultimo.indice / 100 - 1).percentoConSegno)") }
-        return parti.joined(separator: " · ")
-    }
-
-    private func indiceMensile(_ voci: [VoceInflazione]) -> [(mese: Date, indice: Double)] {
-        guard let primo = voci.compactMap({ $0.acquisti.first?.data }).min() else { return [] }
-        let corrente = Date().inizioMese
-        var mese = primo.inizioMese   // tutto lo storico: il paniere parte dal primo scontrino
-        var mesi: [Date] = []
-        while mese <= corrente { mesi.append(mese); mese = mese.aggiungendo(mesi: 1) }
-        return CalcoloInflazione.indiceMensile(voci.map(\.serie), mesi: mesi)
-    }
-
-}
-
-/// Stessa voce, limitata agli acquisti di un negozio.
-private func VoceFiltrata(_ v: VoceInflazione, negozio: String) -> VoceInflazione {
-    VoceInflazione(prodotto: v.prodotto, acquisti: v.acquisti.filter { $0.negozio == negozio })
-}
-
-private extension VoceInflazione {
-    init(prodotto: Prodotto, acquisti: [AcquistoInflazione]) {
-        self.prodotto = prodotto
-        self.acquisti = acquisti
     }
 }
 
-private struct RigaProdottoInflazione: View {
-    let voce: VoceInflazione
+extension Double {
+    /// 0,037 → "+3,7%"; ciò che si arrotonda a zero non ha segno.
+    var segno: String {
+        let x = (self * 1000).rounded() / 1000
+        return x == 0 ? 0.0.percento : x.percentoConSegno
+    }
+    /// 0,0242 → "2,4": punti di inflazione.
+    var punti: String { (((self * 1000).rounded() + 0) / 10).formatted(.number.precision(.fractionLength(1))) }
+    /// Parte di un totale: "8%", "<1%".
+    var parte: String { self < 0.005 ? "<" + 0.01.formatted(.percent.precision(.fractionLength(0))) : formatted(.percent.precision(.fractionLength(0))) }
+    /// "+24 €"
+    var euroConSegno: String { (rounded() > 0 ? "+" : "") + euroTondo }
+}
 
-    var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(voce.prodotto.nome).font(.subheadline).lineLimit(1)
-                Text("\(voce.acquisti.count) acquisti · da \(voce.primo.euro) a \(voce.ultimo.euro)")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            Chart(voce.acquisti) { a in
-                LineMark(x: .value("Data", a.data), y: .value("Prezzo", a.prezzo))
-                    .foregroundStyle(coloreVariazione(voce.variazione))
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartYScale(domain: .automatic(includesZero: false))
-            .frame(width: 56, height: 24)
-            Text(voce.variazione.percentoConSegno)
-                .font(.callout.monospacedDigit().bold())
-                .foregroundStyle(coloreVariazione(voce.variazione))
-                .frame(width: 64, alignment: .trailing)
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        .padding(.vertical, 2)
+extension String {
+    /// Unità dopo un prezzo: "kg" → "/kg", "" → "".
+    var alUnita: String { isEmpty ? "" : "/" + self }
+}
+
+extension RiepilogoInflazione {
+    /// Il periodo delle spese, all'inizio di una frase.
+    var periodo: String { giorni < 330 ? String(localized: "In \(giorni) giorni") : String(localized: "In un anno") }
+}
+
+extension CalcoloInflazione.Voce {
+    /// Le spese di questa voce negli ultimi 12 mesi.
+    var ambito: AmbitoSpese {
+        let domani = calendario.startOfDay(for: Date()).aggiungendo(giorni: 1)
+        return AmbitoSpese(da: domani.aggiungendo(mesi: -12), a: domani, categoria: categoria, sottocategoria: sottocategoria)
     }
 }
 
-// MARK: - Dettaglio prodotto
-
-private struct DettaglioProdottoInflazione: View {
-    let prodotto: Prodotto
-    @State private var dataScelta: Date?
-
-    var body: some View {
-        let voce = VoceInflazione(prodotto)
-        let unita = etichettaUnita(prodotto)
-        let sgrammatura = CalcoloInflazione.sgrammatura(voce.acquisti.map { ($0.data, $0.prezzoConfezione, $0.testo) })
-        let perNegozio = Dictionary(grouping: voce.acquisti, by: \.negozio)
-            .map { (negozio: $0.key, media: $0.value.reduce(0) { $0 + $1.prezzo } / Double($0.value.count)) }
-            .sorted { $0.media < $1.media }
-
-        ScrollView {
-            VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    RiquadroKPI(titolo: "Ultimo prezzo", valore: (voce.acquisti.last?.prezzoConfezione ?? 0).euro,
-                                nota: voce.acquisti.last.map { "\($0.data.breve) · \($0.negozio)" })
-                    RiquadroKPI(titolo: "Variazione", valore: voce.variazione.percentoConSegno,
-                                nota: "dal primo acquisto", colore: coloreVariazione(voce.variazione))
-                    if prodotto.unita != "pz" || prodotto.formato != nil {
-                        RiquadroKPI(titolo: "Prezzo \(unita)", valore: voce.ultimo.euro, nota: "ultimo acquisto")
-                    }
-                }
-
-                if let s = sgrammatura {
-                    Label {
-                        Text("Sgrammatura: dal \(s.data.breve) la confezione è passata da \(quantita(s.prima, s.unita)) a \(quantita(s.dopo, s.unita)) a un prezzo simile. Al \(s.unita == "kg" ? "kg" : String(localized: "litro", comment: "unità nella frase «Al litro costa il … in più»")) costa il \(s.aumentoEffettivo.percento) in più.")
-                            .font(.subheadline)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }
-
-                ForEach(voce.anomali) { a in
-                    NavigationLink { ScontrinoDettaglioView(scontrino: a.scontrino) } label: {
-                        Label("Prezzo anomalo non contato: \(a.prezzo.euro) il \(a.data.breve) da \(a.negozio). Tocca per controllare lo scontrino.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.leading)
-                    }
-                }
-
-                let scelto = dataScelta.flatMap { d in voce.acquisti.min { abs($0.data.timeIntervalSince(d)) < abs($1.data.timeIntervalSince(d)) } }
-                Scheda(titolo: "Prezzo nel tempo", etichetta: "\(unita)") {
-                    Chart {
-                        ForEach(voce.acquisti) { a in
-                            LineMark(x: .value("Data", a.data), y: .value("Prezzo", a.prezzo))
-                                .foregroundStyle(.gray.opacity(0.6))
-                            PointMark(x: .value("Data", a.data), y: .value("Prezzo", a.prezzo))
-                                .foregroundStyle(by: .value("Negozio", a.negozio))
-                        }
-                        if let scelto {
-                            RuleMark(x: .value("Data", scelto.data)).foregroundStyle(.secondary.opacity(0.4))
-                        }
-                    }
-                    .chartXSelection(value: $dataScelta)
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartLegend(position: .bottom)
-                    .frame(height: 200)
-                    // tocca un punto: compare l'acquisto, con lo scontrino come prova
-                    if let scelto {
-                        NavigationLink { ScontrinoDettaglioView(scontrino: scelto.scontrino) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(scelto.prezzo.euro) \(unita) · \(scelto.prezzoConfezione.euro) a confezione").font(.subheadline.bold())
-                                    Text("\(scelto.data.breve) · \(scelto.negozio)").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Label("Scontrino", systemImage: "doc.text.magnifyingglass").font(.caption.bold())
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Text("Tocca un punto del grafico per vedere l'acquisto e il suo scontrino.").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                if perNegozio.count > 1, let migliore = perNegozio.first, let peggiore = perNegozio.last {
-                    Scheda(titolo: "Dove conviene", etichetta: "prezzo medio \(unita)") {
-                        ForEach(perNegozio, id: \.negozio) { n in
-                            HStack {
-                                if n.negozio == migliore.negozio { Image(systemName: "star.fill").foregroundStyle(.yellow) }
-                                Text(n.negozio)
-                                Spacer()
-                                Text(n.media.euro).monospacedDigit()
-                            }
-                            .font(.subheadline)
-                        }
-                        Text("\(migliore.negozio) costa in media il \((1 - migliore.media / peggiore.media).percento) in meno di \(peggiore.negozio).")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                Scheda(titolo: "Acquisti", etichetta: "tocca per lo scontrino") {
-                    ForEach(voce.acquisti.reversed()) { a in
-                        NavigationLink { ScontrinoDettaglioView(scontrino: a.scontrino) } label: {
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(a.data.breve)
-                                    Text(a.negozio).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 1) {
-                                    Text(a.prezzoConfezione.euro).monospacedDigit()
-                                    Text("× \(a.quantita.quote)").foregroundStyle(.secondary).monospacedDigit()
-                                }
-                                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.tint)
-                            }
-                            .font(.caption)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if a.id != voce.acquisti.first?.id { Divider() }
-                    }
-                }
-            }
-            .padding()
-        }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(prodotto.nome)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            NavigationLink { ModificaProdottoInflazione(prodotto: prodotto) } label: { Text("Modifica") }
-        }
-    }
-
-    private func quantita(_ q: Double, _ unita: String) -> String {
-        q < 1 ? "\((q * 1000).formatted(.number.precision(.fractionLength(0)))) \(unita == "kg" ? "g" : "ml")"
-              : "\(q.quote) \(unita)"
-    }
+extension CalcoloInflazione.Carrello {
+    var descrizione: String { String(localized: "\(variazioni.count) prodotti, tra \(dal.meseInFrase) e \(al.meseInFrase)") }
 }
 
-// MARK: - Gestione prodotti
-
-private struct GestioneProdottiInflazione: View {
-    @Query(sort: \Prodotto.nome) private var prodotti: [Prodotto]
-    @State private var ricerca = ""
-
-    var body: some View {
-        let elenco = ricerca.isEmpty ? prodotti : prodotti.filter { $0.nome.localizedStandardContains(ricerca) }
-        List(elenco) { p in
-            NavigationLink { ModificaProdottoInflazione(prodotto: p) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p.nome)
-                    Text(p.formato.map { String(localized: "\(p.righe.count) righe · \(p.unita) · formato \($0.quote)") } ?? String(localized: "\(p.righe.count) righe · \(p.unita)"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
+extension CalcoloInflazione.Rincaro {
+    var descrizione: String {
+        switch tipo {
+        case .pagamento: String(localized: "Da \(dal.meseBreve), \(prima.euro) → \(dopo.euro)")
+        case .bolletta: String(localized: "Ultimi mesi \(dopo.euroTondo), un anno prima \(prima.euroTondo)")
+        case .prodotto: "\(negozio ?? ""), \(prima.euro) → \(dopo.euro)\(unita.alUnita)"
+        case .confezione: "\(negozio ?? ""), \(StoriaPrezzi.quantita(prima, unita)) → \(StoriaPrezzi.quantita(dopo, unita))"
         }
-        .overlay { if prodotti.isEmpty { ContentUnavailableView("Nessun prodotto", systemImage: "cart", description: Text("I prodotti nascono dalle righe degli scontrini.")) } }
-        .navigationTitle("Prodotti")
-        .searchable(text: $ricerca, prompt: "Cerca")
-    }
-}
-
-private struct ModificaProdottoInflazione: View {
-    @Bindable var prodotto: Prodotto
-    @Environment(\.modelContext) private var context
-    @Query(sort: \Categoria.ordine) private var categorie: [Categoria]
-    @State private var nome = ""
-    @State private var sceltaUnione = false
-
-    var body: some View {
-        Form {
-            Section("Nome") {
-                TextField("Nome del prodotto", text: $nome)
-                    .onSubmit(rinomina)
-            }
-            Section {
-                Picker("Unità", selection: $prodotto.unita) {
-                    Text("Pezzi").tag("pz")
-                    Text("Chilogrammi").tag("kg")
-                    Text("Litri").tag("l")
-                }
-                TextField("Formato (es. 0,5 per 500 g)", value: $prodotto.formato, format: .number)
-                    .keyboardType(.decimalPad)
-                Picker("Categoria", selection: $prodotto.categoria) {
-                    Text("Nessuna").tag(Categoria?.none)
-                    ForEach(categorie.filter { $0.tipo == .spesa }) { c in Text(c.nome).tag(Optional(c)) }
-                }
-            } header: {
-                Text("Formato")
-            } footer: {
-                Text("Quantità di una confezione nell'unità scelta: serve per il prezzo al kg o al litro. Se la riga dello scontrino riporta il formato (es. \"500G\"), vale quello.")
-            }
-            Section {
-                Button { sceltaUnione = true } label: { Label("Unisci un altro prodotto in questo…", systemImage: "arrow.triangle.merge") }
-            } footer: {
-                Text("Utile quando lo stesso prodotto è stato registrato con nomi diversi: le righe dell'altro passano qui e l'altro viene eliminato.")
-            }
-        }
-        .navigationTitle("Modifica prodotto")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { nome = prodotto.nome }
-        .onDisappear(perform: rinomina)
-        .sheet(isPresented: $sceltaUnione) {
-            NavigationStack { SceltaProdottoDaUnire(destinazione: prodotto) }
-        }
-    }
-
-    private func rinomina() {
-        let nuovo = nome.trimmingCharacters(in: .whitespaces)
-        guard !nuovo.isEmpty, nuovo != prodotto.nome else { return }
-        aggiornaRegole(da: prodotto.nome, a: nuovo, in: context)
-        prodotto.nome = nuovo
-        try? context.save()
-    }
-}
-
-/// Le regole imparate puntano al prodotto per nome: vanno tenute allineate.
-private func aggiornaRegole(da vecchio: String, a nuovo: String, in context: ModelContext) {
-    for r in (try? context.fetch(FetchDescriptor<RegolaAppresa>())) ?? [] where r.nomeProdotto == vecchio { r.nomeProdotto = nuovo }
-}
-
-private struct SceltaProdottoDaUnire: View {
-    let destinazione: Prodotto
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Prodotto.nome) private var prodotti: [Prodotto]
-    @State private var ricerca = ""
-    @State private var daUnire: Prodotto?
-
-    var body: some View {
-        let altri = prodotti.filter { $0.persistentModelID != destinazione.persistentModelID && (ricerca.isEmpty || $0.nome.localizedStandardContains(ricerca)) }
-        List(altri) { p in
-            Button { daUnire = p } label: {
-                VStack(alignment: .leading) {
-                    Text(p.nome).foregroundStyle(.primary)
-                    Text("\(p.righe.count) righe").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .navigationTitle("Unisci in \(destinazione.nome)")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $ricerca)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } } }
-        .confirmationDialog("Unire i prodotti?", isPresented: Binding(get: { daUnire != nil }, set: { if !$0 { daUnire = nil } }), titleVisibility: .visible) {
-            Button("Unisci") { unisci() }
-        } message: {
-            Text("Le righe di «\(daUnire?.nome ?? "")» passano a «\(destinazione.nome)», poi «\(daUnire?.nome ?? "")» viene eliminato.")
-        }
-    }
-
-    private func unisci() {
-        guard let altro = daUnire else { return }
-        for r in Array(altro.righe) { r.prodotto = destinazione }
-        if destinazione.formato == nil, destinazione.unita == altro.unita { destinazione.formato = altro.formato }
-        if destinazione.categoria == nil { destinazione.categoria = altro.categoria }
-        aggiornaRegole(da: altro.nome, a: destinazione.nome, in: context)
-        context.delete(altro)
-        try? context.save()
-        dismiss()
     }
 }

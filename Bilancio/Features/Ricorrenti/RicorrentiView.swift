@@ -1,310 +1,229 @@
 import SwiftUI
 import SwiftData
 
-/// Pagamenti ed entrate ricorrenti, piani di accumulo e ricorrenti "scovati" nei movimenti.
-/// Pushata dalla scheda Altro.
+/// Pagamenti ed entrate che tornano. Li trova l'app nei movimenti: qui si vede cosa arriva e quanto costa, a mano si aggiunge solo ciò che
+/// si paga in contanti.
 struct RicorrentiView: View {
     @Environment(\.modelContext) private var context
-    @Query(sort: \Ricorrenza.giorno) private var ricorrenze: [Ricorrenza]
-    @Query(filter: #Predicate<PianoPAC> { $0.attivo }) private var piani: [PianoPAC]
-
-    @State private var modifica: RicorrenzaDaModificare?
-    @State private var rilevati: [CandidatoRicorrente] = []
+    @Query(filter: #Predicate<Ricorrenza> { !$0.ignorata }, sort: \Ricorrenza.nome) private var ricorrenze: [Ricorrenza]
+    @State private var attesi: [Ricorrenti.Atteso] = []
+    @State private var rincari: [PersistentIdentifier: Ricorrenti.Rincaro] = [:]
+    @State private var aggiungi = false
+    @State private var daEliminare: Ricorrenza?
+    /// Gli elenchi dei prossimi pagamenti aperti per intero.
+    @State private var aperti: Set<Bool> = []
 
     private var attive: [Ricorrenza] { ricorrenze.filter(\.attiva) }
-    private func alMese(_ tipo: TipoMovimento) -> Double {
-        attive.filter { $0.tipo == tipo }.reduce(0) { $0 + $1.importoAnnuo / 12 }
-    }
 
     var body: some View {
         List {
-            Section {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                    RiquadroKPI(titolo: "Uscite al mese", valore: alMese(.spesa).euro, nota: "\((alMese(.spesa) * 12).euroTondo) all'anno", colore: Tinta.spese)
-                    RiquadroKPI(titolo: "Entrate al mese", valore: alMese(.entrata).euro, nota: "\((alMese(.entrata) * 12).euroTondo) all'anno", colore: Tinta.entrate)
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-
-            Section {
-                if ricorrenze.isEmpty {
-                    Text("Nessun ricorrente. Aggiungi stipendio, affitto, abbonamenti: ogni mese li trovi da confermare.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                ForEach(ricorrenze) { r in
-                    Button { modifica = RicorrenzaDaModificare(ricorrenza: r) } label: { RigaRicorrenza(ricorrenza: r) }
-                        .buttonStyle(.plain)
-                }
-                .onDelete { indici in
-                    indici.map { ricorrenze[$0] }.forEach(context.delete)
-                    try? context.save()
-                }
-            } header: { Text("Ricorrenti") }
-
-            if !piani.isEmpty {
-                Section {
-                    ForEach(piani) { p in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.nome)
-                                Text("Ogni mese il \(p.giorno) · \(p.conto?.nome ?? p.piattaforma)").font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(p.importoMensile.euro).monospacedDigit().foregroundStyle(Tinta.investito)
-                        }
-                    }
-                } header: { Text("Piani di accumulo") } footer: {
-                    Text("\((piani.reduce(0) { $0 + $1.importoMensile } * 12).euroTondo) all'anno. Si gestiscono in Investimenti.")
-                }
-            }
-
-            if !rilevati.isEmpty {
-                Section {
-                    ForEach(rilevati) { c in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(c.titolo).bold()
-                                Spacer()
-                                Text(c.importo.euro).monospacedDigit()
-                            }
-                            Text("In \(c.mesi) mesi diversi · ultimo il \(c.ultimo.data.giornoMese) · \(etichettaFrequenza(c.ogniMesi).lowercased())")
-                                .font(.caption).foregroundStyle(.secondary)
-                            Button("Trasforma in ricorrente") { trasforma(c) }
-                                .font(.callout)
-                                .buttonStyle(.borderless)
-                        }
-                    }
-                } header: { Text("Ricorrenti rilevati") } footer: {
-                    Text("Movimenti con lo stesso nome e importo simile in almeno 3 mesi. Controlla che non siano abbonamenti dimenticati.")
-                }
+            if !ricorrenze.isEmpty {
+                testa
+                inArrivo
+                gruppo("Abbonamenti", attive.filter { $0.tipo == .spesa && DatiIniziali.è($0.categoria, "Abbonamenti") })
+                gruppo("Casa e bollette", attive.filter { $0.tipo == .spesa && DatiIniziali.è($0.categoria, "Casa e bollette") })
+                gruppo("Altri pagamenti", attive.filter { r in r.tipo == .spesa && !["Abbonamenti", "Casa e bollette"].contains { DatiIniziali.è(r.categoria, $0) } })
+                gruppo("Investimenti", attive.filter { $0.tipo == .investimento })
+                gruppo("Entrate", attive.filter { $0.tipo == .entrata })
+                gruppo("In pausa", ricorrenze.filter { !$0.attiva && !($0.automatica && $0.movimenti.isEmpty) })
             }
         }
-        .navigationTitle("Pagamenti ricorrenti")
-        .toolbar {
-            Button("Aggiungi", systemImage: "plus") { modifica = RicorrenzaDaModificare(ricorrenza: nil) }
+        .overlay { if ricorrenze.isEmpty { avvio.sfondoPagina() } }
+        .contentMargins(.top, 0, for: .scrollContent)
+        .navigationTitle("Pagamenti fissi")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Aggiungi un pagamento in contanti", systemImage: "plus") { aggiungi = true } }
+        .sheet(isPresented: $aggiungi) { NavigationStack { EditorRicorrenza(ricorrenza: nil) } }
+        .confirmationDialog("Eliminare \(daEliminare?.nome ?? "") dai pagamenti fissi?", isPresented: Binding(get: { daEliminare != nil }, set: { if !$0 { daEliminare = nil } }), titleVisibility: .visible) {
+            Button("Elimina", role: .destructive) { if let r = daEliminare { daEliminare = nil; Ricorrenti.elimina(r, in: context) } }
+        } message: { Text("I movimenti restano. Non conterà più nella previsione e non te lo riproporrò.") }
+        .aggiornaCoiDati {
+            attesi = Ricorrenti.attesi(fino: calendario.startOfDay(for: Date()).aggiungendo(giorni: 31), in: context)
+            rincari = Dictionary(Ricorrenti.rincari(in: context).map { ($0.ricorrenza.persistentModelID, $0) }, uniquingKeysWith: { a, _ in a })
         }
-        .sheet(item: $modifica, onDismiss: rileva) { m in
-            NavigationStack { EditorRicorrenza(ricorrenza: m.ricorrenza) }
-        }
-        .onAppear(perform: rileva)
     }
 
-    private func rileva() {
-        rilevati = RilevatoreRicorrenti.candidati(in: context, ricorrenze: ricorrenze)
+    private var avvio: some View {
+        ContentUnavailableView {
+            Label("Nessun pagamento fisso", systemImage: "repeat")
+        } description: {
+            Text("Abbonamenti, bollette e stipendio li trovo da solo nei movimenti. Quelli in contanti li aggiungi tu.").foregroundStyle(Tinta.secondario)
+        } actions: {
+            NavigationLink("Collega una banca", value: Destinazione.banche).tastoPrincipale()
+            Button("Aggiungi un pagamento in contanti") { aggiungi = true }
+        }
     }
 
-    private func trasforma(_ c: CandidatoRicorrente) {
-        let r = Ricorrenza(nome: c.titolo, importo: c.importo, tipo: c.ultimo.tipo, giorno: c.ultimo.data.giorno, ogniMesi: c.ogniMesi)
-        r.conto = c.ultimo.conto
-        r.categoria = c.ultimo.categoria
-        // il mese dell'ultimo movimento è già coperto: il prossimo lo propone il generatore
-        r.ultimaGenerazione = c.ultimo.data.inizioMese
-        context.insert(r)
-        c.movimenti.forEach { $0.ricorrenza = r }
+    private func alMese(_ r: [Ricorrenza]) -> Double { r.reduce(0) { $0 + $1.importoAnnuo } / 12 }
+
+    private var testa: some View {
+        let spese = alMese(attive.filter { $0.tipo == .spesa }), entrate = alMese(attive.filter { $0.tipo == .entrata })
+        return TestaElenco {
+            NumeroPrincipale(titolo: "Ogni mese escono", numero: spese.euroTondo) {
+                Text(entrate > 0 ? "\((spese * 12).euroTondo) all'anno. Ne entrano \(entrate.euroTondo) al mese." : "\((spese * 12).euroTondo) all'anno")
+            }
+        }
+    }
+
+    /// Prima ciò che cade entro fine mese: la sua somma è la stessa della Previsione.
+    @ViewBuilder private var inArrivo: some View {
+        let fine = Date().inizioMeseSuccessivo
+        giorni("Entro il \(fine.aggiungendo(giorni: -1).giornoMese)", attesi.filter { $0.data < fine }, questoMese: true)
+        giorni("Poi, entro 30 giorni", attesi.filter { $0.data >= fine }, questoMese: false)
+    }
+
+    @ViewBuilder private func giorni(_ titolo: LocalizedStringKey, _ lista: [Ricorrenti.Atteso], questoMese: Bool) -> some View {
+        let mostrati = aperti.contains(questoMese) || lista.count <= 6 ? lista : Array(lista.prefix(4))
+        if !lista.isEmpty {
+            Section {
+                ForEach(Array(mostrati.enumerated()), id: \.element.id) { i, a in
+                    NavigationLink(value: Destinazione.ricorrenza(a.ricorrenza.persistentModelID)) {
+                        RigaGiorno(data: a.data, stessoGiorno: i > 0 && mostrati[i - 1].data == a.data, nome: a.ricorrenza.nome, nota: a.nota, importo: a.importo, circa: a.ricorrenza.importoVariabile)
+                    }
+                }
+                if mostrati.count < lista.count { Button("Mostra altri \(lista.count - mostrati.count)") { aperti.insert(questoMese) } }
+            } header: { titoloSezione(titolo, "escono \((-lista.reduce(0) { $0 + min($1.importo, 0) }).euroTondo)") }
+        }
+    }
+
+    private func titoloSezione(_ titolo: LocalizedStringKey, _ totale: LocalizedStringKey?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(titolo)
+            Spacer()
+            if let totale { Text(totale).font(.subheadline.weight(.regular)).monospacedDigit() }
+        }
+    }
+
+    @ViewBuilder private func gruppo(_ titolo: LocalizedStringKey, _ lista: [Ricorrenza]) -> some View {
+        if !lista.isEmpty {
+            Section {
+                ForEach(lista.sorted { $0.importoAnnuo > $1.importoAnnuo }) { r in
+                    NavigationLink(value: Destinazione.ricorrenza(r.persistentModelID)) { RigaRicorrenza(ricorrenza: r, rincaro: rincari[r.persistentModelID]) }
+                        .swipeActions {
+                            Button("Elimina", systemImage: "trash") { daEliminare = r }.tint(.red)
+                            Button(r.attiva ? "Pausa" : "Riattiva", systemImage: r.attiva ? "pause" : "play") { r.cambiaPausa(in: context) }.tint(.indigo)
+                        }
+                }
+            } header: { titoloSezione(titolo, lista[0].attiva ? "\(alMese(lista).euroTondo) al mese" : nil) }
+        }
+    }
+}
+
+extension Ricorrenza {
+    /// Riattivata dopo una pausa, le volte saltate non tornano tutte insieme: si riparte dalla prossima.
+    func cambiaPausa(in context: ModelContext) {
+        attiva.toggle()
+        if attiva, var u = ultimaGenerazione?.inizioMese {
+            let passo = max(ogniMesi, 1)
+            while Ricorrenti.data(giorno, delMese: u.aggiungendo(mesi: passo)) < calendario.startOfDay(for: Date()) { u = u.aggiungendo(mesi: passo) }
+            ultimaGenerazione = u
+        }
         try? context.save()
-        rileva()
+    }
+
+    /// "Ogni mese, il giorno 12"
+    var quando: String {
+        if ogniMesi == 12 { return String(localized: "Ogni anno, \(Ricorrenti.prossimaData(self).formatted(Date.stile.day().month(.wide)))") }
+        return giorno == 31 ? String(localized: "\(etichettaFrequenza(ogniMesi)), l'ultimo giorno") : String(localized: "\(etichettaFrequenza(ogniMesi)), il giorno \(giorno)")
+    }
+    /// L'importo nella valuta del conto; tondo, se cambia ogni volta.
+    var importoScritto: String {
+        let codice = conto?.valuta ?? "EUR"
+        return importoVariabile ? String(localized: "circa \(abs(importo).formatted(.currency(code: codice).precision(.fractionLength(0))))") : abs(importo).valuta(codice)
     }
 }
 
-fileprivate struct RicorrenzaDaModificare: Identifiable {
-    let id = UUID()
-    let ricorrenza: Ricorrenza?
-}
-
-fileprivate func etichettaFrequenza(_ ogniMesi: Int) -> String {
+func etichettaFrequenza(_ ogniMesi: Int) -> String {
     switch ogniMesi {
-    case 1: String(localized: "Mensile")
-    case 2: String(localized: "Bimestrale")
-    case 3: String(localized: "Trimestrale")
-    case 6: String(localized: "Semestrale")
-    case 12: String(localized: "Annuale")
+    case 1: String(localized: "Ogni mese")
+    case 12: String(localized: "Ogni anno")
     default: String(localized: "Ogni \(ogniMesi) mesi")
     }
 }
 
-fileprivate struct RigaRicorrenza: View {
+// MARK: - Righe
+
+private struct RigaRicorrenza: View {
+    let ricorrenza: Ricorrenza
+    let rincaro: Ricorrenti.Rincaro?
+    @Environment(\.dynamicTypeSize) private var carattere
+
+    var body: some View {
+        let r = ricorrenza, schema = carattere.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        schema {
+            IconaRicorrenza(ricorrenza: r)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.nome).lineLimit(2)
+                if let rincaro {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.right").foregroundStyle(Tinta.avviso).accessibilityHidden(true)
+                        Text("\(rincaro.aumentoAnnuo.euroTondo) in più all'anno")
+                    }
+                    .font(.caption.weight(.medium))
+                } else {
+                    Text(r.attiva ? r.quando : r.ultimaGenerazione.map { String(localized: "ultimo pagamento: \($0.meseAnno)") } ?? r.quando).font(.caption).foregroundStyle(Tinta.secondario)
+                }
+            }
+            if !carattere.isAccessibilitySize { Spacer(minLength: 8) }
+            VStack(alignment: carattere.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                Text(r.importoScritto).monospacedDigit()
+                Text("\(r.importoAnnuo.euroTondo) l'anno").font(.caption).foregroundStyle(Tinta.secondario).monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Icona della categoria; gli investimenti non ne hanno una.
+private struct IconaRicorrenza: View {
     let ricorrenza: Ricorrenza
 
     var body: some View {
-        HStack(spacing: 10) {
-            IconaCategoria(categoria: ricorrenza.categoria)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ricorrenza.nome).lineLimit(1)
-                Text(dettagli).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(ricorrenza.importo.euro).monospacedDigit()
-                    .foregroundStyle(ricorrenza.importo > 0 ? Tinta.entrate : .primary)
-                if ricorrenza.ogniMesi > 1 {
-                    Text("\(ricorrenza.importoAnnuo.euroTondo)/anno").font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .opacity(ricorrenza.attiva ? 1 : 0.45)
-        .contentShape(Rectangle())
-    }
-
-    private var dettagli: String {
-        var parti = [String(localized: "\(etichettaFrequenza(ricorrenza.ogniMesi)), il \(ricorrenza.giorno)")]
-        if let c = ricorrenza.categoria { parti.append(c.nome) }
-        if let c = ricorrenza.conto { parti.append(c.nome) }
-        if !ricorrenza.attiva { parti.append(String(localized: "in pausa")) }
-        return parti.joined(separator: " · ")
+        if ricorrenza.categoria == nil, ricorrenza.tipo == .investimento {
+            Image(systemName: "chart.line.uptrend.xyaxis").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30).background(Tinta.investito, in: Circle())
+        } else { IconaCategoria(categoria: ricorrenza.categoria) }
     }
 }
 
-// MARK: - Editor
-
-fileprivate struct EditorRicorrenza: View {
-    let ricorrenza: Ricorrenza?
-
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Categoria.ordine) private var categorie: [Categoria]
-    @Query(sort: \Conto.ordine) private var conti: [Conto]
-
-    @State private var nome = ""
-    @State private var importo = ""
-    @State private var tipo = TipoMovimento.spesa
-    @State private var ogniMesi = 1
-    @State private var giorno = 1
-    @State private var categoriaID: PersistentIdentifier?
-    @State private var contoID: PersistentIdentifier?
-    @State private var attiva = true
+/// Un pagamento nel suo giorno. Sotto l'importo, se c'è, il saldo previsto quella sera.
+struct RigaGiorno: View {
+    let data: Date
+    /// La data è già scritta nella riga sopra.
+    var stessoGiorno = false
+    let nome: String
+    var nota: String? = nil
+    let importo: Double
+    var circa = false
+    var resto: Double? = nil
+    @Environment(\.dynamicTypeSize) private var carattere
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Nome (es. Netflix, Affitto)", text: $nome)
-                TextField("Importo", text: $importo).keyboardType(.decimalPad)
-                Picker("Tipo", selection: $tipo) {
-                    ForEach(TipoMovimento.allCases) { Text($0.etichetta).tag($0) }
+        let grande = carattere.isAccessibilitySize, schema = grande ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        schema {
+            if grande { Text(data.giornoMese).font(.subheadline).foregroundStyle(Tinta.secondario) } else {
+                VStack(spacing: -1) {
+                    Text(data.formatted(Date.stile.day())).font(.body.weight(.semibold)).monospacedDigit()
+                    Text(data.meseBreve).font(.caption2).foregroundStyle(Tinta.secondario)
                 }
+                .frame(width: 30)
+                .opacity(stessoGiorno ? 0 : 1)
             }
-            Section {
-                Picker("Frequenza", selection: $ogniMesi) {
-                    ForEach([1, 2, 3, 6, 12], id: \.self) { Text(etichettaFrequenza($0)).tag($0) }
-                }
-                Stepper("Il giorno \(giorno) del mese", value: $giorno, in: 1...31)
-                Picker("Categoria", selection: $categoriaID) {
-                    Text("Nessuna").tag(PersistentIdentifier?.none)
-                    ForEach(categorie.filter { tipo == .spesa || tipo == .entrata ? $0.tipo == tipo : true }) { c in
-                        Text(c.nome).tag(Optional(c.persistentModelID))
-                    }
-                }
-                Picker("Conto", selection: $contoID) {
-                    Text("Nessuno").tag(PersistentIdentifier?.none)
-                    ForEach(conti.filter { !$0.archiviato }) { c in Text(c.nome).tag(Optional(c.persistentModelID)) }
-                }
-                Toggle("Attiva", isOn: $attiva)
-            } footer: {
-                Text("Ogni volta che arriva il giorno, il movimento compare da confermare. Se poi la banca porta lo stesso pagamento, vengono uniti.")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(nome).lineLimit(2)
+                if let nota { Text(nota).font(.caption).foregroundStyle(Tinta.secondario) }
             }
-            if let ricorrenza {
-                Section {
-                    Button("Elimina ricorrente", role: .destructive) {
-                        context.delete(ricorrenza)
-                        try? context.save()
-                        dismiss()
-                    }
-                }
+            if !grande { Spacer(minLength: 8) }
+            VStack(alignment: grande ? .leading : .trailing, spacing: 2) {
+                // come nei movimenti: le uscite senza segno, ciò che entra col più davanti
+                let segno = importo > 0 ? "+" : ""
+                Text(circa ? String(localized: "circa \(segno + abs(importo).euroTondo)") : segno + abs(importo).euro).monospacedDigit().foregroundStyle(importo > 0 ? Tinta.entrate : .primary)
+                if let resto { Text("restano \(resto.euroTondo)").font(.caption).foregroundStyle(Tinta.secondario).monospacedDigit() }
             }
+            .fixedSize()   // un importo non va a capo: cede il nome
         }
-        .navigationTitle(ricorrenza == nil ? "Nuovo ricorrente" : "Ricorrente")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Salva", action: salva).disabled(nome.trimmingCharacters(in: .whitespaces).isEmpty || leggiNumero(importo) == nil)
-            }
-        }
-        .onAppear(perform: carica)
-    }
-
-    private func carica() {
-        guard let r = ricorrenza else { return }
-        nome = r.nome
-        importo = abs(r.importo).formatted(.number.precision(.fractionLength(2)))
-        tipo = r.tipo
-        ogniMesi = r.ogniMesi
-        giorno = r.giorno
-        categoriaID = r.categoria?.persistentModelID
-        contoID = r.conto?.persistentModelID
-        attiva = r.attiva
-    }
-
-    private func salva() {
-        let valore = abs(leggiNumero(importo) ?? 0)
-        let r = ricorrenza ?? {
-            let nuova = Ricorrenza(nome: "", importo: 0, tipo: tipo, giorno: giorno)
-            context.insert(nuova)
-            return nuova
-        }()
-        r.nome = nome.trimmingCharacters(in: .whitespaces)
-        r.importo = tipo == .entrata ? valore : -valore
-        r.tipo = tipo
-        r.ogniMesi = ogniMesi
-        r.giorno = giorno
-        r.categoria = categorie.first { $0.persistentModelID == categoriaID }
-        r.conto = conti.first { $0.persistentModelID == contoID }
-        // riattivata dopo una pausa: le scadenze saltate non si generano tutte insieme (la cadenza resta la stessa)
-        if ricorrenza != nil, !r.attiva, attiva, var u = r.ultimaGenerazione {
-            let passo = max(r.ogniMesi, 1)
-            while u.aggiungendo(mesi: passo) < Date().inizioMese { u = u.aggiungendo(mesi: passo) }
-            r.ultimaGenerazione = u
-        }
-        r.attiva = attiva
-        try? context.save()
-        dismiss()
-    }
-}
-
-// MARK: - Rilevamento
-
-fileprivate struct CandidatoRicorrente: Identifiable {
-    let titolo: String
-    /// Importo tipico (mediana), con segno.
-    let importo: Double
-    let mesi: Int
-    let ogniMesi: Int
-    let ultimo: Movimento
-    let movimenti: [Movimento]
-    var id: String { titolo + "|" + String(importo) }
-}
-
-fileprivate enum RilevatoreRicorrenti {
-    /// Stesso titolo e importo entro ±10% in almeno 3 mesi diversi dell'ultimo anno, non già legati a una ricorrenza.
-    static func candidati(in context: ModelContext, ricorrenze: [Ricorrenza]) -> [CandidatoRicorrente] {
-        let da = Date().inizioMese.aggiungendo(mesi: -12)
-        let movimenti = Contabilita.movimenti(da: da, a: Date().inizioMeseSuccessivo, in: context).filter {
-            $0.ricorrenza == nil && $0.tipo != .giroconto && !$0.titolo.isEmpty
-        }
-        let coperti = Set(ricorrenze.map { Classificatore.normalizza($0.nome) })
-        var risultato: [CandidatoRicorrente] = []
-        for (chiave, gruppo) in Dictionary(grouping: movimenti, by: { Classificatore.normalizza($0.titolo) })
-        where gruppo.count >= 3 && !coperti.contains(chiave) {
-            // gruppi di importi simili: ognuno entro il 10% del primo
-            var simili: [[Movimento]] = []
-            for m in gruppo.sorted(by: { $0.importo < $1.importo }) {
-                if let base = simili.last?.first, abs(m.importo - base.importo) <= abs(base.importo) * 0.10 {
-                    simili[simili.count - 1].append(m)
-                } else {
-                    simili.append([m])
-                }
-            }
-            for s in simili {
-                let mesi = Set(s.map { $0.data.inizioMese }).sorted()
-                guard mesi.count >= 3, let ultimo = s.max(by: { $0.data < $1.data }) else { continue }
-                let importi = s.map(\.importo).sorted()
-                let salti = zip(mesi, mesi.dropFirst()).map { calendario.dateComponents([.month], from: $0, to: $1).month ?? 1 }.sorted()
-                let saltoTipico = salti[salti.count / 2]
-                let frequenza = [1, 2, 3, 6, 12].min { abs($0 - saltoTipico) < abs($1 - saltoTipico) } ?? 1
-                risultato.append(CandidatoRicorrente(titolo: ultimo.titolo, importo: importi[importi.count / 2].centesimi, mesi: mesi.count,
-                                                     ogniMesi: frequenza, ultimo: ultimo, movimenti: s))
-            }
-        }
-        return risultato.sorted { $0.ultimo.data > $1.ultimo.data }
+        // a voce la data si dice sempre, anche dove non si ripete
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([data.giornoEsteso, nome, nota, importo.euro, resto.map { String(localized: "restano \($0.euroTondo)") }].compactMap(\.self).joined(separator: ", "))
     }
 }

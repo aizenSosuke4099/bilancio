@@ -6,8 +6,12 @@ struct StrumentoEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let strumento: Strumento?
+    /// Controparte di un versamento da assegnare: lo strumento nasce per lei.
+    var piattaformaProposta: String?
     /// Chiamata quando l'utente elimina lo strumento (chi apre l'editor chiude il dettaglio).
     var onElimina: (() -> Void)? = nil
+
+    @Query(sort: \Strumento.creatoIl, order: .reverse) private var altri: [Strumento]
 
     private static let altra = "__altra"
 
@@ -19,7 +23,8 @@ struct StrumentoEditorView: View {
     @State private var listini: [Prezzi.Listino] = []
     @State private var cercando = false
     @State private var quotazione: Prezzi.Quotazione?
-    @State private var piattaforma = Portafoglio.piattaformeNote[0]
+    /// "" = da scegliere: una piattaforma proposta a caso finirebbe salvata.
+    @State private var piattaforma = ""
     @State private var piattaformaAltra = ""
     @State private var valuta = "EUR"
     @State private var valoreManuale = false
@@ -46,6 +51,12 @@ struct StrumentoEditorView: View {
     private var isinOK: Bool { isinPulito.isEmpty ? !isinObbligatorio : CalcoliInvestimenti.isinValido(isinPulito) }
     private var nomePiattaforma: String { piattaforma == Self.altra ? piattaformaAltra.trimmingCharacters(in: .whitespaces) : piattaforma }
     private var conQuote: Bool { !valoreManuale }
+    /// La ricerca per ISIN è finita: ticker e altre scelte servono solo da qui in poi.
+    private var cercato: Bool { CalcoliInvestimenti.isinValido(isinPulito) && !cercando }
+    /// Quelle note e quelle che usi già.
+    private var piattaforme: [String] {
+        Portafoglio.piattaformeNote + Set(altri.map(\.piattaforma)).subtracting(Portafoglio.piattaformeNote + [""]).sorted()
+    }
     private var valute: [String] { Array(Set(["EUR", "CHF", "USD", "GBP", valuta])).sorted { $0 == "EUR" ? true : ($1 == "EUR" ? false : $0 < $1) } }
 
     private var situazioneOK: Bool {
@@ -66,16 +77,19 @@ struct StrumentoEditorView: View {
                     Picker("Tipo", selection: $tipo) {
                         ForEach(TipoStrumento.allCases) { Text($0.etichetta).tag($0) }
                     }
-                    TextField(isinObbligatorio ? "ISIN" : "ISIN (facoltativo)", text: $isin)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.body.monospaced())
+                    LabeledContent("ISIN") {
+                        TextField(isinObbligatorio ? "IE00…" : "Facoltativo", text: $isin)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(.primary)
+                    }
                     if !isinPulito.isEmpty && !CalcoliInvestimenti.isinValido(isinPulito) {
                         Text(isinPulito.count == 12 ? "Cifra di controllo errata: ricontrolla l'ISIN." : "L'ISIN ha 12 caratteri: 2 lettere del paese, 9 caratteri, 1 cifra.")
-                            .font(.caption).foregroundStyle(.red)
+                            .font(.caption).foregroundStyle(Tinta.spese)
                     }
                     if cercando {
-                        HStack { ProgressView(); Text("Cerco su Yahoo Finance…").foregroundStyle(.secondary) }
+                        HStack { ProgressView(); Text("Cerco su Yahoo Finance…").foregroundStyle(Tinta.secondario) }
                     } else if !listini.isEmpty || ticker != nil {
                         Picker("Listino", selection: $ticker) {
                             Text("Nessuno (prezzo a mano)").tag(String?.none)
@@ -86,54 +100,61 @@ struct StrumentoEditorView: View {
                                 Text(t).tag(Optional(t))
                             }
                         }
-                    } else if CalcoliInvestimenti.isinValido(isinPulito) {
-                        Text("Nessun listino trovato: potrai inserire il prezzo a mano dal dettaglio.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if tipo.quotato {
-                        HStack {
-                            TextField("Ticker di Yahoo, se lo conosci", text: $tickerScritto)
-                                .textInputAutocapitalization(.characters)
-                                .autocorrectionDisabled()
-                                .font(.body.monospaced())
-                                .onSubmit { Task { await usaTicker() } }
-                            Button("Usa") { Task { await usaTicker() } }
-                                .buttonStyle(.borderless)
-                                .disabled(tickerScritto.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                        if let esitoTicker { Text(esitoTicker).font(.caption).foregroundStyle(.red) }
                     }
                     if let q = quotazione {
                         LabeledContent("Prezzo", value: q.prezzo.valuta(q.valuta) + (tipo == .obbligazione ? " (%)" : ""))
                         // il nome che Yahoo dà a questo ticker: deve essere lo strumento che intendi
                         if let n = q.nome { LabeledContent("Su Yahoo", value: n) }
                     }
-                    if tipo == .etf, CalcoliInvestimenti.isinValido(isinPulito),
+                    LabeledContent("Nome") { TextField("Come vuoi chiamarlo", text: $nome).multilineTextAlignment(.trailing).foregroundStyle(.primary) }
+                    if cercato && tipo.quotato {
+                        LabeledContent("Ticker") {
+                            HStack {
+                                TextField("Se il listino è sbagliato", text: $tickerScritto)
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                                    .multilineTextAlignment(.trailing)
+                                    .foregroundStyle(.primary)
+                                    .onSubmit { Task { await usaTicker() } }
+                                if !tickerScritto.isEmpty { Button("Usa") { Task { await usaTicker() } }.buttonStyle(.borderless) }
+                            }
+                        }
+                        if let esitoTicker { Text(esitoTicker).font(.caption).foregroundStyle(Tinta.spese) }
+                    }
+                    if cercato, tipo == .etf,
                        let scheda = URL(string: "https://www.justetf.com/\(Bundle.main.preferredLocalizations.first == "it" ? "it" : "en")/etf-profile.html?isin=\(isinPulito)") {
                         Link("Controlla su justETF", destination: scheda)
                     }
-                    TextField("Nome", text: $nome)
-                } header: {
-                    Text("Strumento")
                 } footer: {
-                    if isinObbligatorio {
-                        Text("Il listino dice su quale borsa e in che valuta viene letto il prezzo. Se conosci il ticker di Yahoo (per esempio VWCE.MI) puoi scriverlo: controlla che nome e valuta trovati siano quelli giusti.")
+                    if cercato && listini.isEmpty && ticker == nil {
+                        Text("Yahoo non ha questo strumento: il prezzo lo scrivi tu, quando vuoi.").foregroundStyle(Tinta.secondario)
+                    } else if cercato {
+                        Text("Controlla che nome e valuta siano quelli giusti.").foregroundStyle(Tinta.secondario)
+                    } else if isinObbligatorio {
+                        Text("Dall'ISIN trovo da solo nome, borsa e prezzo.").foregroundStyle(Tinta.secondario)
                     } else {
-                        Text("Per fondi pensione e gestioni l'ISIN è facoltativo: il valore lo aggiorni tu.")
+                        Text("Di fondi pensione e gestioni il valore lo aggiorni tu, quando arriva il rendiconto.").foregroundStyle(Tinta.secondario)
                     }
                 }
 
-                Section("Dove") {
+                Section {
                     Picker("Piattaforma", selection: $piattaforma) {
-                        ForEach(Portafoglio.piattaformeNote, id: \.self) { Text($0).tag($0) }
+                        if piattaforma.isEmpty { Text("Scegli…").tag("") }
+                        ForEach(piattaforme, id: \.self) { Text($0).tag($0) }
                         Text("Altra…").tag(Self.altra)
                     }
                     if piattaforma == Self.altra {
-                        TextField("Nome piattaforma", text: $piattaformaAltra)
+                        LabeledContent("Quale") { TextField("Come la scrive la banca", text: $piattaformaAltra).multilineTextAlignment(.trailing).foregroundStyle(.primary) }
                     }
-                    Picker("Valuta", selection: $valuta) {
-                        ForEach(valute, id: \.self) { Text($0).tag($0) }
+                    // la valuta di un listino la dice Yahoo
+                    if quotazione == nil {
+                        Picker("Valuta", selection: $valuta) {
+                            ForEach(valute, id: \.self) { Text($0).tag($0) }
+                        }
                     }
-                    Toggle("Valore aggiornato a mano", isOn: $valoreManuale)
+                    if cercato || strumento != nil { Toggle("Valore aggiornato a mano", isOn: $valoreManuale) }
+                } footer: {
+                    Text("Il nome della piattaforma mi serve per riconoscere i versamenti sull'estratto conto.").foregroundStyle(Tinta.secondario)
                 }
 
                 if tipo == .obbligazione {
@@ -144,7 +165,7 @@ struct StrumentoEditorView: View {
                     } header: {
                         Text("Obbligazione")
                     } footer: {
-                        Text("Il prezzo è in % del nominale; le quote sono il valore nominale posseduto.")
+                        Text("Il prezzo è in % del nominale; le quote sono il valore nominale posseduto.").foregroundStyle(Tinta.secondario)
                     }
                 }
 
@@ -152,37 +173,26 @@ struct StrumentoEditorView: View {
                     Section {
                         Toggle("Fondo pensione italiano (deducibile)", isOn: $fondoPensioneItaliano)
                     } footer: {
-                        Text("I versamenti sono deducibili fino a \(CalcoliConsigli.massimoDeducibileFondoPensione.euro) l'anno: il dettaglio mostra quanto hai già versato.")
+                        Text("Il dettaglio mostra quanto puoi ancora dedurre: fino a \(Portafoglio.limiteDeducibile(anno: Date().anno).euro) l'anno.").foregroundStyle(Tinta.secondario)
                     }
                 }
 
                 if strumento == nil {
                     Section {
                         Picker("Posizione iniziale", selection: $conSituazione) {
-                            Text("Situazione attuale").tag(true)
-                            Text("Singole operazioni").tag(false)
+                            Text("Lo possiedo già").tag(true)
+                            Text("Parto da zero").tag(false)
                         }
                         .pickerStyle(.segmented)
                         if conSituazione {
-                            if conQuote {
-                                CampoNumeroInvestimenti(titolo: tipo == .obbligazione ? "Nominale posseduto" : "Quote possedute", testo: $quoteIniziali)
-                            }
+                            if conQuote { CampoNumeroInvestimenti(titolo: tipo == .obbligazione ? "Nominale posseduto" : "Quote possedute", testo: $quoteIniziali) }
                             CampoNumeroInvestimenti(titolo: "Totale versato", testo: $versatoIniziale, unita: valuta)
-                            CampoNumeroInvestimenti(titolo: "Valore attuale", testo: $valoreIniziale, unita: valuta)
-                            DatePicker("Alla data", selection: $dataIniziale, in: ...Date(), displayedComponents: .date)
+                            if !conQuote || quotazione == nil { CampoNumeroInvestimenti(titolo: "Valore attuale", testo: $valoreIniziale, unita: valuta) }
+                            DatePicker("Alla data del", selection: $dataIniziale, in: ...Date(), displayedComponents: .date)
                         }
-                    } header: {
-                        Text("Quanto hai già")
                     } footer: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(conSituazione
-                                 ? (conQuote ? "Le quote e il versato li trovi nell'app della piattaforma. Il valore serve solo se Yahoo non trova il prezzo."
-                                             : "Da qui in poi aggiorna il valore dal dettaglio quando la piattaforma ti manda il rendiconto.")
-                                 : "Dopo il salvataggio aggiungi acquisti e versamenti dal dettaglio dello strumento.")
-                            if tipo == .fondoPensione && conSituazione {
-                                Text("Per la deducibilità il totale versato qui non conta come versamento di quest'anno: i versamenti dell'anno aggiungili dal dettaglio dello strumento.")
-                            }
-                        }
+                        Text(conSituazione ? "Li trovi nell'app della piattaforma. I versamenti fino a quella data sono già compresi: non li conto due volte."
+                                           : "Gli acquisti arrivano da soli con i movimenti della banca, anche quelli già importati.").foregroundStyle(Tinta.secondario)
                     }
                 }
 
@@ -191,10 +201,11 @@ struct StrumentoEditorView: View {
                         Toggle("Archiviato", isOn: $archiviato)
                         Button("Elimina strumento", role: .destructive) { chiediElimina = true }
                     } footer: {
-                        Text("Gli strumenti archiviati non contano nei totali. Eliminando lo strumento si cancellano anche le sue operazioni.")
+                        Text("Gli strumenti archiviati non contano nei totali. Eliminando lo strumento si cancellano anche le sue operazioni.").foregroundStyle(Tinta.secondario)
                     }
                 }
             }
+            .menuLeggibili()
             .navigationTitle(strumento == nil ? "Nuovo strumento" : "Modifica strumento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -214,8 +225,11 @@ struct StrumentoEditorView: View {
                 Button("OK", role: .cancel) {}
             }
             .onChange(of: tipo) { _, nuovo in
-                if strumento == nil { valoreManuale = !nuovo.quotato }
+                guard strumento == nil else { return }
+                valoreManuale = !nuovo.quotato
+                fondoPensioneItaliano = nuovo == .fondoPensione && valuta == "EUR"
             }
+            .onChange(of: valuta) { _, nuova in if strumento == nil && nuova != "EUR" { fondoPensioneItaliano = false } }
             .task(id: isinPulito) { await cercaListini() }
             .onChange(of: ticker) { _, nuovo in
                 Task { await scegliListino(nuovo) }
@@ -228,12 +242,17 @@ struct StrumentoEditorView: View {
     private func carica() {
         guard !caricato else { return }
         caricato = true
-        guard let s = strumento else { valoreManuale = !tipo.quotato; return }
+        guard let s = strumento else {
+            valoreManuale = !tipo.quotato
+            // di solito se ne aggiungono più d'uno della stessa piattaforma
+            if let p = piattaformaProposta ?? altri.first?.piattaforma, !p.isEmpty { scegli(piattaforma: p) }
+            return
+        }
         tipo = s.tipo
         isin = s.isin
         nome = s.nome
         ticker = s.ticker
-        if Portafoglio.piattaformeNote.contains(s.piattaforma) { piattaforma = s.piattaforma } else { piattaforma = Self.altra; piattaformaAltra = s.piattaforma }
+        scegli(piattaforma: s.piattaforma)
         valuta = s.valuta
         valoreManuale = s.valoreManuale
         cedola = CalcoliInvestimenti.testoNumero(s.cedola)
@@ -241,6 +260,10 @@ struct StrumentoEditorView: View {
         scadenza = s.scadenza ?? Date()
         fondoPensioneItaliano = s.fondoPensioneItaliano
         archiviato = s.archiviato
+    }
+
+    private func scegli(piattaforma p: String) {
+        if piattaforme.contains(p) { piattaforma = p } else { piattaforma = Self.altra; piattaformaAltra = p }
     }
 
     private func cercaListini() async {
@@ -283,26 +306,29 @@ struct StrumentoEditorView: View {
     }
 
     private func salva() {
-        // La situazione iniziale fissa il cambio del giorno: per una valuta mai vista va scaricato prima,
-        // altrimenti varrebbe 1 per sempre e l'app mostrerebbe un guadagno mai avuto.
-        if strumento == nil, conSituazione, valuta != "EUR", UserDefaults.standard.double(forKey: "cambio.\(valuta)") <= 0 {
-            let v = valuta
-            salvando = true
-            Task {
-                defer { salvando = false }
-                guard let c = await Prezzi.cambio(v) else {
-                    errore = String(localized: "Non riesco a scaricare il cambio \(v) → EUR, che serve per registrare quanto hai versato. Riprova con la rete attiva.")
-                    return
+        salvando = true
+        Task {   // «Salva» torna toccabile solo se non riesce: mentre il foglio si chiude, un altro tocco aggiungerebbe un secondo strumento
+            var prezzoAllora: Double?
+            if strumento == nil && conSituazione {
+                // La situazione iniziale fissa il cambio del giorno: per una valuta mai vista va scaricato prima,
+                // altrimenti varrebbe 1 per sempre e l'app mostrerebbe un guadagno mai avuto.
+                if Portafoglio.cambioNoto(valuta) == nil {
+                    guard let c = await Prezzi.cambio(valuta) else {
+                        errore = String(localized: "Non riesco a scaricare il cambio \(valuta) → EUR, che serve per registrare quanto hai versato. Riprova con la rete attiva.")
+                        salvando = false
+                        return
+                    }
+                    Portafoglio.salvaCambio(valuta, c)
                 }
-                Portafoglio.salvaCambio(v, c)
-                salvaOra()
+                if conQuote, let t = ticker { prezzoAllora = await Prezzi.prezzo(t, al: dataIniziale) }
             }
-            return
+            salvaOra(prezzoAllora: prezzoAllora)
+            await Prezzi.scaricaCambiMancanti(in: context)
+            await PAC.generaSeServe(in: context)   // i versamenti già arrivati per questa piattaforma
         }
-        salvaOra()
     }
 
-    private func salvaOra() {
+    private func salvaOra(prezzoAllora: Double?) {
         let s = strumento ?? Strumento(nome: nome, isin: isinPulito, tipo: tipo, piattaforma: nomePiattaforma, valuta: valuta)
         if strumento == nil { context.insert(s) }
         s.nome = nome.trimmingCharacters(in: .whitespaces)
@@ -321,62 +347,29 @@ struct StrumentoEditorView: View {
             s.ultimoPrezzo = q.prezzo
             s.ultimoPrezzoData = q.data ?? Date()
         }
-        if strumento == nil && conSituazione { creaSituazione(s) }
+        if strumento == nil && conSituazione { creaSituazione(s, prezzoAllora: prezzoAllora) }
         try? context.save()
-        if valuta != "EUR" {
-            // serve subito il cambio per i totali in euro
-            let v = valuta
-            Task { if let c = await Prezzi.cambio(v) { Portafoglio.salvaCambio(v, c) } }
-        }
         dismiss()
     }
 
-    /// Una sola operazione che riassume quanto posseduto oggi (+ la valutazione per i valori manuali).
-    private func creaSituazione(_ s: Strumento) {
-        let versato = leggiNumero(versatoIniziale) ?? 0
-        let valore = leggiNumero(valoreIniziale)
-        let fattore = tipo == .obbligazione ? 100.0 : 1
-        let cambio = Portafoglio.cambio(valuta)
-        if conQuote, let q = leggiNumero(quoteIniziali), q > 0 {
-            let op = Operazione(data: dataIniziale, tipo: .acquisto, quote: q, prezzo: versato / q * fattore, importo: versato, cambioEUR: cambio)
-            op.nota = String(localized: "Situazione iniziale")
-            context.insert(op)
-            op.strumento = s
-            if s.ultimoPrezzo == nil, let v = valore, v > 0 {
-                s.ultimoPrezzo = v / q * fattore
-                s.ultimoPrezzoData = dataIniziale
-            }
-        } else {
-            if versato > 0 {
-                let op = Operazione(data: dataIniziale, tipo: .versamento, quote: 0, prezzo: 0, importo: versato, cambioEUR: cambio)
-                op.nota = String(localized: "Situazione iniziale")
-                context.insert(op)
-                op.strumento = s
-            }
-            if let v = valore, v > 0 {
-                let val = Valutazione(data: dataIniziale, valore: v)
-                context.insert(val)
-                val.strumento = s
-            }
+    /// Un'operazione che riassume quanto posseduto e il valore di quel giorno: così ciò che era già maturato non sembra un
+    /// guadagno di quest'anno.
+    private func creaSituazione(_ s: Strumento, prezzoAllora: Double?) {
+        let versato = leggiNumero(versatoIniziale) ?? 0, scritto = leggiNumero(valoreIniziale).flatMap { $0 > 0 ? $0 : nil }
+        let quote = conQuote ? (leggiNumero(quoteIniziali) ?? 0) : 0, fattore = tipo == .obbligazione ? 100.0 : 1
+        let op = Operazione(data: dataIniziale, tipo: conQuote ? .acquisto : .versamento, quote: quote, prezzo: quote > 0 ? versato / quote * fattore : 0,
+                            importo: versato, cambioEUR: Portafoglio.cambio(valuta))
+        op.nota = String(localized: "Situazione iniziale")
+        context.insert(op)
+        op.strumento = s
+        if quote > 0, s.ultimoPrezzo == nil, let scritto {
+            s.ultimoPrezzo = scritto / quote * fattore
+            s.ultimoPrezzoData = dataIniziale
         }
-    }
-}
-
-/// Campo numerico all'italiana con unità a destra (usato in tutta l'area Investimenti).
-struct CampoNumeroInvestimenti: View {
-    let titolo: LocalizedStringKey
-    @Binding var testo: String
-    var unita: String? = nil
-
-    var body: some View {
-        HStack {
-            Text(titolo)
-            Spacer()
-            TextField("0", text: $testo)
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 140)
-            if let unita { Text(unita).foregroundStyle(.secondary) }
+        if let valore = scritto ?? prezzoAllora.map({ quote * $0 / fattore }) {
+            let v = Valutazione(data: dataIniziale, valore: valore)
+            context.insert(v)
+            v.strumento = s
         }
     }
 }

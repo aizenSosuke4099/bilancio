@@ -1,208 +1,188 @@
 import SwiftUI
 import SwiftData
-import UIKit
 
-/// Archivio degli scontrini, raggruppati per negozio (la "macro") o per mese.
+/// Tutti gli scontrini, per negozio o per mese. In alto quelli da controllare.
 struct ArchivioView: View {
-    @Query(sort: \Scontrino.data, order: .reverse) private var scontrini: [Scontrino]
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Scontrino> { $0.statoRaw == "" || $0.statoRaw == "daControllare" }, sort: \Scontrino.data, order: .reverse) private var scontrini: [Scontrino]
+    @Query(filter: #Predicate<Scontrino> { $0.statoRaw == "daControllare" }, sort: \Scontrino.creatoIl, order: .reverse) private var daControllare: [Scontrino]
+    @AppStorage("archivio.perMese") private var perMese = false
     @State private var ricerca = ""
-    @State private var perMese = false
+    @State private var gruppi: [GruppoScontrini] = []
+    @State private var daRivedere: Scontrino?
+    /// Cresce ogni volta che si torna qui: in un dettaglio o in una revisione possono essere cambiati nome, data e totale.
+    @State private var ritorni = 0
 
     var body: some View {
-        let filtrati = scontrini.filter { corrisponde($0, ricerca) }
-        let negozi = Dictionary(grouping: filtrati, by: \.negozio)
-            .map { (nome: $0.key, scontrini: $0.value) }
-            .sorted { ($0.scontrini.first?.data ?? .distantPast) > ($1.scontrini.first?.data ?? .distantPast) }
-        let mesi = Dictionary(grouping: filtrati) { $0.data.inizioMese }
-            .map { (mese: $0.key, scontrini: $0.value) }
-            .sorted { $0.mese > $1.mese }
-        let nomiNegozi = Set(scontrini.map(\.negozio)).sorted()
-
         List {
-            Picker("Raggruppa", selection: $perMese) {
-                Text("Per negozio").tag(false)
-                Text("Per mese").tag(true)
+            StatoCodaScontrini()
+            if ricerca.isEmpty, !daControllare.isEmpty {
+                Section("Da controllare") {
+                    ForEach(daControllare) { s in RigaDaControllare(scontrino: s) { daRivedere = s } }
+                }
             }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
             if perMese {
-                ForEach(mesi, id: \.mese) { g in
+                ForEach(gruppi) { g in
                     Section {
-                        ForEach(g.scontrini) { s in
-                            NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: { RigaScontrinoArchivio(scontrino: s, conNegozio: true) }
-                        }
+                        ForEach(g.scontrini) { s in NavigationLink(value: Destinazione.scontrino(s.persistentModelID)) { RigaScontrinoElenco(scontrino: s) } }
                     } header: {
-                        HStack {
-                            Text(g.mese.meseAnno.capitalized(with: .current))
-                            Spacer()
-                            Text(g.scontrini.reduce(0) { $0 + $1.totale }.euro)
-                        }
+                        HStack { Text(g.nome); Spacer(); Text(g.totale.euro).monospacedDigit() }
                     }
                 }
-            } else {
+            } else if !gruppi.isEmpty {
                 Section {
-                    ForEach(negozi, id: \.nome) { g in
-                        NavigationLink {
-                            ScontriniNegozioArchivio(negozio: g.nome, ricerca: ricerca, altriNegozi: nomiNegozi.filter { $0 != g.nome })
-                        } label: {
-                            RigaNegozioArchivio(nome: g.nome, scontrini: g.scontrini)
-                        }
+                    ForEach(gruppi) { g in
+                        NavigationLink { NegozioArchivioView(negozio: g.id, ricerca: ricerca) } label: { RigaNegozioArchivio(gruppo: g) }
                     }
-                }
+                } header: { if let primo = scontrini.last { Text("Dal \(primo.data.formatted(Date.stile.day().month(.wide).year()))") } }
             }
         }
         .overlay {
             if scontrini.isEmpty {
-                ContentUnavailableView("Nessuno scontrino", systemImage: "archivebox", description: Text("Gli scontrini scansionati finiscono qui, divisi per negozio."))
-            } else if filtrati.isEmpty {
-                ContentUnavailableView.search(text: ricerca)
+                ContentUnavailableView("Nessuno scontrino", systemImage: "receipt", description: Text("Quelli che fotografi finiscono qui, divisi per negozio e per mese.").foregroundStyle(Tinta.secondario)).sfondoPagina()
+            } else if gruppi.isEmpty, !ricerca.isEmpty {
+                ContentUnavailableView.search(text: ricerca).sfondoPagina()
             }
         }
         .navigationTitle("Archivio scontrini")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $ricerca, prompt: "Negozio o prodotto")
+        .toolbar {
+            if !scontrini.isEmpty {
+                ToolbarItem(placement: .principal) {
+                    Picker("Raggruppa", selection: $perMese) {
+                        Text("Negozi").tag(false)
+                        Text("Mesi").tag(true)
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 220)
+                }
+            }
+        }
+        .onAppear { ritorni += 1 }
+        .sheet(item: $daRivedere, onDismiss: { ritorni += 1 }) { s in NavigationStack { RevisioneScontrinoView(scontrino: s) } }
+        // raggruppare e cercare costa: si fa quando cambia qualcosa, non a ogni ridisegno
+        .task(id: Chiave(quanti: scontrini.count, ritorni: ritorni, ricerca: ricerca, perMese: perMese)) {
+            if !ricerca.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }   // si sta ancora scrivendo
+            guard !Task.isCancelled else { return }
+            gruppi = GruppoScontrini.raggruppa(GruppoScontrini.cerca(ricerca, tra: scontrini, in: context), perMese: perMese)
+        }
     }
+
+    private struct Chiave: Equatable { var quanti, ritorni: Int; var ricerca: String; var perMese: Bool }
 }
 
-/// Ricerca per negozio o testo delle righe (anche nome del prodotto).
-private func corrisponde(_ s: Scontrino, _ ricerca: String) -> Bool {
-    let q = ricerca.trimmingCharacters(in: .whitespaces)
-    guard !q.isEmpty else { return true }
-    return s.negozio.localizedStandardContains(q)
-        || s.righe.contains { $0.testo.localizedStandardContains(q) || ($0.prodotto?.nome.localizedStandardContains(q) ?? false) }
+/// Scontrini dello stesso negozio o dello stesso mese.
+struct GruppoScontrini: Identifiable {
+    let id: String
+    let nome: String
+    let scontrini: [Scontrino]
+    let totale: Double
+
+    /// Negozi dal più recente; mesi dall'ultimo.
+    static func raggruppa(_ scontrini: [Scontrino], perMese: Bool) -> [GruppoScontrini] {
+        var ordine: [String] = [], per: [String: [Scontrino]] = [:]
+        for s in scontrini {   // già dal più recente
+            let k = perMese ? s.data.inizioMese.formatted(.iso8601) : s.negozio
+            if per[k] == nil { ordine.append(k) }
+            per[k, default: []].append(s)
+        }
+        return ordine.map { k in
+            let g = per[k]!
+            let nome = perMese ? g[0].data.meseAnno.capitalized(with: .current) : k.isEmpty ? String(localized: "Senza nome") : k
+            return GruppoScontrini(id: k, nome: nome, scontrini: g, totale: g.reduce(0) { $0 + $1.totaleInEuro })
+        }
+    }
+
+    /// Per negozio, o per un prodotto comprato (anche col nome corretto dall'utente). Senza ricerca quelli a posto: quelli da controllare
+    /// stanno già in alto, e di alcuni il totale non è ancora sicuro.
+    static func cerca(_ testo: String, tra scontrini: [Scontrino], in context: ModelContext) -> [Scontrino] {
+        let q = testo.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return scontrini.filter { $0.statoRaw == "" } }
+        var trovati = Set<PersistentIdentifier>()
+        for p in (try? context.fetch(FetchDescriptor<Prodotto>(predicate: #Predicate { $0.nome.localizedStandardContains(q) }))) ?? [] {
+            for r in p.righe { if let s = r.scontrino { trovati.insert(s.persistentModelID) } }
+        }
+        for s in (try? context.fetch(FetchDescriptor<Scontrino>(predicate: #Predicate { $0.negozio.localizedStandardContains(q) || $0.testoOCR.localizedStandardContains(q) }))) ?? [] {
+            trovati.insert(s.persistentModelID)
+        }
+        return scontrini.filter { trovati.contains($0.persistentModelID) }
+    }
 }
 
 private struct RigaNegozioArchivio: View {
-    let nome: String
-    let scontrini: [Scontrino]
+    let gruppo: GruppoScontrini
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(String(nome.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased())
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(coloreNegozio(nome), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                let ultimo = scontrini.map(\.data).max()?.breve ?? ""
-                Text(nome.isEmpty ? String(localized: "Senza negozio") : nome).lineLimit(1)
-                Text(scontrini.count == 1 ? "1 scontrino · ultimo \(ultimo)" : "\(scontrini.count) scontrini · ultimo \(ultimo)")
-                    .font(.caption).foregroundStyle(.secondary)
+            IconaCategoria(categoria: gruppo.scontrini.first { $0.movimento?.categoria != nil }?.movimento?.categoria, dimensione: 36)
+            RigaConValore(valore: Text(gruppo.totale.euro)) {
+                Text(gruppo.nome)
+                Text(gruppo.scontrini.count == 1 ? "1 scontrino · \(gruppo.scontrini[0].data.giornoMese)" : "\(gruppo.scontrini.count) scontrini · \(gruppo.scontrini[0].data.giornoMese)")
+                    .font(.footnote).foregroundStyle(Tinta.secondario)
             }
-            Spacer()
-            Text(scontrini.reduce(0) { $0 + $1.totale }.euro).font(.callout.monospacedDigit())
         }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// Colore stabile per nome (hashValue cambia a ogni avvio).
-private func coloreNegozio(_ nome: String) -> Color {
-    let tavolozza = ["#2563EB", "#16A34A", "#F59E0B", "#EF4444", "#A855F7", "#0EA5E9", "#EC4899", "#14B8A6", "#64748B"]
-    let somma = nome.lowercased().unicodeScalars.reduce(0) { $0 + Int($1.value) }
-    return Color(hex: tavolozza[somma % tavolozza.count])
-}
-
-private struct RigaScontrinoArchivio: View {
-    let scontrino: Scontrino
-    var conNegozio = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            // ponytail: miniatura calcolata a ogni rendering della riga; cache se l'archivio diventa lento
-            Group {
-                if let dati = scontrino.immagine, let img = UIImage(data: dati)?.preparingThumbnail(of: CGSize(width: 96, height: 96)) {
-                    Image(uiImage: img).resizable().scaledToFill()
-                } else {
-                    Image(systemName: "doc.text").foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 44, height: 44)
-            .background(Color(.tertiarySystemFill))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(conNegozio ? scontrino.negozio : scontrino.data.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()))
-                    .lineLimit(1)
-                Text("\(conNegozio ? scontrino.data.breve + " · " : "")\(scontrino.righe.count) righe")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(scontrino.totale.euro).font(.callout.monospacedDigit())
-        }
-    }
-}
-
-/// Scontrini di un negozio, con rinomina/unione del negozio.
-private struct ScontriniNegozioArchivio: View {
+/// Scontrini di un negozio, con le sue spese e il modo di cambiargli nome.
+struct NegozioArchivioView: View {
     let negozio: String
     let ricerca: String
-    let altriNegozi: [String]
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var scontrini: [Scontrino]
+    @State private var elenco: [Scontrino] = []
+    @State private var altri: [String] = []
     @State private var rinomina = false
     @State private var nuovoNome = ""
     @State private var unireCon: String?
 
-    init(negozio: String, ricerca: String, altriNegozi: [String]) {
+    init(negozio: String, ricerca: String) {
         self.negozio = negozio
         self.ricerca = ricerca
-        self.altriNegozi = altriNegozi
-        _scontrini = Query(filter: #Predicate<Scontrino> { $0.negozio == negozio }, sort: \Scontrino.data, order: .reverse)
+        _scontrini = Query(filter: #Predicate<Scontrino> { $0.negozio == negozio && ($0.statoRaw == "" || $0.statoRaw == "daControllare") }, sort: \Scontrino.data, order: .reverse)
     }
 
     var body: some View {
-        let elenco = scontrini.filter { corrisponde($0, ricerca) }
         List {
             Section {
-                LabeledContent("Scontrini", value: "\(scontrini.count)")
-                LabeledContent("Totale speso", value: scontrini.reduce(0) { $0 + $1.totale }.euro)
-            }
-            Section(ricerca.isEmpty ? "Scontrini" : "Che contengono «\(ricerca)»") {
-                ForEach(elenco) { s in
-                    NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: { RigaScontrinoArchivio(scontrino: s) }
+                LabeledContent("Totale degli scontrini") { Text(elenco.reduce(0) { $0 + $1.totaleInEuro }.euro).font(.body.bold().monospacedDigit()).foregroundStyle(Color.primary) }
+                if let m = scontrini.first(where: { $0.movimento != nil })?.movimento, !m.titolo.isEmpty {
+                    NavigationLink(value: Destinazione.spese(AmbitoSpese(da: inizioAnno(m.data.anno), a: inizioAnno(m.data.anno + 1), esercente: m.titolo))) { Label("Tutte le spese qui", systemImage: "chart.bar.xaxis") }
                 }
+            } footer: { Text("Nelle spese ci sono anche i pagamenti senza scontrino.").foregroundStyle(Tinta.secondario) }
+            Section(ricerca.isEmpty ? "Scontrini" : "Con «\(ricerca)»") {
+                ForEach(elenco) { s in NavigationLink(value: Destinazione.scontrino(s.persistentModelID)) { RigaScontrinoElenco(scontrino: s, conNegozio: false) } }
             }
         }
-        .navigationTitle(negozio.isEmpty ? String(localized: "Senza negozio") : negozio)
+        .navigationTitle(negozio.isEmpty ? String(localized: "Senza nome") : negozio)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
-                Button { nuovoNome = negozio; rinomina = true } label: { Label("Rinomina negozio…", systemImage: "pencil") }
-                if !altriNegozi.isEmpty {
-                    Menu {
-                        ForEach(altriNegozi, id: \.self) { n in Button(n) { unireCon = n } }
-                    } label: { Label("Unisci con…", systemImage: "arrow.triangle.merge") }
+                Button("Cambia nome", systemImage: "pencil") { nuovoNome = negozio; rinomina = true }
+                if !altri.isEmpty {
+                    Menu("Unisci a", systemImage: "arrow.triangle.merge") { ForEach(altri, id: \.self) { n in Button(n) { unireCon = n } } }
                 }
-            } label: { Image(systemName: "ellipsis.circle") }
+            } label: { Label("Azioni", systemImage: "ellipsis") }
         }
-        .alert("Rinomina negozio", isPresented: $rinomina) {
+        .task(id: scontrini.count) {
+            elenco = GruppoScontrini.cerca(ricerca, tra: scontrini, in: context)
+            altri = SalvataggioScansione.negoziEsistenti(in: context).filter { $0 != negozio }.sorted()
+        }
+        .alert("Cambia nome", isPresented: $rinomina) {
             TextField("Nome", text: $nuovoNome)
             Button("Annulla", role: .cancel) {}
-            Button("Rinomina") { applica(nuovoNome) }
-        } message: {
-            Text("Cambia il nome su tutti i \(scontrini.count) scontrini. Se scrivi il nome di un altro negozio, vengono uniti.")
-        }
+            Button("Salva") { applica(nuovoNome) }
+        } message: { Text("Vale per tutti gli scontrini e i pagamenti di questo negozio, passati e futuri.") }
         .confirmationDialog("Unire i negozi?", isPresented: Binding(get: { unireCon != nil }, set: { if !$0 { unireCon = nil } }), titleVisibility: .visible) {
-            Button("Unisci in «\(unireCon ?? "")»") { if let n = unireCon { applica(n) } }
-        } message: {
-            Text("I \(scontrini.count) scontrini di «\(negozio)» passano a «\(unireCon ?? "")».")
-        }
+            Button("Unisci a \(unireCon ?? "")") { if let n = unireCon { applica(n) } }
+        } message: { Text("Scontrini e pagamenti di «\(negozio)» passano a «\(unireCon ?? "")».") }
     }
 
     private func applica(_ nome: String) {
-        let nuovo = nome.trimmingCharacters(in: .whitespaces)
-        guard !nuovo.isEmpty, nuovo != negozio else { return }
-        for s in scontrini {
-            s.negozio = nuovo
-            // il movimento creato dallo scontrino porta lo stesso nome
-            if let m = s.movimento, m.titolo == negozio { m.titolo = nuovo }
-        }
-        // anche la regola imparata porta il nome vecchio: senza questo il prossimo scontrino lo riproporrebbe
-        let vecchio: String? = negozio, ambito = AmbitoRegola.descrizioneBanca.rawValue
-        for r in (try? context.fetch(FetchDescriptor<RegolaAppresa>(predicate: #Predicate { $0.ambitoRaw == ambito && $0.titolo == vecchio }))) ?? [] {
-            r.titolo = nuovo
-        }
+        SalvataggioScansione.rinomina(negozio: negozio, in: nome, context: context)
         try? context.save()
         dismiss()
     }

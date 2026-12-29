@@ -1,0 +1,6116 @@
+{
+ "schema": 1,
+ "aggiornatoAl": "2026-12-28",
+ "verificatoAl": "2026-12-28",
+ "note": "Importi in euro interi come nel 730; percentuali in centesimi (19 = 19%). Arrotondamento: 0,50 per eccesso, solo a fine rigo. Le prove usano i numeri dei righi del prospetto 730-3; rigo 91 positivo = debito, negativo = rimborso. In affitto il codice 0 indica il rigo E72, che non ha codice. Nelle spese, i movimenti della stessa voce si sommano prima di applicare minimo e massimo; il massimo vale per persona solo se massimoPer non è 'totale'. redditoArt49 e giorniArt49 (CU 719 e 721) sono facoltativi: se mancano valgono CU 1 + 2 e CU 6. acconti = acconti versati (rigo 62) + credito dell'anno prima (rigo 61) - affitto già pagato dal datore (rigo 64, CU 371). Nell'app: contrattoDal/contrattoAl (anno della firma) e affitto.condizioni sono aggiunti ai parametri della ricerca.",
+ "anni": [
+  {
+   "id": "2025",
+   "anno": 2025,
+   "stato": "legge",
+   "istruzioni": "definitive",
+   "nota": "Dichiarazione già chiusa (730/2026). Utile per provare il motore con i documenti definitivi.",
+   "modello": "730/2026",
+   "scaglioni": [
+    {
+     "oltre": 0,
+     "fino": 28000,
+     "percentuale": 23
+    },
+    {
+     "oltre": 28000,
+     "fino": 50000,
+     "percentuale": 35
+    },
+    {
+     "oltre": 50000,
+     "fino": null,
+     "percentuale": 43
+    }
+   ],
+   "detrazioneLavoro": {
+    "fino15000": {
+     "soglia": 15000,
+     "importo": 1955,
+     "minimo": 690,
+     "minimoTempoDeterminato": 1380,
+     "minimoRapportatoAiGiorni": false
+    },
+    "fino28000": {
+     "soglia": 28000,
+     "fisso": 1910,
+     "variabile": 1190,
+     "divisore": 13000
+    },
+    "fino50000": {
+     "soglia": 50000,
+     "importo": 1910,
+     "divisore": 22000
+    },
+    "aumento": {
+     "importo": 65,
+     "oltre": 25000,
+     "fino": 35000,
+     "rapportatoAiGiorni": false
+    },
+    "cifreDecimaliQuoziente": 4
+   },
+   "trattamentoIntegrativo": {
+    "importo": 1200,
+    "sogliaPiena": 15000,
+    "sogliaMassima": 28000,
+    "riduzioneCapienza": 75
+   },
+   "sommaEsente": {
+    "redditoMassimo": 20000,
+    "fasce": [
+     {
+      "fino": 8500,
+      "percentuale": 7.1
+     },
+     {
+      "fino": 15000,
+      "percentuale": 5.3
+     },
+     {
+      "fino": null,
+      "percentuale": 4.8
+     }
+    ]
+   },
+   "ulterioreDetrazione": {
+    "importo": 1000,
+    "oltre": 20000,
+    "pienaFino": 32000,
+    "fino": 40000,
+    "divisore": 8000
+   },
+   "tettoOneri": {
+    "oltre": 75000,
+    "base": 14000,
+    "oltreBaseRidotta": 100000,
+    "baseRidotta": 8000,
+    "coefficientiPercentoPerFigli": [
+     50,
+     70,
+     85,
+     100
+    ]
+   },
+   "riduzioneOneri": {
+    "oltre": 120000,
+    "azzeramento": 240000
+   },
+   "taglioOneriRedditiAlti": {
+    "oltre": 200000,
+    "importo": 0
+   },
+   "previdenzaComplementare": {
+    "limite": 5164.57,
+    "limiteModello": 5165,
+    "extraPrimaOccupazione": 2582
+   },
+   "edilizia": {
+    "abitazionePrincipale": 50,
+    "altri": 36,
+    "massimo": 96000,
+    "rate": 10,
+    "mobiliPercentuale": 50,
+    "mobiliMassimo": 5000
+   },
+   "acconto": {
+    "minimo": 52,
+    "sogliaDueRate": 257.52,
+    "percentualePrimaRata": 40
+   },
+   "importoMinimo": 12,
+   "addizionaliDovuteSeIrpefOltre": 10,
+   "giorniAnno": 365
+  },
+  {
+   "id": "2026",
+   "anno": 2026,
+   "stato": "legge",
+   "istruzioni": "bozza",
+   "nota": "Legge in vigore; istruzioni 730/2027 e CU 2027 ancora in bozza (18/12/2026); circolare di liquidazione 2027 non ancora uscita.",
+   "modello": "730/2027",
+   "scaglioni": [
+    {
+     "oltre": 0,
+     "fino": 28000,
+     "percentuale": 23
+    },
+    {
+     "oltre": 28000,
+     "fino": 50000,
+     "percentuale": 33
+    },
+    {
+     "oltre": 50000,
+     "fino": null,
+     "percentuale": 43
+    }
+   ],
+   "detrazioneLavoro": {
+    "fino15000": {
+     "soglia": 15000,
+     "importo": 1955,
+     "minimo": 690,
+     "minimoTempoDeterminato": 1380,
+     "minimoRapportatoAiGiorni": false
+    },
+    "fino28000": {
+     "soglia": 28000,
+     "fisso": 1910,
+     "variabile": 1190,
+     "divisore": 13000
+    },
+    "fino50000": {
+     "soglia": 50000,
+     "importo": 1910,
+     "divisore": 22000
+    },
+    "aumento": {
+     "importo": 65,
+     "oltre": 25000,
+     "fino": 35000,
+     "rapportatoAiGiorni": false
+    },
+    "cifreDecimaliQuoziente": 4
+   },
+   "trattamentoIntegrativo": {
+    "importo": 1200,
+    "sogliaPiena": 15000,
+    "sogliaMassima": 28000,
+    "riduzioneCapienza": 75
+   },
+   "sommaEsente": {
+    "redditoMassimo": 20000,
+    "fasce": [
+     {
+      "fino": 8500,
+      "percentuale": 7.1
+     },
+     {
+      "fino": 15000,
+      "percentuale": 5.3
+     },
+     {
+      "fino": null,
+      "percentuale": 4.8
+     }
+    ]
+   },
+   "ulterioreDetrazione": {
+    "importo": 1000,
+    "oltre": 20000,
+    "pienaFino": 32000,
+    "fino": 40000,
+    "divisore": 8000
+   },
+   "tettoOneri": {
+    "oltre": 75000,
+    "base": 14000,
+    "oltreBaseRidotta": 100000,
+    "baseRidotta": 8000,
+    "coefficientiPercentoPerFigli": [
+     50,
+     70,
+     85,
+     100
+    ]
+   },
+   "riduzioneOneri": {
+    "oltre": 120000,
+    "azzeramento": 240000
+   },
+   "taglioOneriRedditiAlti": {
+    "oltre": 200000,
+    "importo": 440
+   },
+   "previdenzaComplementare": {
+    "limite": 5300,
+    "limiteModello": 5300,
+    "extraPrimaOccupazione": 2650
+   },
+   "edilizia": {
+    "abitazionePrincipale": 50,
+    "altri": 36,
+    "massimo": 96000,
+    "rate": 10,
+    "mobiliPercentuale": 50,
+    "mobiliMassimo": 5000
+   },
+   "acconto": {
+    "minimo": 52,
+    "sogliaDueRate": 257.52,
+    "percentualePrimaRata": 40
+   },
+   "importoMinimo": 12,
+   "addizionaliDovuteSeIrpefOltre": 10,
+   "giorniAnno": 365
+  },
+  {
+   "id": "2027",
+   "anno": 2027,
+   "stato": "legge",
+   "istruzioni": "assenti",
+   "nota": "Legge in vigore al 28/12/2026 (nuovo TUIR), prima della legge di bilancio 2027. Ristrutturazioni 2027: 36% abitazione principale, 30% gli altri, su 96.000 (art. 373); bonus mobili finito nel 2026.",
+   "modello": "730/2028",
+   "scaglioni": [
+    {
+     "oltre": 0,
+     "fino": 28000,
+     "percentuale": 23
+    },
+    {
+     "oltre": 28000,
+     "fino": 50000,
+     "percentuale": 33
+    },
+    {
+     "oltre": 50000,
+     "fino": null,
+     "percentuale": 43
+    }
+   ],
+   "detrazioneLavoro": {
+    "fino15000": {
+     "soglia": 15000,
+     "importo": 1955,
+     "minimo": 690,
+     "minimoTempoDeterminato": 1380,
+     "minimoRapportatoAiGiorni": false
+    },
+    "fino28000": {
+     "soglia": 28000,
+     "fisso": 1910,
+     "variabile": 1190,
+     "divisore": 13000
+    },
+    "fino50000": {
+     "soglia": 50000,
+     "importo": 1910,
+     "divisore": 22000
+    },
+    "aumento": {
+     "importo": 65,
+     "oltre": 25000,
+     "fino": 35000,
+     "rapportatoAiGiorni": false
+    },
+    "cifreDecimaliQuoziente": 4
+   },
+   "trattamentoIntegrativo": {
+    "importo": 1200,
+    "sogliaPiena": 15000,
+    "sogliaMassima": 28000,
+    "riduzioneCapienza": 75
+   },
+   "sommaEsente": {
+    "redditoMassimo": 20000,
+    "fasce": [
+     {
+      "fino": 8500,
+      "percentuale": 7.1
+     },
+     {
+      "fino": 15000,
+      "percentuale": 5.3
+     },
+     {
+      "fino": null,
+      "percentuale": 4.8
+     }
+    ]
+   },
+   "ulterioreDetrazione": {
+    "importo": 1000,
+    "oltre": 20000,
+    "pienaFino": 32000,
+    "fino": 40000,
+    "divisore": 8000
+   },
+   "tettoOneri": {
+    "oltre": 75000,
+    "base": 14000,
+    "oltreBaseRidotta": 100000,
+    "baseRidotta": 8000,
+    "coefficientiPercentoPerFigli": [
+     50,
+     70,
+     85,
+     100
+    ]
+   },
+   "riduzioneOneri": {
+    "oltre": 120000,
+    "azzeramento": 240000
+   },
+   "taglioOneriRedditiAlti": {
+    "oltre": 200000,
+    "importo": 440
+   },
+   "previdenzaComplementare": {
+    "limite": 5300,
+    "limiteModello": 5300,
+    "extraPrimaOccupazione": 2650
+   },
+   "edilizia": {
+    "abitazionePrincipale": 36,
+    "altri": 30,
+    "massimo": 96000,
+    "rate": 10,
+    "mobiliPercentuale": 0,
+    "mobiliMassimo": 0
+   },
+   "acconto": {
+    "minimo": 52,
+    "sogliaDueRate": 257.52,
+    "percentualePrimaRata": 40
+   },
+   "importoMinimo": 12,
+   "addizionaliDovuteSeIrpefOltre": 10,
+   "giorniAnno": 365
+  },
+  {
+   "id": "2027-ddl",
+   "anno": 2027,
+   "stato": "da confermare",
+   "istruzioni": "assenti",
+   "nota": "Come cambierebbe il 2027 con il disegno di legge di bilancio approvato dalla Camera il 22/12/2026. Usare solo dopo la pubblicazione in Gazzetta. Qui cambiano solo scaglioni ed edilizia: veterinarie, partiti, dentista e redditi al 70% (proposte2027) non sono nel motore.",
+   "modello": "730/2028",
+   "scaglioni": [
+    {
+     "oltre": 0,
+     "fino": 28000,
+     "percentuale": 23
+    },
+    {
+     "oltre": 28000,
+     "fino": 55000,
+     "percentuale": 33
+    },
+    {
+     "oltre": 55000,
+     "fino": null,
+     "percentuale": 43
+    }
+   ],
+   "detrazioneLavoro": {
+    "fino15000": {
+     "soglia": 15000,
+     "importo": 1955,
+     "minimo": 690,
+     "minimoTempoDeterminato": 1380,
+     "minimoRapportatoAiGiorni": false
+    },
+    "fino28000": {
+     "soglia": 28000,
+     "fisso": 1910,
+     "variabile": 1190,
+     "divisore": 13000
+    },
+    "fino50000": {
+     "soglia": 50000,
+     "importo": 1910,
+     "divisore": 22000
+    },
+    "aumento": {
+     "importo": 65,
+     "oltre": 25000,
+     "fino": 35000,
+     "rapportatoAiGiorni": false
+    },
+    "cifreDecimaliQuoziente": 4
+   },
+   "trattamentoIntegrativo": {
+    "importo": 1200,
+    "sogliaPiena": 15000,
+    "sogliaMassima": 28000,
+    "riduzioneCapienza": 75
+   },
+   "sommaEsente": {
+    "redditoMassimo": 20000,
+    "fasce": [
+     {
+      "fino": 8500,
+      "percentuale": 7.1
+     },
+     {
+      "fino": 15000,
+      "percentuale": 5.3
+     },
+     {
+      "fino": null,
+      "percentuale": 4.8
+     }
+    ]
+   },
+   "ulterioreDetrazione": {
+    "importo": 1000,
+    "oltre": 20000,
+    "pienaFino": 32000,
+    "fino": 40000,
+    "divisore": 8000
+   },
+   "tettoOneri": {
+    "oltre": 75000,
+    "base": 14000,
+    "oltreBaseRidotta": 100000,
+    "baseRidotta": 8000,
+    "coefficientiPercentoPerFigli": [
+     50,
+     70,
+     85,
+     100
+    ]
+   },
+   "riduzioneOneri": {
+    "oltre": 120000,
+    "azzeramento": 240000
+   },
+   "taglioOneriRedditiAlti": {
+    "oltre": 200000,
+    "importo": 440
+   },
+   "previdenzaComplementare": {
+    "limite": 5300,
+    "limiteModello": 5300,
+    "extraPrimaOccupazione": 2650
+   },
+   "edilizia": {
+    "abitazionePrincipale": 50,
+    "altri": 36,
+    "massimo": 96000,
+    "rate": 10,
+    "mobiliPercentuale": 50,
+    "mobiliMassimo": 5000
+   },
+   "acconto": {
+    "minimo": 52,
+    "sogliaDueRate": 257.52,
+    "percentualePrimaRata": 40
+   },
+   "importoMinimo": 12,
+   "addizionaliDovuteSeIrpefOltre": 10,
+   "giorniAnno": 365
+  }
+ ],
+ "proposte2027": [
+  {
+   "comma": 29,
+   "cosa": "Secondo scaglione IRPEF fino a 55.000 invece di 50.000, solo per il 2027"
+  },
+  {
+   "comma": 19,
+   "cosa": "Ristrutturazioni 50% abitazione principale / 36% altri su 96.000, mobili 50% su 5.000, anche per il 2027"
+  },
+  {
+   "comma": 22,
+   "cosa": "Veterinarie: massimo 2.000 invece di 550 se reddito fino a 40.000 e spesa entro tre mesi dall'adozione da struttura autorizzata"
+  },
+  {
+   "comma": 25,
+   "cosa": "Imposta sostitutiva 5% sugli aumenti da rinnovo pagati nel 2027 (reddito 2026 fino a 33.000)"
+  },
+  {
+   "comma": 26,
+   "cosa": "Imposta sostitutiva 15% su notturno, festivi e turni entro 1.500 euro anche nel 2027"
+  },
+  {
+   "comma": 154,
+   "cosa": "Erogazioni ai partiti: detrazione dal 26% al 19%"
+  },
+  {
+   "comma": 155,
+   "cosa": "Dentista fuori da UE e SEE (per esempio Svizzera) non più detraibile per le spese dal 1/1/2027"
+  },
+  {
+   "comma": 174,
+   "cosa": "Primo contratto a tempo indeterminato firmato nel 2026 o 2027 prima dei 30 anni, settore privato: i redditi 2027 fino a 40.000 sono tassati al 70%. La quota esente conta lo stesso per tutte le soglie di reddito"
+  },
+  {
+   "comma": 175,
+   "cosa": "Beni e rimborsi dal datore: i 2.000 euro esenti, oggi solo per chi ha figli a carico, anche sotto i 31 anni. Il limite di 1.000 euro per tutti è già legge fino al 2027"
+  }
+ ],
+ "spese": [
+  {
+   "id": "sanitarie",
+   "nome": "Spese sanitarie",
+   "rigo": "E1",
+   "codice": null,
+   "codiceCU": 1,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 129,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "sanitarie",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabileConEccezioni",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Salute > Farmacia",
+    "Salute > Visite ed esami",
+    "Salute > Dentista",
+    "Salute > Ottica",
+    "Salute > Psicologo"
+   ],
+   "domanda": "È un farmaco, un dispositivo medico o una prestazione sanitaria per te o per un familiare a carico? Te l'ha rimborsata qualcuno?",
+   "documento": "Fattura o ricevuta; scontrino parlante con codice fiscale, natura (farmaco, TK, FC, AD), codice prodotto e quantità",
+   "note": "Franchigia unica annua di 129 euro (129,11) su tutte le spese sanitarie. Niente massimo. Integratori, parafarmaci, cosmetici e palestra esclusi."
+  },
+  {
+   "id": "sanitarieNonACarico",
+   "nome": "Spese sanitarie per familiari non a carico con patologie esenti",
+   "rigo": "E2",
+   "codice": null,
+   "codiceCU": 2,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 6197,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "sanitarie",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabileConEccezioni",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "Familiare non a carico con patologia esente?",
+   "documento": "Documenti di spesa e certificazione della patologia",
+   "note": "Usa la stessa franchigia di E1."
+  },
+  {
+   "id": "mutuoFino2021",
+   "nome": "Interessi mutuo abitazione principale, contratto fino al 31/12/2021",
+   "rigo": "E7",
+   "codice": 7,
+   "codiceCU": 7,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 4000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "mutuo",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Mutuo"
+   ],
+   "domanda": "In che data hai firmato il mutuo? È la tua abitazione principale?",
+   "documento": "Certificazione annuale degli interessi della banca",
+   "note": "Solo gli interessi e gli oneri accessori, non la rata intera.",
+   "contrattoDal": null,
+   "contrattoAl": 2021
+  },
+  {
+   "id": "mutuo2022_2024",
+   "nome": "Interessi mutuo abitazione principale, contratto 2022-2024",
+   "rigo": "E7",
+   "codice": 48,
+   "codiceCU": 48,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 4000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "mutuo",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Mutuo"
+   ],
+   "domanda": "",
+   "documento": "Certificazione annuale degli interessi della banca",
+   "note": "",
+   "contrattoDal": 2022,
+   "contrattoAl": 2024
+  },
+  {
+   "id": "mutuoDal2025",
+   "nome": "Interessi mutuo abitazione principale, contratto dal 2025",
+   "rigo": "E7",
+   "codice": 57,
+   "codiceCU": 57,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 4000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "mutuo",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Mutuo"
+   ],
+   "domanda": "",
+   "documento": "Certificazione annuale degli interessi della banca",
+   "note": "",
+   "contrattoDal": 2025,
+   "contrattoAl": null
+  },
+  {
+   "id": "scuola",
+   "nome": "Istruzione non universitaria (infanzia, primaria, secondaria)",
+   "rigo": "E8-E10",
+   "codice": 12,
+   "codiceCU": 12,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1000,
+   "massimoPer": "studente",
+   "massimoPercentualeReddito": null,
+   "gruppo": "scuola",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Istruzione > Scuola e università"
+   ],
+   "domanda": "Scuola o università? Per chi?",
+   "documento": "Ricevuta con nome dell'alunno; attestazione della scuola",
+   "note": "Dentro anche mensa, gite, pre e post scuola, trasporto scolastico. Fuori libri e cancelleria. Non per scuole all'estero."
+  },
+  {
+   "id": "universitaStatale",
+   "nome": "Università statale",
+   "rigo": "E8-E10",
+   "codice": 13,
+   "codiceCU": 13,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "universitaStatale",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Istruzione > Scuola e università"
+   ],
+   "domanda": "",
+   "documento": "Ricevute PagoPA o attestazione dell'ateneo",
+   "note": "Nessun massimo. Compresi master, dottorati, ITS, test di ammissione."
+  },
+  {
+   "id": "universitaNonStatale",
+   "nome": "Università non statale o telematica",
+   "rigo": "E8-E10",
+   "codice": 13,
+   "codiceCU": 13,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "studente",
+   "massimoPercentualeReddito": null,
+   "gruppo": "universitaNonStatale",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Istruzione > Scuola e università",
+    "Istruzione > Corsi e formazione"
+   ],
+   "domanda": "È un'università (anche master)? Area del corso e zona della sede?",
+   "documento": "Ricevute o attestazione dell'ateneo",
+   "note": "Massimo in 'universitaNonStataliMassimi': cambia ogni anno con decreto. Il motore non lo conosce: va passato nel campo 'massimo' della voce."
+  },
+  {
+   "id": "funebri",
+   "nome": "Spese funebri",
+   "rigo": "E8-E10",
+   "codice": 14,
+   "codiceCU": 14,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1550,
+   "massimoPer": "decesso",
+   "massimoPercentualeReddito": null,
+   "gruppo": "funebri",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Fattura dell'impresa funebre, diritti cimiteriali, fiori",
+   "note": "Per la morte di chiunque, anche non parente."
+  },
+  {
+   "id": "assistenzaPersonale",
+   "nome": "Addetti all'assistenza di persone non autosufficienti",
+   "rigo": "E8-E10",
+   "codice": 15,
+   "codiceCU": 15,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 2100,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "assistenzaPersonale",
+   "redditoMassimo": 40000,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevute firmate e certificato medico",
+   "note": "Anche per familiari non a carico; 2.100 in tutto per chi paga."
+  },
+  {
+   "id": "sportRagazzi",
+   "nome": "Attività sportive dei ragazzi da 5 a 18 anni",
+   "rigo": "E8-E10",
+   "codice": 16,
+   "codiceCU": 16,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 210,
+   "massimoPer": "ragazzo",
+   "massimoPercentualeReddito": null,
+   "gruppo": "sportRagazzi",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Svago e cultura > Sport e palestra"
+   ],
+   "domanda": "È per un ragazzo da 5 a 18 anni a tuo carico?",
+   "documento": "Ricevuta con dati del ragazzo, sport praticato, codice fiscale di chi paga",
+   "note": "La palestra di un adulto non è detraibile."
+  },
+  {
+   "id": "agenziaImmobiliare",
+   "nome": "Agenzia immobiliare per l'acquisto dell'abitazione principale",
+   "rigo": "E8-E10",
+   "codice": 17,
+   "codiceCU": 17,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "agenziaImmobiliare",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "foglioInformativo",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Fattura dell'agenzia e rogito",
+   "note": ""
+  },
+  {
+   "id": "affittoStudenti",
+   "nome": "Affitto di studenti universitari fuori sede",
+   "rigo": "E8-E10",
+   "codice": 18,
+   "codiceCU": 18,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 2633,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "affittoStudenti",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "foglioInformativo",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Affitto"
+   ],
+   "domanda": "Studente a 100 km o più da casa e in un'altra provincia?",
+   "documento": "Contratto registrato e quietanze",
+   "note": "Anche UE e SEE. Fuori deposito, condominio, subaffitto, master e dottorati."
+  },
+  {
+   "id": "societaSportive",
+   "nome": "Erogazioni a società e associazioni sportive dilettantistiche",
+   "rigo": "E8-E10",
+   "codice": 21,
+   "codiceCU": 21,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1500,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "societaSportive",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevuta del versamento",
+   "note": ""
+  },
+  {
+   "id": "mutuoSoccorso",
+   "nome": "Contributi a società di mutuo soccorso",
+   "rigo": "E8-E10",
+   "codice": 22,
+   "codiceCU": 22,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1300,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "mutuoSoccorso",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Salute > Assicurazione sanitaria"
+   ],
+   "domanda": "È una società di mutuo soccorso (non una compagnia di assicurazione)?",
+   "documento": "Ricevuta della società",
+   "note": "Solo i contributi per la propria posizione. Le polizze sanitarie delle compagnie non sono detraibili."
+  },
+  {
+   "id": "veterinarie",
+   "nome": "Spese veterinarie",
+   "rigo": "E8-E10",
+   "codice": 29,
+   "codiceCU": 29,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 129,
+   "massimo": 550,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "veterinarie",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabileConEccezioni",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Animali domestici > Veterinario"
+   ],
+   "domanda": "Animale da compagnia? È una visita, un farmaco o un mangime?",
+   "documento": "Fattura del veterinario; scontrino parlante per i farmaci (codice FV)",
+   "note": "Prima si taglia a 550, poi si tolgono 129: base massima 421, detrazione massima 80. Mangimi esclusi."
+  },
+  {
+   "id": "scuoleErogazioni",
+   "nome": "Erogazioni agli istituti scolastici",
+   "rigo": "E8-E10",
+   "codice": 31,
+   "codiceCU": 31,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "scuoleErogazioni",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevuta del versamento",
+   "note": "Non cumulabile con il codice 12 per lo stesso alunno."
+  },
+  {
+   "id": "riscattoLaureaFamiliari",
+   "nome": "Riscatto laurea di familiari a carico",
+   "rigo": "E8-E10",
+   "codice": 32,
+   "codiceCU": 32,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "riscattoLaureaFamiliari",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevute INPS",
+   "note": ""
+  },
+  {
+   "id": "asiloNido",
+   "nome": "Asilo nido",
+   "rigo": "E8-E10",
+   "codice": 33,
+   "codiceCU": 33,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 632,
+   "massimoPer": "figlio",
+   "massimoPercentualeReddito": null,
+   "gruppo": "asiloNido",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Fatture del nido",
+   "note": "Alternativo al bonus nido INPS."
+  },
+  {
+   "id": "vitaInfortuniFino2024",
+   "nome": "Assicurazione rischio morte o invalidità >= 5%, contratto fino al 31/12/2024",
+   "rigo": "E8-E10",
+   "codice": 36,
+   "codiceCU": 36,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 530,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "vitaInfortuni",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Altro > Assicurazione vita"
+   ],
+   "domanda": "La polizza copre morte o invalidità permanente di almeno il 5%? Quando l'hai firmata?",
+   "documento": "Quietanza e contratto o attestazione della compagnia",
+   "note": "Solo la parte di premio per il rischio indicata dalla compagnia.",
+   "contrattoDal": null,
+   "contrattoAl": 2024
+  },
+  {
+   "id": "vitaInfortuniDal2025",
+   "nome": "Assicurazione rischio morte o invalidità >= 5%, contratto dal 1/1/2025",
+   "rigo": "E8-E10",
+   "codice": 51,
+   "codiceCU": 51,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 530,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "vitaInfortuni",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Altro > Assicurazione vita"
+   ],
+   "domanda": "",
+   "documento": "Quietanza e contratto o attestazione della compagnia",
+   "note": "",
+   "contrattoDal": 2025,
+   "contrattoAl": null
+  },
+  {
+   "id": "abbonamentoTrasporti",
+   "nome": "Abbonamento a trasporto pubblico locale, regionale, interregionale",
+   "rigo": "E8-E10",
+   "codice": 40,
+   "codiceCU": 40,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 250,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "abbonamentoTrasporti",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Trasporti > Mezzi pubblici",
+    "Trasporti > Treni e pullman"
+   ],
+   "domanda": "È un abbonamento (non biglietti singoli)?",
+   "documento": "Abbonamento o ricevuta con nome, periodo di validità e data",
+   "note": "250 euro in tutto, familiari compresi. Conta la data del pagamento. Biglietti e carte turistiche esclusi."
+  },
+  {
+   "id": "calamitaFino2024",
+   "nome": "Assicurazione casa contro eventi calamitosi, contratto fino al 31/12/2024",
+   "rigo": "E8-E10",
+   "codice": 43,
+   "codiceCU": 43,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "calamitaFino2024",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Assicurazione casa"
+   ],
+   "domanda": "La polizza copre terremoto, alluvione o altre calamità?",
+   "documento": "Quietanza con la quota di premio per calamità",
+   "note": "Contratti dal 1/1/2018, abitazioni e pertinenze. Nessun massimo.",
+   "contrattoDal": null,
+   "contrattoAl": 2024
+  },
+  {
+   "id": "calamitaDal2025",
+   "nome": "Assicurazione casa contro eventi calamitosi, contratto dal 1/1/2025",
+   "rigo": "E8-E10",
+   "codice": 54,
+   "codiceCU": 54,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "calamitaDal2025",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Assicurazione casa"
+   ],
+   "domanda": "",
+   "documento": "Quietanza con la quota di premio per calamità",
+   "note": "",
+   "contrattoDal": 2025,
+   "contrattoAl": null
+  },
+  {
+   "id": "dsa",
+   "nome": "Strumenti e sussidi per DSA",
+   "rigo": "E8-E10",
+   "codice": 44,
+   "codiceCU": 44,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "dsa",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Certificazione DSA e fatture",
+   "note": ""
+  },
+  {
+   "id": "musica",
+   "nome": "Scuole di musica, 5-18 anni",
+   "rigo": "E8-E10",
+   "codice": 45,
+   "codiceCU": 45,
+   "tipo": "detrazione",
+   "percentuale": 19,
+   "franchigia": 0,
+   "massimo": 1000,
+   "massimoPer": "ragazzo",
+   "massimoPercentualeReddito": null,
+   "gruppo": "musica",
+   "redditoMassimo": 36000,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevute della scuola",
+   "note": ""
+  },
+  {
+   "id": "erogazioniUmanitarie",
+   "nome": "Erogazioni a ONLUS, per iniziative umanitarie e popolazioni colpite da calamità",
+   "rigo": "E8-E10",
+   "codice": 61,
+   "codiceCU": 61,
+   "tipo": "detrazione",
+   "percentuale": 26,
+   "franchigia": 0,
+   "massimo": 30000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "erogazioniUmanitarie",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": true,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Regali > Donazioni"
+   ],
+   "domanda": "Che tipo di ente è? È iscritto al RUNTS?",
+   "documento": "Ricevuta o estratto conto",
+   "note": "Non cumulabile con 71, 76, E36 per erogazioni analoghe."
+  },
+  {
+   "id": "partiti",
+   "nome": "Erogazioni a partiti politici",
+   "rigo": "E8-E10",
+   "codice": 62,
+   "codiceCU": 62,
+   "tipo": "detrazione",
+   "percentuale": 26,
+   "franchigia": 0,
+   "minimo": 30,
+   "massimo": 30000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "partiti",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevuta del versamento",
+   "note": "Sotto 30 euro in un anno non spetta nulla."
+  },
+  {
+   "id": "ets",
+   "nome": "Erogazioni a enti del Terzo settore",
+   "rigo": "E8-E10",
+   "codice": 71,
+   "codiceCU": 71,
+   "tipo": "detrazione",
+   "percentuale": 30,
+   "franchigia": 0,
+   "massimo": 30000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "ets",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Regali > Donazioni"
+   ],
+   "domanda": "L'ente è iscritto al RUNTS?",
+   "documento": "Ricevuta o estratto conto",
+   "note": ""
+  },
+  {
+   "id": "volontariato",
+   "nome": "Erogazioni a organizzazioni di volontariato",
+   "rigo": "E8-E10",
+   "codice": 76,
+   "codiceCU": 76,
+   "tipo": "detrazione",
+   "percentuale": 35,
+   "franchigia": 0,
+   "massimo": 30000,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "volontariato",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Regali > Donazioni"
+   ],
+   "domanda": "È un'organizzazione di volontariato (OdV)?",
+   "documento": "Ricevuta o estratto conto",
+   "note": ""
+  },
+  {
+   "id": "contributiPrevidenziali",
+   "nome": "Contributi previdenziali obbligatori e volontari, riscatto della propria laurea",
+   "rigo": "E21",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "contributiPrevidenziali",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "libero",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "F24 o ricevute INPS",
+   "note": "Non quelli già trattenuti in busta: il punto 1 della CU è già al netto."
+  },
+  {
+   "id": "contributiColf",
+   "nome": "Contributi per colf e badanti (quota del datore)",
+   "rigo": "E23",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": 1549,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "contributiColf",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "libero",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevute INPS",
+   "note": ""
+  },
+  {
+   "id": "istituzioniReligiose",
+   "nome": "Erogazioni a istituzioni religiose",
+   "rigo": "E24",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": 1033,
+   "massimoPer": "istituzione",
+   "massimoPercentualeReddito": null,
+   "gruppo": "istituzioniReligiose",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "no",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Ricevuta del versamento",
+   "note": ""
+  },
+  {
+   "id": "fondiSanitariIntegrativi",
+   "nome": "Contributi a fondi sanitari integrativi del SSN",
+   "rigo": "E26",
+   "codice": 6,
+   "codiceCU": 6,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": 3615,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "fondiSanitariIntegrativi",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "libero",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Attestazione del fondo",
+   "note": "Il massimo si riduce di quanto già escluso dal reddito (CU 441)."
+  },
+  {
+   "id": "previdenzaComplementare",
+   "nome": "Fondo pensione e PIP di UE e SEE",
+   "rigo": "E27",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "previdenzaComplementare",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "libero",
+   "ancheFamiliariACarico": true,
+   "inPrecompilata": "si",
+   "tipoMovimento": "investimento",
+   "sottocategorie": [],
+   "domanda": "Il versamento è passato dalla busta paga o l'hai fatto tu?",
+   "documento": "Ricevuta di versamento o attestazione del fondo",
+   "note": "Massimo per anno in 'previdenzaComplementare', su tutti i versamenti dell'anno sommati, compresa la quota del datore, TFR escluso. Fondi fuori da UE e SEE (per esempio la previdenza privata svizzera) non deducibili."
+  },
+  {
+   "id": "etsDeduzione",
+   "nome": "Erogazioni a enti del Terzo settore, in deduzione",
+   "rigo": "E36",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "deduzione",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": 10,
+   "gruppo": "etsDeduzione",
+   "redditoMassimo": null,
+   "inTettoOltre75000": false,
+   "ridottaOltre120000": false,
+   "pagamento": "tracciabile",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "si",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Regali > Donazioni"
+   ],
+   "domanda": "",
+   "documento": "Ricevuta o estratto conto",
+   "note": "Fino al 10% del reddito complessivo, alternativa a 61, 71 e 76. Conviene quando l'aliquota più alta supera la percentuale di detrazione."
+  },
+  {
+   "id": "ristrutturazione",
+   "nome": "Recupero del patrimonio edilizio",
+   "rigo": "E41-E43",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "detrazioneARate",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "ristrutturazione",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "bonificoParlante",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "foglioInformativo",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e bollette > Manutenzione",
+    "Casa e bollette > Condominio"
+   ],
+   "domanda": "Hai pagato con bonifico parlante? È la tua abitazione principale e ne sei proprietario?",
+   "documento": "Bonifico parlante, fatture, titolo edilizio o autocertificazione, dati catastali",
+   "note": "Percentuale e massimo in 'edilizia' dell'anno della spesa, 10 rate. In precompilata: rate degli anni prima e parti comuni sì, spesa nuova sulla singola casa solo nel foglio informativo."
+  },
+  {
+   "id": "mobili",
+   "nome": "Mobili ed elettrodomestici per casa ristrutturata",
+   "rigo": "E57",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "detrazioneARate",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "mobili",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "bonificoOCarta",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "foglioInformativo",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [
+    "Casa e pulizia > Arredamento",
+    "Casa e pulizia > Elettrodomestici"
+   ],
+   "domanda": "C'è una ristrutturazione iniziata dal 1° gennaio dell'anno prima?",
+   "documento": "Fattura, ricevuta della carta o bonifico, classe energetica",
+   "note": "Classe minima A forni, E lavatrici, lavasciuga e lavastoviglie, F frigoriferi e congelatori. Nel foglio informativo arrivano solo i bonifici, non le carte."
+  },
+  {
+   "id": "risparmioEnergetico",
+   "nome": "Riqualificazione energetica",
+   "rigo": "E61-E62",
+   "codice": null,
+   "codiceCU": null,
+   "tipo": "detrazioneARate",
+   "percentuale": null,
+   "franchigia": 0,
+   "massimo": null,
+   "massimoPer": "totale",
+   "massimoPercentualeReddito": null,
+   "gruppo": "risparmioEnergetico",
+   "redditoMassimo": null,
+   "inTettoOltre75000": true,
+   "ridottaOltre120000": false,
+   "pagamento": "bonificoParlante",
+   "ancheFamiliariACarico": false,
+   "inPrecompilata": "foglioInformativo",
+   "tipoMovimento": "spesa",
+   "sottocategorie": [],
+   "domanda": "",
+   "documento": "Bonifico parlante, fatture, scheda ENEA entro 90 giorni",
+   "note": "Come le ristrutturazioni, anche nella precompilata."
+  }
+ ],
+ "universitaNonStataliMassimi": {
+  "anno": 2025,
+  "fonte": "DM 1126 del 31/12/2025 (GU 72 del 27/03/2026)",
+  "nota": "Per il 2026 il decreto non risulta ancora: usare questi come stima.",
+  "aree": {
+   "medica": [
+    3600,
+    2900,
+    2650
+   ],
+   "sanitaria": [
+    4100,
+    3100,
+    3050
+   ],
+   "scientificoTecnologica": [
+    3700,
+    2900,
+    2600
+   ],
+   "umanisticoSociale": [
+    3200,
+    2750,
+    2550
+   ],
+   "postLaurea": [
+    4100,
+    3100,
+    3050
+   ]
+  },
+  "ordineZone": [
+   "nord",
+   "centro",
+   "sudEIsole"
+  ]
+ },
+ "affitto": [
+  {
+   "rigo": "E71",
+   "codice": 1,
+   "nome": "Contratto libero (L. 431/1998), abitazione principale",
+   "importi": [
+    {
+     "redditoFino": 15494,
+     "importo": 300
+    },
+    {
+     "redditoFino": 30987,
+     "importo": 150
+    }
+   ]
+  },
+  {
+   "rigo": "E71",
+   "codice": 2,
+   "nome": "Contratto convenzionato (canone concordato)",
+   "importi": [
+    {
+     "redditoFino": 15494,
+     "importo": 495.8
+    },
+    {
+     "redditoFino": 30987,
+     "importo": 247.9
+    }
+   ]
+  },
+  {
+   "rigo": "E71",
+   "codice": 4,
+   "nome": "Giovani da 20 a 31 anni non compiuti, primi quattro anni di contratto, casa diversa da quella dei genitori",
+   "importi": [
+    {
+     "redditoFino": 15494,
+     "importo": 991.6
+    }
+   ],
+   "percentualeCanone": 20,
+   "massimo": 2000,
+   "condizioni": {
+    "etaMinima": 20,
+    "etaMassima": 31,
+    "primiAnni": 4
+   }
+  },
+  {
+   "rigo": "E72",
+   "codice": 0,
+   "nome": "Dipendente che ha spostato la residenza per lavoro (100 km e altra regione), primi tre anni",
+   "importi": [
+    {
+     "redditoFino": 15494,
+     "importo": 991.6
+    },
+    {
+     "redditoFino": 30987,
+     "importo": 495.8
+    }
+   ],
+   "condizioni": {
+    "etaMinima": null,
+    "etaMassima": null,
+    "primiAnni": 3
+   }
+  }
+ ],
+ "cu": [
+  {
+   "punto": 1,
+   "nome": "Reddito lavoro dipendente a tempo indeterminato",
+   "rigo": "C1-C3 col. 3 (col. 1 = 2, col. 2 = 1)",
+   "uso": "base"
+  },
+  {
+   "punto": 2,
+   "nome": "Reddito lavoro dipendente a tempo determinato",
+   "rigo": "C1-C3 col. 3 (col. 1 = 2, col. 2 = 2)",
+   "uso": "base"
+  },
+  {
+   "punto": 4,
+   "nome": "Altri redditi assimilati",
+   "rigo": "C6-C8 col. 2",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 6,
+   "nome": "Giorni di lavoro dipendente",
+   "rigo": "C5 col. 1",
+   "uso": "base"
+  },
+  {
+   "punto": 14,
+   "nome": "Reddito di riferimento",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 21,
+   "nome": "Ritenute IRPEF",
+   "rigo": "C9 col. 1",
+   "uso": "base"
+  },
+  {
+   "punto": 22,
+   "nome": "Addizionale regionale",
+   "rigo": "C10",
+   "uso": "base"
+  },
+  {
+   "punto": 26,
+   "nome": "Addizionale comunale, acconto dell'anno",
+   "rigo": "C11",
+   "uso": "base"
+  },
+  {
+   "punto": 27,
+   "nome": "Addizionale comunale, saldo dell'anno",
+   "rigo": "C12",
+   "uso": "base"
+  },
+  {
+   "punto": 29,
+   "nome": "Addizionale comunale, acconto dell'anno dopo",
+   "rigo": "C13",
+   "uso": "base"
+  },
+  {
+   "punto": 121,
+   "nome": "Primo acconto IRPEF trattenuto",
+   "rigo": "F1 col. 1",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 122,
+   "nome": "Secondo o unico acconto IRPEF trattenuto",
+   "rigo": "F1 col. 2",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 124,
+   "nome": "Acconto addizionale comunale trattenuto con il 730",
+   "rigo": "F1 col. 3",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 341,
+   "nome": "Oneri detraibili già considerati dal datore (codici e importi, punti 341-352)",
+   "rigo": "E1-E10",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 361,
+   "nome": "Imposta lorda",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 362,
+   "nome": "Detrazioni per familiari a carico",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 367,
+   "nome": "Detrazione lavoro dipendente",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 368,
+   "nome": "Ulteriore detrazione",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 369,
+   "nome": "Detrazione per oneri",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 371,
+   "nome": "Affitto senza capienza già pagato dal datore",
+   "rigo": "F11 col. 1 = 2, col. 2",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 374,
+   "nome": "Totale detrazioni, al massimo pari all'imposta lorda",
+   "rigo": "",
+   "uso": "controllo"
+  },
+  {
+   "punto": 390,
+   "nome": "Trattamento integrativo: codice",
+   "rigo": "C14 col. 1",
+   "uso": "base"
+  },
+  {
+   "punto": 391,
+   "nome": "Trattamento integrativo erogato",
+   "rigo": "C14 col. 2",
+   "uso": "base"
+  },
+  {
+   "punto": 392,
+   "nome": "Trattamento integrativo riconosciuto ma non erogato",
+   "rigo": "",
+   "uso": "nonRiportare"
+  },
+  {
+   "punto": 411,
+   "nome": "Previdenza complementare: tipo",
+   "rigo": "sceglie E27, E28 o E29",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 412,
+   "nome": "Contributi previdenza complementare già dedotti",
+   "rigo": "E27 col. 1",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 413,
+   "nome": "Contributi previdenza complementare non dedotti",
+   "rigo": "E27 col. 2",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 431,
+   "nome": "Oneri deducibili già tolti dal reddito (punti 431-437)",
+   "rigo": "",
+   "uso": "nonRiportare"
+  },
+  {
+   "punto": 441,
+   "nome": "Contributi sanitari esclusi dal reddito",
+   "rigo": "",
+   "uso": "avviso"
+  },
+  {
+   "punto": 442,
+   "nome": "Contributi sanitari oltre il limite di 3.615,20, tassati in busta: una quota delle spese rimborsate resta detraibile",
+   "rigo": "",
+   "uso": "avviso"
+  },
+  {
+   "punto": 444,
+   "nome": "Assicurazioni sanitarie pagate dal datore, tassate in busta: le spese rimborsate restano detraibili",
+   "rigo": "",
+   "uso": "avviso"
+  },
+  {
+   "punto": 462,
+   "nome": "Redditi esenti: codice",
+   "rigo": "C14 col. 3 o 4 con il punto 463",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 571,
+   "nome": "Premi di risultato (punti 571-579 e 591-599)",
+   "rigo": "C4",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 665,
+   "nome": "Compensi a imposta sostitutiva: codice (4 aumenti contrattuali, 5 notturno e turni)",
+   "rigo": "C20 col. 1",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 666,
+   "nome": "Somme a imposta sostitutiva",
+   "rigo": "C20 col. 3",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 667,
+   "nome": "Imposta sostitutiva trattenuta",
+   "rigo": "C20 col. 4",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 669,
+   "nome": "Somme a tassazione ordinaria",
+   "rigo": "C20 col. 2",
+   "uso": "seCompilato"
+  },
+  {
+   "punto": 701,
+   "nome": "Spese rimborsate dal datore (punti 701-707): 702 è il codice dell'onere, 704 l'importo",
+   "rigo": "da togliere dalle spese",
+   "uso": "avviso"
+  },
+  {
+   "punto": 718,
+   "nome": "Somma esente e ulteriore detrazione: tipologia",
+   "rigo": "C14 col. 5",
+   "uso": "base"
+  },
+  {
+   "punto": 719,
+   "nome": "Reddito lavoro dipendente art. 49",
+   "rigo": "C14 col. 6",
+   "uso": "base"
+  },
+  {
+   "punto": 721,
+   "nome": "Giorni di lavoro dipendente art. 49",
+   "rigo": "C14 col. 8",
+   "uso": "base"
+  },
+  {
+   "punto": 724,
+   "nome": "Somma esente: codice",
+   "rigo": "C14 col. 9",
+   "uso": "base"
+  },
+  {
+   "punto": 725,
+   "nome": "Somma esente erogata",
+   "rigo": "C14 col. 10",
+   "uso": "base"
+  },
+  {
+   "punto": 726,
+   "nome": "Somma esente riconosciuta ma non erogata",
+   "rigo": "",
+   "uso": "nonRiportare"
+  }
+ ],
+ "estero": {
+  "monitoraggioContiOltre": 15000,
+  "ivafeContoFisso": 34.2,
+  "ivafeGiacenzaMediaOltre": 5000,
+  "ivafeAltriProdottiPerMille": 2,
+  "ivafeAltriProdottiPerMillePaesiPrivilegiati": 4,
+  "paesiPrivilegiati": [
+   "AD",
+   "AE",
+   "AG",
+   "AI",
+   "AW",
+   "BB",
+   "BH",
+   "BM",
+   "BN",
+   "BQ",
+   "BS",
+   "BZ",
+   "CK",
+   "CR",
+   "CW",
+   "DJ",
+   "DM",
+   "EC",
+   "GD",
+   "GG",
+   "GI",
+   "HK",
+   "IM",
+   "JE",
+   "KN",
+   "KY",
+   "LB",
+   "LC",
+   "LI",
+   "LR",
+   "MC",
+   "MH",
+   "MO",
+   "MS",
+   "MU",
+   "MV",
+   "MY",
+   "NR",
+   "NU",
+   "OM",
+   "PA",
+   "PF",
+   "PH",
+   "SC",
+   "SG",
+   "SX",
+   "TC",
+   "TO",
+   "TV",
+   "TW",
+   "UY",
+   "VC",
+   "VG",
+   "VU",
+   "WS"
+  ],
+  "codiciSenzaIvafe": [
+   12
+  ],
+  "importoMinimo": 12,
+  "accontoMinimo": 52,
+  "aliquotaRedditiCapitale": 26,
+  "aliquotaTitoliDiStato": 12.5,
+  "aliquotaPlusvalenze": 26,
+  "aliquotaCripto": 33,
+  "aliquotaCriptoTokenEuro": 26,
+  "riportoMinusvalenzeAnni": 4,
+  "valutaGiacenzaOltre": 51645.69,
+  "valutaGiorniLavorativi": 7,
+  "codiciQuadroW": {
+   "conti": 1,
+   "partecipazioni": 2,
+   "obbligazioni": 3,
+   "polizze": 8,
+   "previdenza": 12,
+   "altre": 14,
+   "contoTitoli": 20,
+   "cripto": 21
+  },
+  "letterePerM31": {
+   "obbligazioni": "A",
+   "proventiOicrEtf": "B",
+   "interessiConti": "G",
+   "dividendi": "H"
+  },
+  "fondiNonConformiUe": "rigo D2, codice 4 (per esempio gli ETF degli Stati Uniti): IRPEF ordinaria, non il 26%",
+  "statiSEE": [
+   "AT",
+   "BE",
+   "BG",
+   "CY",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GR",
+   "HR",
+   "HU",
+   "IE",
+   "IS",
+   "IT",
+   "LI",
+   "LT",
+   "LU",
+   "LV",
+   "MT",
+   "NL",
+   "NO",
+   "PL",
+   "PT",
+   "RO",
+   "SE",
+   "SI",
+   "SK"
+  ],
+  "prove": [
+   {
+    "nome": "Agenzia, esempio 1: due conti, 4.500 in tutto",
+    "fonte": "istrPF2_2027, pagina 64",
+    "conti": [
+     {
+      "giacenza": 1000,
+      "giorni": 365,
+      "quota": 100
+     },
+     {
+      "giacenza": 7000,
+      "giorni": 365,
+      "quota": 50
+     }
+    ],
+    "dovute": [
+     0,
+     0
+    ],
+    "daVersare": 0
+   },
+   {
+    "nome": "Agenzia, esempio 2: due conti, 5.500 in tutto",
+    "fonte": "istrPF2_2027, pagina 64",
+    "conti": [
+     {
+      "giacenza": 5000,
+      "giorni": 365,
+      "quota": 50
+     },
+     {
+      "giacenza": 3000,
+      "giorni": 365,
+      "quota": 100
+     }
+    ],
+    "dovute": [
+     17,
+     34
+    ],
+    "daVersare": 51
+   },
+   {
+    "nome": "Un conto, giacenza media 5.000 esatti",
+    "fonte": "calcolata a mano",
+    "conti": [
+     {
+      "giacenza": 5000,
+      "giorni": 365,
+      "quota": 100
+     }
+    ],
+    "dovute": [
+     0
+    ],
+    "daVersare": 0
+   },
+   {
+    "nome": "Un conto da 6.000 aperto da 180 giorni",
+    "fonte": "calcolata a mano",
+    "conti": [
+     {
+      "giacenza": 6000,
+      "giorni": 180,
+      "quota": 100
+     }
+    ],
+    "dovute": [
+     17
+    ],
+    "daVersare": 17
+   },
+   {
+    "nome": "120 giorni: 11 euro, sotto il minimo di 12",
+    "fonte": "calcolata a mano",
+    "conti": [
+     {
+      "giacenza": 6000,
+      "giorni": 120,
+      "quota": 100
+     }
+    ],
+    "dovute": [
+     11
+    ],
+    "daVersare": 0
+   }
+  ]
+ },
+ "scadenze": [
+  {
+   "data": "2027-02-09",
+   "fine": "2027-03-08",
+   "cosa": "Opposizione all'uso delle spese sanitarie sul Sistema TS; le spese 2026 sono complete da qui in poi",
+   "stato": "ricorrente"
+  },
+  {
+   "data": "2027-03-16",
+   "fine": null,
+   "cosa": "Ultimo giorno per ricevere la CU 2027",
+   "stato": "bozza"
+  },
+  {
+   "data": "2027-04-30",
+   "fine": null,
+   "cosa": "Precompilata consultabile",
+   "stato": "bozza"
+  },
+  {
+   "data": "2027-05-14",
+   "fine": null,
+   "cosa": "Invio possibile (nel 2026 era il 14 maggio)",
+   "stato": "da confermare"
+  },
+  {
+   "data": "2027-06-30",
+   "fine": null,
+   "cosa": "730 senza sostituto a debito: saldo e primo acconto con F24",
+   "stato": "da confermare"
+  },
+  {
+   "data": "2027-09-30",
+   "fine": null,
+   "cosa": "Ultimo giorno per inviare il 730",
+   "stato": "bozza"
+  },
+  {
+   "data": "2027-10-10",
+   "fine": null,
+   "cosa": "Chiedere al datore un secondo acconto più basso",
+   "stato": "bozza"
+  },
+  {
+   "data": "2027-11-30",
+   "fine": null,
+   "cosa": "Secondo o unico acconto",
+   "stato": "da confermare"
+  },
+  {
+   "data": "2027-12-31",
+   "fine": null,
+   "cosa": "Comunicare al fondo pensione i contributi 2026 non dedotti",
+   "stato": "legge"
+  },
+  {
+   "data": "2032-12-31",
+   "fine": null,
+   "cosa": "Conservare i documenti del 730/2027",
+   "stato": "bozza"
+  }
+ ],
+ "avvertenza": {
+  "titolo": "È una stima, non la tua dichiarazione",
+  "testo": "Bilancio raccoglie le spese che di solito si possono detrarre o dedurre e calcola una stima con le regole dell'anno indicato. Non conosce tutto: redditi, familiari a carico, immobili, crediti, spese pagate da altri e documenti che non hai inserito possono cambiare il risultato. Fanno fede solo la Certificazione Unica, i documenti di spesa e il calcolo dell'Agenzia delle Entrate. Controlla ogni voce prima di usarla. L'app non invia nulla: la dichiarazione si presenta sul sito dell'Agenzia, dal datore di lavoro o tramite un CAF o un professionista.",
+  "breve": "Stima con le regole %ANNO%, aggiornate al %DATA%. Vale solo il calcolo dell'Agenzia delle Entrate."
+ },
+ "prove": [
+  {
+   "nome": "12.000 nel 2026, nessuna spesa",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 12000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 805,
+    "trattamentoErogato": 1200,
+    "sommaErogata": 636,
+    "acconti": 0
+   },
+   "atteso": {
+    "11": 12000,
+    "14": 12000,
+    "16": 2760,
+    "25": 1955,
+    "34": 0,
+    "48": 1955,
+    "50": 805,
+    "60": 0,
+    "65": 636,
+    "68": 1200,
+    "91": 0,
+    "addizionaliDovute": 1
+   }
+  },
+  {
+   "nome": "12.000 nel 2026, affitto giovane 6.000 e sanitarie 629",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 12000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 629
+     }
+    ],
+    "affitto": {
+     "codice": 4,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 805,
+    "trattamentoErogato": 1200,
+    "sommaErogata": 636,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 2760,
+    "25": 1955,
+    "28": 95,
+    "37": 1200,
+    "48": 3250,
+    "50": 0,
+    "58": 395,
+    "60": -1200,
+    "91": -1200,
+    "95": 0,
+    "addizionaliDovute": 0
+   }
+  },
+  {
+   "nome": "24.000 nel 2026, nessuna spesa",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 2244,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 5520,
+    "25": 2276,
+    "34": 1000,
+    "48": 3276,
+    "50": 2244,
+    "65": 0,
+    "68": 0,
+    "91": 0
+   }
+  },
+  {
+   "nome": "24.000 nel 2026, sanitarie 629, abbonamento 250, veterinario 600",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 629
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 250
+     },
+     {
+      "id": "veterinarie",
+      "importo": 600
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 2244,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 222,
+    "48": 3498,
+    "50": 2022,
+    "60": -222,
+    "91": -222
+   }
+  },
+  {
+   "nome": "35.000 nel 2026, nessuna spesa",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6758,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 8750,
+    "25": 1367,
+    "34": 625,
+    "48": 1992,
+    "50": 6758,
+    "91": 0
+   }
+  },
+  {
+   "nome": "35.000 nel 2026, 2.000 versati da te al fondo pensione",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 2000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6758,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "11": 35000,
+    "13": 2000,
+    "14": 33000,
+    "16": 8090,
+    "25": 1367,
+    "34": 625,
+    "50": 6098,
+    "91": -660
+   }
+  },
+  {
+   "nome": "35.000 nel 2026, gli stessi 2.000 versati dalla busta paga (la CU scende a 33.000)",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 33000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 2000,
+    "ritenute": 5674,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 0,
+    "16": 8090,
+    "25": 1541,
+    "34": 875,
+    "50": 5674,
+    "91": 0
+   }
+  },
+  {
+   "nome": "35.000 nel 2025, 2.000 versati da te al fondo pensione",
+   "parametri": "2025",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 2000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6898,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "14": 33000,
+    "16": 8190,
+    "50": 6198,
+    "91": -700
+   }
+  },
+  {
+   "nome": "60.000 nel 2026 da due datori non conguagliati (30.000 + 30.000)",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 11334,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 18000,
+    "25": 0,
+    "34": 0,
+    "48": 0,
+    "50": 18000,
+    "60": 6666,
+    "91": 6666,
+    "94": 2666,
+    "95": 4000
+   }
+  },
+  {
+   "nome": "60.000 nel 2025",
+   "parametri": "2025",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 18440,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 18440,
+    "50": 18440,
+    "91": 0
+   }
+  },
+  {
+   "nome": "60.000 nel 2027 con la legge di oggi",
+   "parametri": "2027",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 18000,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 18000,
+    "50": 18000,
+    "91": 0
+   }
+  },
+  {
+   "nome": "60.000 nel 2027 se passa la legge di bilancio",
+   "parametri": "2027-ddl",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 17500,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 17500,
+    "50": 17500,
+    "91": 0
+   }
+  },
+  {
+   "nome": "Trattamento integrativo: 8.173 non basta",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 8173,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "68": 0
+   }
+  },
+  {
+   "nome": "Trattamento integrativo: da 8.174 spetta",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 8174,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "68": 1200
+   }
+  },
+  {
+   "nome": "8.500: no tax area",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 8500,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 1955,
+    "25": 1955,
+    "50": 0,
+    "65": 604,
+    "68": 1200
+   }
+  },
+  {
+   "nome": "15.000",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 15000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 3450,
+    "25": 1955,
+    "50": 1495,
+    "65": 795,
+    "68": 1200
+   }
+  },
+  {
+   "nome": "15.001: il gradino",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 15001,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 3450,
+    "25": 3100,
+    "50": 350,
+    "65": 720,
+    "68": 0
+   }
+  },
+  {
+   "nome": "20.000",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 20000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 2642,
+    "34": 0,
+    "50": 1958,
+    "65": 960
+   }
+  },
+  {
+   "nome": "20.001",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 20001,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 2642,
+    "34": 1000,
+    "50": 958,
+    "65": 0
+   }
+  },
+  {
+   "nome": "25.000: niente 65 euro",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 25000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 2185
+   }
+  },
+  {
+   "nome": "25.001: con 65 euro",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 25001,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 2249
+   }
+  },
+  {
+   "nome": "28.000",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 28000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 6440,
+    "25": 1975,
+    "34": 1000,
+    "50": 3465
+   }
+  },
+  {
+   "nome": "40.000",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 40000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 10400,
+    "25": 868,
+    "34": 0,
+    "50": 9532
+   }
+  },
+  {
+   "nome": "50.000",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 50000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 13700,
+    "25": 0,
+    "50": 13700
+   }
+  },
+  {
+   "nome": "6.000 in 120 giorni a tempo determinato: torna tutta l'IRPEF trattenuta",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 6000,
+    "giorni": 120,
+    "tempoDeterminato": true,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 737,
+    "trattamentoErogato": 395,
+    "sommaErogata": 288,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 1380,
+    "25": 1380,
+    "50": 0,
+    "60": -737,
+    "65": 288,
+    "68": 395,
+    "91": -737
+   }
+  },
+  {
+   "nome": "Fondo pensione oltre il limite: 1.500 già dedotti dal datore, 4.500 versati da te",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 40000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 4500
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 1500,
+    "ritenute": 9532,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 3800,
+    "14": 36200,
+    "16": 9146,
+    "50": 8278,
+    "91": -1254
+   }
+  },
+  {
+   "nome": "16.000 con 4.000 versati da te al fondo: la deduzione fa nascere un po' di trattamento integrativo",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 16000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 4000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 672,
+    "trattamentoErogato": 0,
+    "sommaErogata": 768,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 4000,
+    "14": 12000,
+    "16": 2760,
+    "25": 3008,
+    "50": 0,
+    "65": 768,
+    "68": 248,
+    "91": -920,
+    "addizionaliDovute": 0
+   }
+  },
+  {
+   "nome": "Erogazione di 5.000 in deduzione: vale il 10% del reddito",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "etsDeduzione",
+      "importo": 5000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6758,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 3500,
+    "14": 31500,
+    "16": 7595,
+    "50": 5603,
+    "91": -1155
+   }
+  },
+  {
+   "nome": "Aumento contrattuale al 5%: entra nella verifica del trattamento",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 8000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 500,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "68": 1200
+   }
+  },
+  {
+   "nome": "Bonus già avuto ma non dovuto: 16.000 con 1.200 erogati",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 16000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 672,
+    "trattamentoErogato": 1200,
+    "sommaErogata": 768,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 3680,
+    "25": 3008,
+    "50": 672,
+    "65": 768,
+    "68": 0,
+    "70": 1200,
+    "91": 1200
+   }
+  },
+  {
+   "nome": "Debito di 12 euro o meno: non si versa",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 2232,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "60": 12,
+    "91": 0
+   }
+  },
+  {
+   "nome": "90.000 senza figli: tetto di 7.000 alle spese (prima l'aliquota più alta)",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 90000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "universitaStatale",
+      "importo": 5000
+     },
+     {
+      "id": "ets",
+      "importo": 3000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 1660
+   }
+  },
+  {
+   "nome": "210.000: taglio di 440 euro, sanitarie escluse",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 210000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 1,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1129
+     },
+     {
+      "id": "scuola",
+      "importo": 1000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 190
+   }
+  },
+  {
+   "nome": "Polizza vita vecchia e nuova: 530 in tutto",
+   "parametri": "2026",
+   "fonte": "calcolata a mano",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 400
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 400
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 101
+   }
+  },
+  {
+   "nome": "Spese sanitarie 45 + 55 + 65",
+   "parametri": "2025",
+   "fonte": "circ_liquidazione, pagina PDF 211",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 100
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 65
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 7
+   }
+  },
+  {
+   "nome": "Reddito 150.000 con tre figli: partiti 4.000, scuola 3.000, mutuo dal 2025 2.000",
+   "parametri": "2025",
+   "fonte": "guidaGenerale, pagina PDF 27",
+   "ingresso": {
+    "redditoLavoro": 150000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 3,
+    "spese": [
+     {
+      "id": "partiti",
+      "importo": 4000
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1000,
+      "persona": 1
+     },
+     {
+      "id": "scuola",
+      "importo": 1000,
+      "persona": 2
+     },
+     {
+      "id": "scuola",
+      "importo": 1000,
+      "persona": 3
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 1705
+   }
+  },
+  {
+   "nome": "Somma esente: 2.000 in 62 giorni",
+   "parametri": "2025",
+   "fonte": "circ4_2025",
+   "ingresso": {
+    "redditoLavoro": 2000,
+    "giorni": 62,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "65": 106
+   }
+  },
+  {
+   "nome": "Somma esente: 3.000 in 92 giorni",
+   "parametri": "2025",
+   "fonte": "circ4_2025",
+   "ingresso": {
+    "redditoLavoro": 3000,
+    "giorni": 92,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "65": 159
+   }
+  },
+  {
+   "nome": "Somma esente: 4.500 imponibili e 10.500 esenti da impatriato (238,50)",
+   "parametri": "2025",
+   "fonte": "circ4_2025",
+   "ingresso": {
+    "redditoLavoro": 4500,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 10500,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "65": 239
+   }
+  },
+  {
+   "nome": "8.500 in 180 giorni",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 8500,
+    "giorni": 180,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "16": 1955,
+    "25": 964,
+    "50": 991,
+    "65": 408,
+    "68": 592
+   }
+  },
+  {
+   "nome": "8.500 in 180 giorni a tempo determinato: minimo intero di 1.380",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 8500,
+    "giorni": 180,
+    "tempoDeterminato": true,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 1380,
+    "50": 575,
+    "65": 408,
+    "68": 592
+   }
+  },
+  {
+   "nome": "5.000 in 100 giorni a tempo determinato: il minimo più alto fa perdere il trattamento integrativo",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 5000,
+    "giorni": 100,
+    "tempoDeterminato": true,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 614,
+    "trattamentoErogato": 329,
+    "sommaErogata": 240,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 1380,
+    "50": 0,
+    "65": 240,
+    "68": 0,
+    "70": 329,
+    "91": -285
+   }
+  },
+  {
+   "nome": "Fondo pensione: 12 versamenti da 500 valgono 5.300, non 6.000",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     },
+     {
+      "id": "previdenzaComplementare",
+      "importo": 500
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6758,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 5300,
+    "14": 29700,
+    "50": 5009,
+    "91": -1749
+   }
+  },
+  {
+   "nome": "Due donazioni da 3.500 in deduzione: il 10% vale sulla somma",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "etsDeduzione",
+      "importo": 3500
+     },
+     {
+      "id": "etsDeduzione",
+      "importo": 3500
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 3500
+   }
+  },
+  {
+   "nome": "Due abbonamenti da 250, tuo e di un familiare: 250 in tutto",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 250
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 250,
+      "persona": 1
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 48
+   }
+  },
+  {
+   "nome": "Partito: 29 euro sono sotto il minimo di 30",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "partiti",
+      "importo": 29
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 0
+   }
+  },
+  {
+   "nome": "Università non statale: 5.000 pagati, massimo 3.200 (umanistica, nord)",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "universitaNonStatale",
+      "importo": 5000,
+      "massimo": 3200
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 608
+   }
+  },
+  {
+   "nome": "Stage e lavoro dipendente: per il cuneo contano solo CU 719 e 721",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 14000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0,
+    "redditoArt49": 9000,
+    "giorniArt49": 240
+   },
+   "atteso": {
+    "25": 1955,
+    "65": 477,
+    "68": 1200
+   }
+  },
+  {
+   "nome": "Affitto già pagato dal datore (CU 371 = 395): non si riceve due volte",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 12000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 4,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 1200,
+    "sommaErogata": 636,
+    "acconti": -395
+   },
+   "atteso": {
+    "37": 1200,
+    "50": 0,
+    "58": 395,
+    "60": -395,
+    "91": 0
+   }
+  },
+  {
+   "nome": "22.000 con 200 giorni da dipendente su 365",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 22000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0,
+    "redditoArt49": 15000,
+    "giorniArt49": 200
+   },
+   "atteso": {
+    "34": 548
+   }
+  },
+  {
+   "nome": "2025, 210.000 euro: senza il taglio di 440 le spese al 19% si arrotondano una volta sola",
+   "parametri": "2025",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 210000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1131
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1002
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 381
+   }
+  },
+  {
+   "nome": "Mezzo euro esatto (374,50): si arrotonda in su anche dopo una divisione",
+   "parametri": "2026",
+   "fonte": "verifica indipendente",
+   "ingresso": {
+    "redditoLavoro": 25000,
+    "giorni": 214,
+    "tempoDeterminato": false,
+    "quotaEsente": 9890,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "34": 375
+   }
+  },
+  {
+   "nome": "36.000 euro, tutte le voci oltre il loro massimo",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 36000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 1215,
+    "28": 6430
+   }
+  },
+  {
+   "nome": "39.000 euro, tutte le voci: la musica non spetta più oltre 36.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 39000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 6240
+   }
+  },
+  {
+   "nome": "43.000 euro, tutte le voci: l'assistenza personale non spetta più oltre 40.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 43000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 5841
+   }
+  },
+  {
+   "nome": "75.000 euro, tutte le voci: ancora nessun tetto",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 75000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 5841
+   }
+  },
+  {
+   "nome": "80.000 euro e un figlio a carico: tetto di 9.800",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 80000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 1,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 4107
+   }
+  },
+  {
+   "nome": "100.000 euro e due figli a carico: tetto di 11.900",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 100000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 2,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 4506
+   }
+  },
+  {
+   "nome": "105.000 euro e tre figli a carico: tetto di 8.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 105000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 3,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1000
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 7000
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 1500
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 1500
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 2000
+     },
+     {
+      "id": "scuola",
+      "importo": 1500
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 1200
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 1300
+     },
+     {
+      "id": "funebri",
+      "importo": 2000
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 2500
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 300
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 1200
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 3000
+     },
+     {
+      "id": "societaSportive",
+      "importo": 1800
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 1500
+     },
+     {
+      "id": "veterinarie",
+      "importo": 900
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 700
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 800
+     },
+     {
+      "id": "asiloNido",
+      "importo": 900
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 200
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 500
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 400
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 300
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 350
+     },
+     {
+      "id": "dsa",
+      "importo": 450
+     },
+     {
+      "id": "musica",
+      "importo": 1400
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 600
+     },
+     {
+      "id": "partiti",
+      "importo": 500
+     },
+     {
+      "id": "ets",
+      "importo": 650
+     },
+     {
+      "id": "volontariato",
+      "importo": 550
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 3765
+   }
+  },
+  {
+   "nome": "150.000 euro, importi piccoli: alcune voci scendono a tre quarti",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 150000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 300
+     },
+     {
+      "id": "sanitarieNonACarico",
+      "importo": 120
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 120
+     },
+     {
+      "id": "mutuo2022_2024",
+      "importo": 120
+     },
+     {
+      "id": "mutuoDal2025",
+      "importo": 120
+     },
+     {
+      "id": "scuola",
+      "importo": 120
+     },
+     {
+      "id": "universitaStatale",
+      "importo": 120
+     },
+     {
+      "id": "universitaNonStatale",
+      "importo": 120
+     },
+     {
+      "id": "funebri",
+      "importo": 120
+     },
+     {
+      "id": "assistenzaPersonale",
+      "importo": 120
+     },
+     {
+      "id": "sportRagazzi",
+      "importo": 120
+     },
+     {
+      "id": "agenziaImmobiliare",
+      "importo": 120
+     },
+     {
+      "id": "affittoStudenti",
+      "importo": 120
+     },
+     {
+      "id": "societaSportive",
+      "importo": 120
+     },
+     {
+      "id": "mutuoSoccorso",
+      "importo": 120
+     },
+     {
+      "id": "veterinarie",
+      "importo": 300
+     },
+     {
+      "id": "scuoleErogazioni",
+      "importo": 120
+     },
+     {
+      "id": "riscattoLaureaFamiliari",
+      "importo": 120
+     },
+     {
+      "id": "asiloNido",
+      "importo": 120
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 120
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 120
+     },
+     {
+      "id": "abbonamentoTrasporti",
+      "importo": 120
+     },
+     {
+      "id": "calamitaFino2024",
+      "importo": 120
+     },
+     {
+      "id": "calamitaDal2025",
+      "importo": 120
+     },
+     {
+      "id": "dsa",
+      "importo": 120
+     },
+     {
+      "id": "musica",
+      "importo": 120
+     },
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 120
+     },
+     {
+      "id": "partiti",
+      "importo": 120
+     },
+     {
+      "id": "ets",
+      "importo": 120
+     },
+     {
+      "id": "volontariato",
+      "importo": 120
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 606
+   }
+  },
+  {
+   "nome": "200.000 euro, mutuo e visite: nessun taglio",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 200000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1129
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 5000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 950
+   }
+  },
+  {
+   "nome": "205.000 euro, mutuo e visite: 440 euro in meno sul mutuo",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 205000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 1129
+     },
+     {
+      "id": "mutuoFino2021",
+      "importo": 5000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 510
+   }
+  },
+  {
+   "nome": "40.000 euro a un ente umanitario: massimo 30.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "erogazioniUmanitarie",
+      "importo": 40000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 7800
+   }
+  },
+  {
+   "nome": "40.000 euro a un partito: massimo 30.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "partiti",
+      "importo": 40000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 7800
+   }
+  },
+  {
+   "nome": "40.000 euro a un ente del terzo settore: massimo 30.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "ets",
+      "importo": 40000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 9000
+   }
+  },
+  {
+   "nome": "40.000 euro a un'organizzazione di volontariato: massimo 30.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 60000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "volontariato",
+      "importo": 40000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 10500
+   }
+  },
+  {
+   "nome": "Mutuo 2022-2024 e polizza dal 2025 da soli: 4.000 e 530",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 50000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "mutuo2022_2024",
+      "importo": 5000
+     },
+     {
+      "id": "vitaInfortuniDal2025",
+      "importo": 900
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 861
+   }
+  },
+  {
+   "nome": "Mutuo dal 2025 da solo: 4.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 50000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "mutuoDal2025",
+      "importo": 5000
+     },
+     {
+      "id": "vitaInfortuniFino2024",
+      "importo": 900
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 861
+   }
+  },
+  {
+   "nome": "4.000 euro in 30 giorni: detrazione minima di 690",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 4000,
+    "giorni": 30,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "25": 690,
+    "50": 230,
+    "65": 192,
+    "68": 99
+   }
+  },
+  {
+   "nome": "28.000 euro con 22.000 di contributi: il trattamento integrativo spetta ancora",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 28000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "contributiPrevidenziali",
+      "importo": 22000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 22000,
+    "16": 1380,
+    "68": 595
+   }
+  },
+  {
+   "nome": "29.000 euro con 22.000 di contributi: il trattamento integrativo non spetta più",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 29000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "contributiPrevidenziali",
+      "importo": 22000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "68": 0
+   }
+  },
+  {
+   "nome": "Colf, istituzioni religiose e fondo sanitario oltre il massimo",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 50000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "contributiColf",
+      "importo": 2000
+     },
+     {
+      "id": "istituzioniReligiose",
+      "importo": 2000
+     },
+     {
+      "id": "fondiSanitariIntegrativi",
+      "importo": 4000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 6197
+   }
+  },
+  {
+   "nome": "30.000 euro: ulteriore detrazione piena",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "34": 1000
+   }
+  },
+  {
+   "nome": "Partito: con 30 euro la detrazione spetta",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 24000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "partiti",
+      "importo": 30
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "28": 8
+   }
+  },
+  {
+   "nome": "9.000 euro tutto l'anno: somma esente al 5,3%",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 9000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "65": 477
+   }
+  },
+  {
+   "nome": "Saldo di 13 euro: si paga. Acconto in due rate",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6498,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 247
+   },
+   "atteso": {
+    "60": 260,
+    "91": 13,
+    "94": 104,
+    "95": 156
+   }
+  },
+  {
+   "nome": "Saldo di 11 euro: non si paga. Acconto in una rata",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6508,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 239
+   },
+   "atteso": {
+    "60": 250,
+    "91": 0,
+    "94": 0,
+    "95": 250
+   }
+  },
+  {
+   "nome": "Differenza di 55 euro: acconto dovuto",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6703,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "60": 55,
+    "91": 55,
+    "94": 0,
+    "95": 55
+   }
+  },
+  {
+   "nome": "Differenza di 50 euro: nessun acconto",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 6708,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "60": 50,
+    "91": 50,
+    "94": 0,
+    "95": 0
+   }
+  },
+  {
+   "nome": "Imposta netta di 11 euro: addizionali dovute",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 12000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 4308
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "50": 11,
+    "addizionaliDovute": 1
+   }
+  },
+  {
+   "nome": "Imposta netta di 10 euro: addizionali non dovute",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 12000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "sanitarie",
+      "importo": 4313
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "50": 10,
+    "addizionaliDovute": 0
+   }
+  },
+  {
+   "nome": "Affitto, contratto libero, 15.494 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15494,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 1,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 300
+   }
+  },
+  {
+   "nome": "Affitto, contratto libero, 15.495 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15495,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 1,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 150
+   }
+  },
+  {
+   "nome": "Affitto, contratto libero, 30.987 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30987,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 1,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 150
+   }
+  },
+  {
+   "nome": "Affitto, contratto libero, 30.988 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30988,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 1,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 0
+   }
+  },
+  {
+   "nome": "Affitto, canone concordato, 15.494 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15494,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 2,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 496
+   }
+  },
+  {
+   "nome": "Affitto, canone concordato, 15.495 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15495,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 2,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 248
+   }
+  },
+  {
+   "nome": "Affitto, canone concordato, 30.987 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30987,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 2,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 248
+   }
+  },
+  {
+   "nome": "Affitto, canone concordato, 30.988 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30988,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 2,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 0
+   }
+  },
+  {
+   "nome": "Affitto, trasferimento per lavoro, 15.494 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15494,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 0,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 992
+   }
+  },
+  {
+   "nome": "Affitto, trasferimento per lavoro, 15.495 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15495,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 0,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 496
+   }
+  },
+  {
+   "nome": "Affitto, trasferimento per lavoro, 30.987 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30987,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 0,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 496
+   }
+  },
+  {
+   "nome": "Affitto, trasferimento per lavoro, 30.988 euro",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 30988,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 0,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 0
+   }
+  },
+  {
+   "nome": "Affitto giovani, 15.494 euro, canone 12.000: massimo 2.000",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15494,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 4,
+     "canone": 12000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 2000
+   }
+  },
+  {
+   "nome": "Affitto giovani, 14.000 euro, canone 3.000: minimo 991,60",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 14000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 4,
+     "canone": 3000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 992
+   }
+  },
+  {
+   "nome": "Affitto giovani, 15.495 euro: non spetta",
+   "parametri": "2026",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 15495,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [],
+    "affitto": {
+     "codice": 4,
+     "canone": 6000,
+     "giorni": 365,
+     "percentuale": 100
+    },
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "37": 0
+   }
+  },
+  {
+   "nome": "2025: 6.000 al fondo pensione, massimo 5.165",
+   "parametri": "2025",
+   "fonte": "copertura (calcolo indipendente)",
+   "ingresso": {
+    "redditoLavoro": 35000,
+    "giorni": 365,
+    "tempoDeterminato": false,
+    "quotaEsente": 0,
+    "sostitutiva": 0,
+    "figliACarico": 0,
+    "spese": [
+     {
+      "id": "previdenzaComplementare",
+      "importo": 6000
+     }
+    ],
+    "affitto": null,
+    "giaDedottiPrevidenza": 0,
+    "ritenute": 0,
+    "trattamentoErogato": 0,
+    "sommaErogata": 0,
+    "acconti": 0
+   },
+   "atteso": {
+    "13": 5165
+   }
+  }
+ ],
+ "fonti": {
+  "istr730_2027": {
+   "titolo": "Istruzioni 730/2027 (bozza del 18/12/2026)",
+   "stato": "bozza",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10569728/BOZZA_730_2027_istruzioni.pdf/8ed957c5-ed80-3f08-689f-f11868f8598a?t=1797588110513"
+  },
+  "mod730_2027": {
+   "titolo": "Modello 730/2027 e 730-3 (bozza del 18/12/2026)",
+   "stato": "bozza",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10569728/BOZZA_730_2027_modello.pdf/ba214ea2-f1d8-d4af-b700-4782fd789ff6?t=1797588108525"
+  },
+  "istr730_2026": {
+   "titolo": "Istruzioni 730/2026 (definitive, aggiornate al 28/05/2026)",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/9764684/730_2026_istruzioni_+agg+28+05+2026.pdf/0965387c-8738-287a-9378-1d038b997833?t=1779979758734"
+  },
+  "circ_liquidazione": {
+   "titolo": "Circolare di liquidazione 730/2026, Allegato C agg. 12/05/2026",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/9772565/Allegato+C+-+Circolare+di+liquidazione+mod+730+2026_agg_12_05_2026.pdf/bae8856c-0022-a0d9-5acc-2f894029e56d"
+  },
+  "istrCU_2027": {
+   "titolo": "Istruzioni CU 2027 (bozza)",
+   "stato": "bozza",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10569390/BOZZA_CU_2027_istruzioni.pdf/8da043ba-fa00-7a3b-aa64-60f0087c60cc?t=1797586038579"
+  },
+  "istrPF2_2027": {
+   "titolo": "Istruzioni Redditi PF 2027 fascicolo 2 (bozza)",
+   "stato": "bozza",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10569840/BOZZA_PF2_2027_istruzioni.pdf/1a1b740e-33dc-32af-9541-bce9db2e86c9?t=1797590122527"
+  },
+  "circ4_2025": {
+   "titolo": "Circolare 4/E del 16/05/2025",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/8410823/Circolare+lavoro+dipendente+LB2025+DD+IRPEF+n.+4+del+16+maggio+2025.pdf/36979eaa-9fc5-a4ec-a7aa-136497c53f91"
+  },
+  "guide_agevolazioni_2026": {
+   "titolo": "Tutte le agevolazioni della dichiarazione 2026 (raccolta ufficiale)",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/tutte-le-agevolazioni-della-dichiarazione-2026"
+  },
+  "guidaGenerale": {
+   "titolo": "Agevolazioni 2026: Aspetti generali",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Aspetti_generali.pdf/5bc948fe-1e5c-d944-9767-45dc9d282baf"
+  },
+  "guidaSanitarie": {
+   "titolo": "Agevolazioni 2026: Spese sanitarie e veterinarie",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Spese_sanitarie.pdf/13188590-40b3-8e92-c766-bbc1f24e1ba7"
+  },
+  "guidaMutui": {
+   "titolo": "Agevolazioni 2026: Interessi passivi per mutui",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Interessi_passivi_per_mutui.pdf/b4f0b550-6579-9447-0c71-9db16ed05cc4"
+  },
+  "guidaIstruzione": {
+   "titolo": "Agevolazioni 2026: Spese di istruzione",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Spese_istruzione.pdf/651954f7-f35e-762d-fe51-a747467bbdb5"
+  },
+  "guidaErogazioni": {
+   "titolo": "Agevolazioni 2026: Erogazioni liberali",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Erogazioni_liberali_e_contributi_associativi.pdf/a0620dae-ff66-c05b-2047-1511ed62f1a1"
+  },
+  "guidaAssicurazioni": {
+   "titolo": "Agevolazioni 2026: Premi di assicurazione",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Premi_di_assicurazione.pdf/2479e407-3f4e-8c51-c7b9-1a3701d60d7f"
+  },
+  "guidaContributi": {
+   "titolo": "Agevolazioni 2026: Contributi previdenziali e assistenziali",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Contributi_previdenziali_e_assistenziali.pdf/67466985-8153-0ccb-cacb-aca200ee59a5"
+  },
+  "guidaAltre": {
+   "titolo": "Agevolazioni 2026: Altre detrazioni e deduzioni (affitto, trasporti, sport, funebri)",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/10186910/Altre_detrazioni_e_deduzioni.pdf/3044e7d4-4fc6-e2c7-37b3-343f7f239ea7"
+  },
+  "provvedimento_precompilata_2026": {
+   "titolo": "Provvedimento del 28/04/2026 sull'accesso alla precompilata",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/-/provvedimento-del-28-aprile-2026"
+  },
+  "guida_precompilata_2026": {
+   "titolo": "Guida La dichiarazione precompilata 2026 (maggio 2026)",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/d/guest/la_dichiarazione_precompilata_maggio2026-1"
+  },
+  "tuir2027": {
+   "titolo": "Nuovo TUIR, D.Lgs. 117/2026 (dal periodo d'imposta 2027)",
+   "stato": "legge",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2026-06-19;117"
+  },
+  "l207_2024": {
+   "titolo": "Legge 207/2024 (bilancio 2025), art. 1",
+   "stato": "legge",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2024-12-30;207~art1"
+  },
+  "l199_2025": {
+   "titolo": "Legge 199/2025 (bilancio 2026), art. 1",
+   "stato": "legge",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2025-12-30;199~art1"
+  },
+  "dlgs252_2005": {
+   "titolo": "D.Lgs. 252/2005 art. 8 (previdenza complementare)",
+   "stato": "legge",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2005-12-05;252~art8"
+  },
+  "ddl_bilancio_2027": {
+   "titolo": "Disegno di legge di bilancio 2027, dossier Camera sul testo approvato il 22/12/2026",
+   "stato": "da confermare",
+   "url": "https://documenti.camera.it/leg19/dossier/testi/ID0016fvol1.htm"
+  },
+  "sistemaTS": {
+   "titolo": "Sistema Tessera Sanitaria, area cittadini",
+   "stato": "definitivo",
+   "url": "https://sistemats1.sanita.finanze.it/portale/it/web/guest/spese-sanitarie-cittadini"
+  },
+  "turti": {
+   "titolo": "D.Lgs. 123/2025, art. 168 (IVAFE dal 2027)",
+   "stato": "legge",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2025-08-01;123"
+  },
+  "circ28_2012": {
+   "titolo": "Circolare 28/E del 02/07/2012 su IVIE e IVAFE",
+   "stato": "definitivo",
+   "url": "https://def.finanze.it/DocTribFrontend/getContent.do?id=%7BE9D74008-45A1-455D-8FD0-0F7F4D783A99%7D"
+  },
+  "circ38_2013": {
+   "titolo": "Circolare 38/E del 23/12/2013 sul monitoraggio fiscale",
+   "stato": "definitivo",
+   "url": "https://www.agenziaentrate.gov.it/portale/documents/20143/299021/Circolare+n.+38E+del+23+dicembre+2013_circolare+38ex.pdf/41244826-4e6f-e459-2794-e53337fd26a0"
+  }
+ }
+}

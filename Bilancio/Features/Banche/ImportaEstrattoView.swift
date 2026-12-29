@@ -4,59 +4,79 @@ import PDFKit
 import FoundationModels
 import UniformTypeIdentifiers
 
-/// Importa un estratto conto CSV, testo o PDF. Pushata da Altro o presentata in sheet ("Apri con Bilancio").
+/// Importa un estratto conto in PDF, CSV o testo. Si apre da Altro o con «Apri con Bilancio». Se i saldi tornano e il conto è noto
+/// basta un tocco; le decisioni sono in `ImportEstratto`.
 struct ImportaEstrattoView: View {
+    /// Aperto con «Apri con Bilancio»: qui la pagina è un foglio.
     var fileURL: URL? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Conto.ordine) private var conti: [Conto]
-    @Query private var profili: [ProfiloImport]
+    @Query(filter: #Predicate<Conto> { !$0.archiviato }, sort: \Conto.ordine) private var conti: [Conto]
 
-    private enum Fase: Equatable {
-        case scelta, lettura(String), mappatura, anteprima, fatto(Int)
+    private enum Fase {
+        case scelta, lettura(String), colonne, anteprima, fatto(Importazione)
     }
 
     @State private var fase = Fase.scelta
     @State private var scegliFile = false
-    @State private var nomeFile = ""
     @State private var errore: String?
-    // CSV
-    @State private var righe: [[String]] = []
-    @State private var mappatura = ParserEstratto.Mappatura()
-    @State private var profilo: ProfiloImport?
-    // anteprima
-    @State private var lette: [ParserEstratto.Riga] = []
-    @State private var voci: [VoceImport] = []
-    /// Riga aperta per la correzione.
-    @State private var inModifica: UUID?
-    @State private var contoID: PersistentIdentifier?
-
-    private var conto: Conto? { conti.first { $0.persistentModelID == contoID } }
-    private var contiAttivi: [Conto] { conti.filter { !$0.archiviato && $0.tipo != .contanti } }
+    @State private var letto = EstrattoLetto()
+    @State private var voci: [ImportEstratto.Voce] = []
+    /// Dove si importa: un conto dell'app o la bozza di uno nuovo.
+    @State private var conto: Conto?
+    @State private var bozza: Conto?
+    /// Il conto è stato riconosciuto, o l'ha scelto l'utente.
+    @State private var sicuro = false
+    @State private var inModifica: Int?
+    @State private var mostraRighe = false
+    @State private var annulla = false
+    /// Le righe del CSV e le sue colonne.
+    @State private var tabella: [[String]] = []
+    @State private var colonne = ParserEstratto.Mappatura()
+    @State private var pdf: (documento: PDFDocument, url: URL)?
+    @State private var mancanti: [ImportEstratto.Mancante] = []
+    @State private var daArchiviare: Conto?
+    @State private var password = ""
+    @State private var chiediPassword = false
+    @State private var daIA = false
 
     var body: some View {
         Group {
             switch fase {
             case .scelta: scelta
             case .lettura(let testo): ProgressView(testo).frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .mappatura: vistaMappatura
-            case .anteprima: anteprima
-            case .fatto(let n): fatto(n)
+            case .colonne: vistaColonne
+            case .anteprima: if let conto { anteprima(conto) }
+            case .fatto(let i): fatto(i)
             }
         }
         .navigationTitle("Importa estratto conto")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $scegliFile, allowedContentTypes: [.commaSeparatedText, .plainText, .pdf, .text]) { esito in
+        // scorrendo l'elenco verso il basso il foglio si chiudeva: addio correzioni, e il file va condiviso di nuovo
+        .interactiveDismissDisabled(!finito)
+        .toolbar { if fileURL != nil, !finito { ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } } } }
+        .fileImporter(isPresented: $scegliFile, allowedContentTypes: [.pdf, .commaSeparatedText, .plainText, .text]) { esito in
             if case .success(let url) = esito { Task { await apri(url) } }
         }
         .alert("Importazione", isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })) {
             Button("OK") {}
         } message: { Text(errore ?? "") }
+        .alert("Il PDF è protetto", isPresented: $chiediPassword) {
+            SecureField("Password", text: $password)
+            Button("Apri") { Task { await sblocca() } }
+            Button("Annulla", role: .cancel) { fase = .scelta }
+        } message: { Text("Scrivi la password dell'estratto. L'app non la conserva.") }
         .task {
-            if let fileURL, fase == .scelta { await apri(fileURL) }
+            guard case .scelta = fase else { return }
+            if let fileURL { return await apri(fileURL) }
+            #if DEBUG   // per le fotografie: -estratto <percorso>
+            if let p = UserDefaults.standard.string(forKey: "estratto") { await apri(URL(fileURLWithPath: p)) }
+            #endif
         }
     }
+
+    private var finito: Bool { if case .fatto = fase { true } else { false } }
 
     // MARK: Scelta del file
 
@@ -64,10 +84,9 @@ struct ImportaEstrattoView: View {
         ScrollView {
             VStack(spacing: 12) {
                 Scheda(titolo: "Da dove arriva") {
-                    Text("Scarica l'estratto conto dall'app o dal sito della banca (CSV, Excel salvato come CSV, oppure PDF) e sceglilo qui. Puoi anche usare «Apri con Bilancio» da File o Mail.")
+                    Text("Nell'app della carta o della banca apri l'estratto del mese in PDF, poi Condividi › Bilancio. Se l'hai già salvato, sceglilo qui.")
                         .font(.subheadline)
-                    Text("I CSV si riconoscono da soli dopo la prima volta. I PDF si leggono con Apple Intelligence, se disponibile, altrimenti con regole semplici.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Vanno bene anche i CSV e gli Excel salvati come CSV.").font(.caption).foregroundStyle(Tinta.secondario)
                 }
                 Button {
                     scegliFile = true
@@ -76,52 +95,103 @@ struct ImportaEstrattoView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                if !mancanti.isEmpty {
+                    Scheda(titolo: "Estratti che mancano") {
+                        ForEach(mancanti) { m in
+                            manca(m)
+                            if m.id != mancanti.last?.id { Divider() }
+                        }
+                    }
+                }
             }
             .padding()
         }
         .background(Color(.systemGroupedBackground))
+        .ricalcola(quando: 0) { mancanti = ImportEstratto.mancanti(in: context) }
+        .confirmationDialog("Archiviare il conto?", isPresented: Binding(get: { daArchiviare != nil }, set: { if !$0 { daArchiviare = nil } }), titleVisibility: .visible) {
+            Button("Archivia", role: .destructive) {
+                guard let c = daArchiviare else { return }
+                Conti.archivia(c, in: context)
+                sistemato()
+            }
+        } message: { Text("Non ti chiedo più i suoi estratti. I movimenti restano, il saldo esce dal patrimonio. Lo riattivi quando vuoi da Conti e contanti.") }
+    }
+
+    /// Tre strade: portare il file, dire che non è successo niente, o che quel conto non si usa più.
+    private func manca(_ m: ImportEstratto.Mancante) -> some View {
+        let noti = m.noti
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(m.conto.nome).font(.headline)
+                Text(String(localized: "Dal \(m.dal.giornoMese) al \(m.al.giornoMese)").eliso).font(.subheadline).foregroundStyle(Tinta.secondario)
+                if noti > 0 { Text(noti == 1 ? "Un movimento di quei giorni c'è già: non è a zero." : "\(noti) movimenti di quei giorni ci sono già: non è a zero.").font(.subheadline).foregroundStyle(Tinta.secondario) }
+                else if m.daiSaldi { Text("I saldi dicono che in quei giorni qualcosa è successo.").font(.subheadline).foregroundStyle(Tinta.secondario) }
+            }
+            .accessibilityElement(children: .combine)
+            HStack {
+                if noti == 0 {
+                    Button(m.daiSaldi ? "Lascia così" : "È a zero") {
+                        ImportEstratto.segnaAZero(m, in: context)
+                        sistemato()
+                    }
+                }
+                Button("Non lo uso più") { daArchiviare = m.conto }
+            }
+            .buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sistemato() {
+        daArchiviare = nil
+        try? context.save()
+        mancanti = ImportEstratto.mancanti(in: context)
+        let ctx = context
+        Task { await ImportEstratto.programmaPromemoria(in: ctx) }
     }
 
     private func apri(_ url: URL) async {
         let accesso = url.startAccessingSecurityScopedResource()
         defer { if accesso { url.stopAccessingSecurityScopedResource() } }
-        nomeFile = url.deletingPathExtension().lastPathComponent
-        righe = []
-        profilo = nil
-        contoID = nil   // il conto del file precedente non vale per questo: lo dice il profilo o lo sceglie l'utente
+        (tabella, voci, daIA, mostraRighe) = ([], [], false, false)
+        letto = EstrattoLetto(nomeFile: url.deletingPathExtension().lastPathComponent)
         fase = .lettura(String(localized: "Leggo \(url.lastPathComponent)…"))
-        let tipo = UTType(filenameExtension: url.pathExtension.lowercased())
-        if tipo?.conforms(to: .pdf) == true {
-            guard let pdf = PDFDocument(url: url) else { return fallito(String(localized: "Non riesco ad aprire il PDF.")) }
-            let pagine = (0..<pdf.pageCount).compactMap { pdf.page(at: $0)?.string }
-            let movimenti = await LettorePDFEstratto.leggi(pagine: pagine) { fase = .lettura($0) }
-            guard !movimenti.isEmpty else { return fallito(String(localized: "Nel PDF non ho trovato movimenti. Se è una scansione, prova con il CSV della banca.")) }
-            mostraAnteprima(movimenti)
+        await Task.yield()
+        guard let byte = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, byte < 30_000_000, let dati = try? Data(contentsOf: url) else {
+            return fallito(String(localized: "Non riesco a leggere il file."))
+        }
+        if UTType(filenameExtension: url.pathExtension.lowercased())?.conforms(to: .pdf) == true {
+            guard let documento = PDFDocument(data: dati) else { return fallito(String(localized: "Non riesco ad aprire il PDF.")) }
+            pdf = (documento, url)
+            if documento.isLocked { chiediPassword = true } else { await leggi(documento, url) }
             return
         }
-        guard let dati = try? Data(contentsOf: url) else { return fallito(String(localized: "Non riesco a leggere il file.")) }
-        let testo = ParserEstratto.decodifica(dati)
-        let separatore = ParserEstratto.separatore(di: testo)
-        let tabella = ParserEstratto.righeCSV(testo, separatore: separatore)
-        guard (tabella.map(\.count).max() ?? 0) >= 3 else {
-            // testo senza colonne: stesse regole del PDF
-            let movimenti = ParserEstratto.righeDaTesto(testo)
-            guard !movimenti.isEmpty else { return fallito(String(localized: "Non ho riconosciuto il formato del file.")) }
-            return mostraAnteprima(movimenti)
+        (letto, tabella, colonne) = ImportEstratto.leggi(testo: ParserEstratto.decodifica(dati), nomeFile: letto.nomeFile, in: context)
+        if tabella.isEmpty { return mostra(url, seVuoto: String(localized: "Non ho riconosciuto il formato del file.")) }
+        if letto.estratto.righe.isEmpty || letto.nonLette > 0 { fase = .colonne } else { mostra(url) }
+    }
+
+    private func sblocca() async {
+        guard let pdf else { return }
+        let giusta = pdf.documento.unlock(withPassword: password)
+        password = ""
+        if giusta { await leggi(pdf.documento, pdf.url) } else { fallito(String(localized: "La password non è giusta.")) }
+    }
+
+    private func leggi(_ documento: PDFDocument, _ url: URL) async {
+        let testo = (0..<documento.pageCount).compactMap { documento.page(at: $0).map(ParserEstratto.righeVisive) }.joined(separator: "\n")
+        pdf = nil
+        letto.estratto = ParserEstratto.leggi(testo)
+        // Apple Intelligence sbaglia spesso segni e importi: solo se le regole non bastano, e se i saldi ci sono devono tornare
+        if letto.estratto.righe.isEmpty || letto.estratto.quadra == false {
+            var prova = letto.estratto
+            prova.righe = await LettoreIA.leggi(testo) { fase = .lettura($0) }
+            if !prova.righe.isEmpty, prova.quadra == true || letto.estratto.righe.isEmpty {
+                daIA = prova.quadra != true
+                letto.estratto = ParserEstratto.conValuta(prova)
+            }
         }
-        righe = tabella
-        let proposta = ParserEstratto.proponiMappatura(righe: tabella, separatore: separatore)
-        let firma = ParserEstratto.firma(intestazione: tabella[proposta.righeDaSaltare])
-        if let p = profili.first(where: { $0.firmaIntestazione == firma }) {
-            profilo = p
-            mappatura = mappaturaDa(p, separatore: separatore)
-            contoID = p.conto?.persistentModelID
-            let movimenti = ParserEstratto.applica(mappatura, righe: righe)
-            // se qualche riga non si legge più (la banca ha cambiato formato) si ripassa dalle colonne, dove lo si vede
-            if !movimenti.isEmpty, ParserEstratto.righeNonLette(mappatura, righe: righe) == 0 { return mostraAnteprima(movimenti) }
-        }
-        mappatura = proposta
-        fase = .mappatura
+        mostra(url, seVuoto: String(localized: "Nel PDF non ho trovato movimenti. Se è una scansione, prova con il CSV."))
     }
 
     private func fallito(_ messaggio: String) {
@@ -129,424 +199,405 @@ struct ImportaEstrattoView: View {
         fase = .scelta
     }
 
-    private func mappaturaDa(_ p: ProfiloImport, separatore: Character) -> ParserEstratto.Mappatura {
-        ParserEstratto.Mappatura(separatore: p.separatore.first ?? separatore, righeDaSaltare: p.righeDaSaltare, colData: p.colData,
-                                 colDescrizione: p.colDescrizione, colImporto: p.colImporto, colAddebito: p.colAddebito,
-                                 colAccredito: p.colAccredito, formatoData: p.formatoData, virgolaDecimale: p.virgolaDecimale,
-                                 invertiSegno: p.invertiSegno)
-    }
-
-    // MARK: Mappatura delle colonne (CSV nuovo)
-
-    private var intestazione: [String] { righe.indices.contains(mappatura.righeDaSaltare) ? righe[mappatura.righeDaSaltare] : [] }
-
-    private var vistaMappatura: some View {
-        let prova = ParserEstratto.applica(mappatura, righe: righe)
-        return Form {
-            Section {
-                Stepper("Intestazione alla riga \(mappatura.righeDaSaltare + 1)", value: $mappatura.righeDaSaltare, in: 0...max(0, min(30, righe.count - 1)))
-                Text(intestazione.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-            } header: { Text("File \(nomeFile)") } footer: {
-                Text("Prima volta con questo formato: dimmi cosa c'è in ogni colonna. La prossima volta lo riconosco da solo.")
-            }
-            Section("Colonne") {
-                pickerColonna("Data", selezione: $mappatura.colData)
-                pickerColonna("Descrizione", selezione: $mappatura.colDescrizione)
-                Picker("Importo", selection: Binding(
-                    get: { mappatura.colImporto != nil },
-                    set: { unico in
-                        if unico { mappatura.colImporto = mappatura.colAddebito ?? 0; mappatura.colAddebito = nil; mappatura.colAccredito = nil }
-                        else { mappatura.colAddebito = mappatura.colImporto ?? 0; mappatura.colAccredito = mappatura.colImporto ?? 0; mappatura.colImporto = nil }
-                    })) {
-                    Text("Colonna unica").tag(true)
-                    Text("Dare e Avere").tag(false)
-                }
-                .pickerStyle(.segmented)
-                if mappatura.colImporto != nil {
-                    pickerColonna("Importo con segno", selezione: Binding(get: { mappatura.colImporto ?? 0 }, set: { mappatura.colImporto = $0 }))
-                } else {
-                    pickerColonna("Addebiti (Dare)", selezione: Binding(get: { mappatura.colAddebito ?? 0 }, set: { mappatura.colAddebito = $0 }))
-                    pickerColonna("Accrediti (Avere)", selezione: Binding(get: { mappatura.colAccredito ?? 0 }, set: { mappatura.colAccredito = $0 }))
-                }
-            }
-            Section {
-                Picker("Data", selection: $mappatura.formatoData) {
-                    ForEach(ParserEstratto.formatiData, id: \.self) { Text($0.replacingOccurrences(of: "yyyy", with: String(localized: "aaaa", comment: "anno a 4 cifre nel formato data")).replacingOccurrences(of: "yy", with: String(localized: "aa", comment: "anno a 2 cifre nel formato data")).replacingOccurrences(of: "dd", with: String(localized: "gg", comment: "giorno nel formato data"))).tag($0) }
-                }
-                Toggle("Virgola per i decimali (1.234,56)", isOn: $mappatura.virgolaDecimale)
-                Toggle("Inverti il segno (carte: positivo = spesa)", isOn: $mappatura.invertiSegno)
-            } header: { Text("Formato") } footer: {
-                if mappatura.invertiSegno {
-                    Text("Con «Inverti il segno» gli importi positivi del file diventano spese, come negli estratti delle carte di credito. Lo accendo da solo quando quasi tutti gli importi sono positivi: guarda la prova qui sotto e spegnilo se sono entrate.")
-                }
-            }
-            Section {
-                ForEach(Array(prova.prefix(5).enumerated()), id: \.offset) { _, r in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(r.descrizione).lineLimit(1)
-                            Text(r.data.breve).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(r.importo.euro).monospacedDigit().foregroundStyle(r.importo > 0 ? Tinta.entrate : .primary)
-                    }
-                }
-            } header: { Text("Prova: \(prova.count) movimenti letti") } footer: {
-                let nonLette = ParserEstratto.righeNonLette(mappatura, righe: righe)
-                if nonLette > 0 {
-                    Text("Attenzione: \(nonLette) righe hanno una data o un importo che non riesco a leggere. Controlla il formato della data e le colonne.")
-                        .foregroundStyle(.orange)
-                }
-            }
-            Section {
-                Button("Continua") { salvaProfilo(); mostraAnteprima(prova) }
-                    .bold()
-                    .disabled(prova.isEmpty)
-            }
-        }
-    }
-
-    private func pickerColonna(_ titolo: LocalizedStringKey, selezione: Binding<Int>) -> some View {
-        Picker(titolo, selection: selezione) {
-            ForEach(intestazione.indices, id: \.self) { i in
-                Text(intestazione[i].isEmpty ? String(localized: "Colonna \(i + 1)") : intestazione[i]).tag(i)
-            }
-        }
-    }
-
-    private func salvaProfilo() {
-        let p = profilo ?? {
-            let nuovo = ProfiloImport(nome: nomeFile)
-            context.insert(nuovo)
-            return nuovo
-        }()
-        p.firmaIntestazione = ParserEstratto.firma(intestazione: intestazione)
-        p.separatore = String(mappatura.separatore)
-        p.righeDaSaltare = mappatura.righeDaSaltare
-        p.colData = mappatura.colData
-        p.colDescrizione = mappatura.colDescrizione
-        p.colImporto = mappatura.colImporto
-        p.colAddebito = mappatura.colAddebito
-        p.colAccredito = mappatura.colAccredito
-        p.formatoData = mappatura.formatoData
-        p.virgolaDecimale = mappatura.virgolaDecimale
-        p.invertiSegno = mappatura.invertiSegno
-        profilo = p
-    }
-
-    // MARK: Anteprima
-
-    private func mostraAnteprima(_ movimenti: [ParserEstratto.Riga]) {
-        lette = movimenti
-        voci = []          // un altro file, o un'altra lettura delle colonne: le correzioni di prima non valgono più
-        inModifica = nil
+    private func mostra(_ url: URL? = nil, seVuoto: String = "") {
+        guard !letto.estratto.righe.isEmpty else { return fallito(seVuoto) }
+        if let url { FileDaFuori.eliminaCopia(url) }
+        letto.ferma()
+        if letto.firma.isEmpty { letto.firma = ImportEstratto.firma(letto.estratto) }
+        let c = ImportEstratto.conto(per: letto, in: context)
+        (conto, sicuro, voci) = (c.conto, c.sicuro, [])
+        bozza = c.conto.modelContext == nil ? c.conto : nil
         ricalcola()
+        mostraRighe = !(sicuro && affidabile)
         fase = .anteprima
     }
 
-    /// Classifica le righe e segna i duplicati (stesso idEsterno, già eliminata, movimento già esistente o già arrivato dalla banca).
-    private func ricalcola() {
-        let ids = ParserEstratto.idEsterni(lette)
-        let precedenti = voci
-        let eliminati = Sincronizzazione.eliminati
-        // un movimento già presente vale per una riga sola: due acquisti uguali nello stesso giorno restano due
-        var usati: Set<PersistentIdentifier> = []
-        voci = zip(lette, ids).enumerated().map { i, coppia in
-            let (r, id) = coppia
-            let idOpzionale: String? = id
-            let giaImportato = eliminati.contains(id)
-                || ((try? context.fetchCount(FetchDescriptor<Movimento>(predicate: #Predicate { $0.idEsterno == idOpzionale }))) ?? 0) > 0
-            var esistente: Movimento?
-            var daBanca = false
-            if !giaImportato {
-                esistente = Abbinamento.movimentoEsistentePer(importo: r.importo, data: r.data, conto: conto, escludendo: usati, in: context)
-                if let esistente {
-                    usati.insert(esistente.persistentModelID)
-                } else if let c = conto, let b = Contabilita.movimenti(da: r.data.aggiungendo(giorni: -1), a: r.data.aggiungendo(giorni: 2), in: context).first(where: {
-                    $0.idEsterno != nil && !usati.contains($0.persistentModelID) && $0.conto?.persistentModelID == c.persistentModelID
-                        && abs(Abbinamento.nelConto($0) - r.importo) < 0.011
-                }) {
-                    usati.insert(b.persistentModelID)
-                    daBanca = true
-                }
-            }
-            let duplicato = giaImportato || esistente != nil || daBanca
-            let precedente = precedenti.indices.contains(i) && precedenti[i].idEsterno == id ? precedenti[i] : nil
-            // cambiando conto si ricalcolano i duplicati, ma le correzioni e le scelte dell'utente restano
-            if var v = precedente, v.modificata {
-                v.duplicato = duplicato
-                v.esistente = esistente
-                if duplicato { v.selezionata = false }
-                return v
-            }
-            var s = Classificatore.suggerisciBanca(descrizione: r.descrizione, importo: r.importo, in: context)
-            // l'altra metà è già su un altro conto (pagamento della carta, ricarica): è un giroconto, e lo si vede già qui
-            if !s.appreso, Abbinamento.generico(tipo: s.tipo, categoria: s.categoria), let c = conto,
-               Abbinamento.controparte(importo: Contabilita.inEuro(r.importo, valuta: c.valuta), valuta: c.valuta == "EUR" ? nil : c.valuta,
-                                       data: r.data, conto: c, in: context) != nil {
-                s.tipo = .giroconto
-                s.categoria = nil
-            }
-            return VoceImport(riga: r, idEsterno: id, suggerimento: s, duplicato: duplicato, esistente: esistente,
-                              selezionata: !duplicato && (precedente?.selezionata ?? true))
-        }
-    }
+    private func ricalcola() { if let conto { voci = ImportEstratto.voci(letto, su: conto, precedenti: voci, in: context) } }
 
-    private var anteprima: some View {
-        let selezionate = voci.filter(\.selezionata).count
+    // MARK: Anteprima
+
+    /// I saldi tornano, o è un CSV di cui si conoscono già le colonne.
+    private var affidabile: Bool { ImportEstratto.differenza(letto, voci).map { $0 == 0 } ?? (letto.colonne != nil && sicuro && letto.nonLette == 0) }
+
+    private func anteprima(_ conto: Conto) -> some View {
+        let incluse = voci.filter(\.inclusa).count, nuovo = conto.modelContext == nil
         return List {
             Section {
-                Picker("Conto", selection: $contoID) {
-                    Text("Scegli…").tag(PersistentIdentifier?.none)
-                    ForEach(contiAttivi) { c in Text(c.nome).tag(Optional(c.persistentModelID)) }
+                Picker("Conto", selection: Binding(get: { nuovo ? nil : conto.persistentModelID }, set: scegli)) {
+                    ForEach(conti.filter { $0.tipo != .contanti }) { Text($0.nome).tag(Optional($0.persistentModelID)) }
+                    Text("Nuovo").tag(PersistentIdentifier?.none)
                 }
-                .onChange(of: contoID) { ricalcola() }
-            } footer: {
-                Text("\(voci.count) movimenti letti, \(voci.filter(\.duplicato).count) già presenti (deselezionati).")
-            }
-            Section {
-                ForEach($voci) { $v in
-                    HStack(spacing: 10) {
-                        Button { v.selezionata.toggle() } label: {
-                            Image(systemName: v.selezionata ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(v.selezionata ? Color.accentColor : .secondary)
+                if nuovo {
+                    LabeledContent("Nome") { TextField("Nome", text: Binding(get: { conto.nome }, set: { conto.nome = $0 })).multilineTextAlignment(.trailing).foregroundStyle(.primary) }
+                    Picker("Tipo", selection: Binding(get: { conto.tipo }, set: { conto.tipo = $0; ricalcola() })) {
+                        Text("Carta di credito").tag(TipoConto.carta)
+                        Text("Conto corrente").tag(TipoConto.corrente)
+                    }
+                    if Set(voci.compactMap(\.riga.valuta)).count == 1 { LabeledContent("Valuta", value: conto.valuta) } else {
+                        Picker("Valuta", selection: Binding(get: { conto.valuta }, set: { conto.valuta = $0; ricalcola() })) {
+                            ForEach(Valute.conosciute, id: \.self) { Text(verbatim: "\($0) – \(Valute.nome($0))").tag($0) }
                         }
-                        .buttonStyle(.plain)
-                        Button { inModifica = v.id } label: { RigaVoceImport(voce: v, valuta: conto?.valuta ?? "EUR") }
-                            .buttonStyle(.plain)
                     }
-                    .swipeActions {
-                        Button("Inverti segno") { inverti(v.id) }.tint(.orange)
+                    if let iban = conto.iban { LabeledContent("IBAN", value: iban) }
+                }
+                controprova(conto)
+            } footer: {
+                Text(riassunto).foregroundStyle(Tinta.secondario)
+            }
+            daGuardare(conto)
+            Section {
+                DisclosureGroup("Movimenti", isExpanded: $mostraRighe) {
+                    ForEach($voci) { $v in
+                        HStack(spacing: 10) {
+                            Button { v.scelta = !v.inclusa } label: {
+                                Image(systemName: v.inclusa ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(v.inclusa ? Color.accentColor : Tinta.secondario)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                                    .accessibilityLabel(v.inclusa ? "Da importare" : "Esclusa")
+                            }
+                            .buttonStyle(.plain)
+                            .padding(-10)   // più grande per il dito, non per l'occhio
+                            Button { inModifica = v.id } label: { RigaVoce(voce: v, valuta: conto.valuta) }.buttonStyle(.plain)
+                        }
                     }
                 }
             } footer: {
-                Text("Tocca una riga per correggere titolo, tipo, categoria, data o importo: la correzione vale anche per le righe con la stessa descrizione e l'app la ricorda. Il cerchio include o esclude la riga.")
+                if mostraRighe { Text("Tocca una riga per correggerla: la correzione vale anche per le altre dello stesso negozio, e per i prossimi estratti.").foregroundStyle(Tinta.secondario) }
             }
         }
+        .menuLeggibili()
         .sheet(isPresented: Binding(get: { inModifica != nil }, set: { if !$0 { chiudiModifica() } })) {
             if let i = voci.firstIndex(where: { $0.id == inModifica }) {
-                NavigationStack { ModificaVoceImport(voce: $voci[i]) { chiudiModifica() } }
+                NavigationStack { ModificaVoce(voce: $voci[i], conto: conto) { chiudiModifica() } }
             }
         }
         .toolbar {
-            if !righe.isEmpty { Button("Colonne") { fase = .mappatura } }
+            if !tabella.isEmpty { Button("Colonne") { fase = .colonne } }
         }
         .safeAreaInset(edge: .bottom) {
-            Button {
-                importa()
-            } label: {
-                Text(selezionate == 1 ? "Conferma e importa 1 movimento" : "Conferma e importa \(selezionate) movimenti").frame(maxWidth: .infinity)
+            Button { importa(su: conto) } label: {
+                Text(incluse == 0 ? "Non c'è nulla da importare" : nuovo ? (incluse == 1 ? "Crea il conto e importa 1 movimento" : "Crea il conto e importa \(incluse) movimenti")
+                     : incluse == 1 ? "Importa 1 movimento" : "Importa \(incluse) movimenti")
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(conto == nil || selezionate == 0)
+            .disabled(incluse == 0 || conto.nome.trimmingCharacters(in: .whitespaces).isEmpty)
             .padding()
             .background(.bar)
         }
     }
 
-    /// Inverte il segno di una riga (PDF senza Dare/Avere). È una correzione: resta anche cambiando conto, e l'id
-    /// resta quello della riga del file, così reimportandolo la riga viene riconosciuta.
-    private func inverti(_ id: UUID) {
-        guard let i = voci.firstIndex(where: { $0.id == id }) else { return }
-        voci[i].riga.importo = -voci[i].riga.importo
-        voci[i].suggerimento = Classificatore.suggerisciBanca(descrizione: voci[i].riga.descrizione, importo: voci[i].riga.importo, in: context)
-        voci[i].modificata = true
+    private func scegli(_ id: PersistentIdentifier?) {
+        conto = conti.first { $0.persistentModelID == id } ?? bozza ?? {
+            let b = ImportEstratto.bozza(letto, ordine: (conti.map(\.ordine).max() ?? 0) + 1)
+            bozza = b
+            return b
+        }()
+        sicuro = true
+        ricalcola()
     }
 
-    /// Chiude la correzione e la estende alle righe con la stessa descrizione non ancora toccate.
-    private func chiudiModifica() {
-        defer { inModifica = nil }
-        guard let v = voci.first(where: { $0.id == inModifica }), v.modificata else { return }
-        let chiave = Classificatore.chiaveBanca(v.riga.descrizione)
-        guard !chiave.isEmpty else { return }
-        for i in voci.indices where voci[i].id != v.id && !voci[i].modificata && Classificatore.chiaveBanca(voci[i].riga.descrizione) == chiave {
-            voci[i].suggerimento.tipo = v.suggerimento.tipo
-            voci[i].suggerimento.categoria = v.suggerimento.categoria
-            voci[i].suggerimento.titolo = v.suggerimento.titolo
-            voci[i].suggerimento.prelievoContanti = v.suggerimento.prelievoContanti
+    /// "34 movimenti dal 22 nov al 21 dic, 3 già presenti."
+    private var riassunto: String {
+        func quante(_ s: ImportEstratto.Stato) -> Int { voci.count { $0.stato == s } }
+        let completate = voci.count { if case .completa = $0.stato { true } else { false } }, presenti = quante(.presente), eliminate = quante(.eliminata), altre = quante(.altraValuta)
+        let dal = letto.dal.giornoMese, al = letto.al.giornoMese
+        let parti: [String?] = [
+            voci.count == 1 ? String(localized: "1 movimento dal \(dal) al \(al)") : String(localized: "\(voci.count) movimenti dal \(dal) al \(al)"),
+            completate == 0 ? nil : completate == 1 ? String(localized: "1 già registrato") : String(localized: "\(completate) già registrati"),
+            presenti == 0 ? nil : presenti == 1 ? String(localized: "1 già presente") : String(localized: "\(presenti) già presenti"),
+            eliminate == 0 ? nil : eliminate == 1 ? String(localized: "1 eliminato da te") : String(localized: "\(eliminate) eliminati da te"),
+            altre == 0 ? nil : String(localized: "\(altre) in un'altra valuta, di un altro conto"),
+        ]
+        return parti.compactMap { $0 }.joined(separator: ", ").eliso + "."
+    }
+
+    @ViewBuilder private func controprova(_ conto: Conto) -> some View {
+        switch ImportEstratto.differenza(letto, voci) {
+        case 0: Label("I saldi tornano: ho letto tutto.", systemImage: "checkmark.circle.fill").foregroundStyle(Tinta.entrate)
+        case let d?: Label("I saldi non tornano: ci sono \(abs(d).valuta(conto.valuta)) di differenza.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tinta.avviso)
+        case nil:
+            if daIA { Label("Letto da Apple Intelligence: controlla importi e segni.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tinta.avviso) }
+            else if letto.colonne == nil { Label("Nell'estratto non trovo i saldi: dai un'occhiata alle righe.", systemImage: "eye").foregroundStyle(Tinta.secondario) }
         }
+        if letto.nonLette > 0 {
+            Label(letto.nonLette == 1 ? "Una riga del file non si legge: controlla le colonne." : "\(letto.nonLette) righe del file non si leggono: controlla le colonne.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tinta.avviso)
+        }
+        if ImportEstratto.mancaIlPrecedente(letto, su: conto) { Label("Prima di questo manca un estratto.", systemImage: "calendar.badge.exclamationmark").foregroundStyle(Tinta.avviso) }
     }
 
-    /// Righe già riviste dall'utente: entrano confermate. Le correzioni diventano regole per i prossimi import.
-    private func importa() {
-        guard let conto else { return }
-        var n = 0
-        for v in voci {
-            if v.selezionata {
-                if v.modificata {
-                    Classificatore.impara(descrizioneBanca: v.riga.descrizione, tipo: v.suggerimento.tipo, categoria: v.suggerimento.categoria,
-                                          titolo: v.suggerimento.titolo, in: context)
+    /// Quando i saldi non tornano: le righe che possono spiegare la differenza, ognuna col suo rimedio.
+    @ViewBuilder private func daGuardare(_ conto: Conto) -> some View {
+        if let d = ImportEstratto.differenza(letto, voci), d != 0 {
+            let r = ImportEstratto.daGuardare(letto, voci)
+            Section {
+                ForEach(r.segno) { v in
+                    rimedio(v, conto, "Cambia segno") { if let i = voci.firstIndex(where: { $0.id == v.id }) { ImportEstratto.inverti(&voci[i], su: conto, in: context) } }
                 }
-                var s = v.suggerimento
-                s.appreso = true   // scelta dell'utente: l'abbinamento dei giroconti non la cambia
-                Sincronizzazione.creaMovimento(data: v.riga.data, importo: v.riga.importo, descrizione: v.riga.descrizione, idEsterno: v.idEsterno,
-                                               conto: conto, origine: .estratto, suggerimento: s, stato: .confermato, in: context)
-                n += 1
-            } else if let e = v.esistente, e.idEsterno == nil {
-                // stesso pagamento già registrato (scontrino, ricorrenza…): lo collego all'estratto
-                e.idEsterno = v.idEsterno
-                e.descrizioneOriginale = v.riga.descrizione
-                if e.conto == nil { e.conto = conto }
-                if e.scontrino != nil { e.conferma() }   // scontrino e banca combaciano
+                ForEach(r.inPiu) { v in rimedio(v, conto, "Togli") { if let i = voci.firstIndex(where: { $0.id == v.id }) { voci[i].scelta = false } } }
+                ForEach(letto.estratto.sospette, id: \.self) { riga in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(riga).font(.subheadline)
+                        Button("Aggiungi come movimento") { aggiungi(riga, d) }.font(.subheadline)
+                    }
+                }
+                if r.segno.isEmpty, r.inPiu.isEmpty, letto.estratto.sospette.isEmpty { Text("Confronta le righe con l'estratto: ne manca una, o un importo è sbagliato.").font(.subheadline) }
+            } header: { Text("Da guardare") } footer: {
+                switch r.segno.count + r.inPiu.count + letto.estratto.sospette.count {
+                case 0: EmptyView()
+                case 1: Text("È la riga che spiega la differenza.").foregroundStyle(Tinta.secondario)
+                default: Text("Basta una di queste a spiegare la differenza.").foregroundStyle(Tinta.secondario)
+                }
             }
         }
-        profilo?.conto = conto
-        Contabilita.aggiornaSnapshot(in: context)
-        try? context.save()
-        fase = .fatto(n)
     }
 
-    private func fatto(_ n: Int) -> some View {
-        ContentUnavailableView {
-            Label(n == 1 ? "1 movimento importato" : "\(n) movimenti importati", systemImage: "checkmark.circle")
+    private func rimedio(_ v: ImportEstratto.Voce, _ conto: Conto, _ nome: LocalizedStringKey, _ azione: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RigaVoce(voce: v, valuta: conto.valuta, freccia: false)
+            Button(nome, action: azione).font(.subheadline)
+        }
+    }
+
+    /// Una riga rimasta senza data: la cifra è quella che manca, la data la controlla l'utente.
+    private func aggiungi(_ riga: String, _ importo: Double) {
+        letto.estratto.sospette.removeAll { $0 == riga }
+        letto.estratto.righe.append(.init(data: letto.al, descrizione: riga.replacing(#/\s*[\d.,'’]+\s*$/#, with: "").trimmingCharacters(in: .whitespaces), importo: importo))
+        ricalcola()
+        inModifica = voci.last?.id
+    }
+
+    private func chiudiModifica() {
+        if let v = voci.first(where: { $0.id == inModifica }) { ImportEstratto.estendi(v, a: &voci) }
+        inModifica = nil
+    }
+
+    private func importa(su conto: Conto) {
+        let i = ImportEstratto.importa(letto, voci, su: conto, in: context)
+        fase = .fatto(i)
+        aggiornaTutto()
+    }
+
+    /// Pagamenti fissi, budget, patrimonio e promemoria seguono i movimenti appena arrivati.
+    private func aggiornaTutto() {
+        let ctx = context
+        Task {
+            await Contabilita.applicaCambiStorici(in: ctx)
+            await Automatismi.esegui(in: ctx)
+            Contabilita.aggiornaSnapshot(in: ctx)
+            try? ctx.save()
+        }
+    }
+
+    // MARK: Fatto
+
+    private func fatto(_ i: Importazione) -> some View {
+        let spesi = -voci.filter { $0.inclusa && $0.suggerimento.tipo == .spesa }.reduce(0) { $0 + $1.riga.importo }
+        return ContentUnavailableView {
+            Label(i.righe == 1 ? "1 movimento importato" : "\(i.righe) movimenti importati", systemImage: "checkmark.circle")
         } description: {
-            Text("Sono già confermati, con le tue correzioni.")
+            VStack(spacing: 6) {
+                Text(String(localized: "\(i.conto?.nome ?? ""), dal \(i.dal.giornoMese) al \(i.al.giornoMese). Spese: \(spesi.valuta(i.conto?.valuta ?? "EUR")).").eliso)
+                if let c = i.conto, c.ebAccountUid == nil, let ultimo = c.importazioni.max(by: { $0.al < $1.al }), let quando = ImportEstratto.promemoria(dopo: ultimo).first(where: { $0 > Date() }) {
+                    Text(String(localized: "Ti ricordo il prossimo estratto il \(quando.giornoMese).").eliso)
+                }
+            }
         } actions: {
             Button("Fine") { dismiss() }.buttonStyle(.borderedProminent)
             Button("Importa un altro file") { fase = .scelta; scegliFile = true }
+            Button("Annulla importazione", role: .destructive) { annulla = true }
         }
+        .confirmationDialog("Annullare l'importazione?", isPresented: $annulla, titleVisibility: .visible) {
+            Button("Annulla importazione", role: .destructive) {
+                fase = .scelta
+                ImportEstratto.annulla(i, in: context)
+                aggiornaTutto()
+            }
+        } message: { Text("I movimenti di questo estratto spariscono. Il file si può importare di nuovo.") }
+    }
+
+    // MARK: Colonne di un CSV
+
+    private var vistaColonne: some View {
+        let prova = ImportEstratto.leggi(tabella, colonne: colonne, nomeFile: letto.nomeFile)
+        let intestazione = tabella.indices.contains(colonne.righeDaSaltare) ? tabella[colonne.righeDaSaltare] : []
+        func pickerColonna(_ titolo: LocalizedStringKey, _ selezione: Binding<Int>) -> some View {
+            Picker(titolo, selection: selezione) {
+                ForEach(intestazione.indices, id: \.self) { i in
+                    Text(intestazione[i].isEmpty ? String(localized: "Colonna \(i + 1)") : intestazione[i]).tag(i)
+                }
+            }
+        }
+        return Form {
+            Section {
+                Stepper("Intestazione alla riga \(colonne.righeDaSaltare + 1)", value: $colonne.righeDaSaltare, in: 0...max(0, min(30, tabella.count - 1)))
+                Text(intestazione.joined(separator: " · ")).font(.caption).foregroundStyle(Tinta.secondario)
+            } header: { Text("File \(letto.nomeFile)") } footer: {
+                Text("Dimmi cosa c'è in ogni colonna: la prossima volta riconosco da solo questo formato.").foregroundStyle(Tinta.secondario)
+            }
+            Section("Colonne") {
+                pickerColonna("Data", $colonne.colData)
+                pickerColonna("Descrizione", $colonne.colDescrizione)
+                Picker("Importo", selection: Binding(
+                    get: { colonne.colImporto != nil },
+                    set: { unico in
+                        if unico { colonne.colImporto = colonne.colAddebito ?? 0; colonne.colAddebito = nil; colonne.colAccredito = nil }
+                        else { colonne.colAddebito = colonne.colImporto ?? 0; colonne.colAccredito = colonne.colImporto ?? 0; colonne.colImporto = nil }
+                    })) {
+                    Text("Colonna unica").tag(true)
+                    Text("Dare e Avere").tag(false)
+                }
+                .pickerStyle(.segmented)
+                if colonne.colImporto != nil {
+                    pickerColonna("Importo con segno", Binding(get: { colonne.colImporto ?? 0 }, set: { colonne.colImporto = $0 }))
+                } else {
+                    pickerColonna("Addebiti (Dare)", Binding(get: { colonne.colAddebito ?? 0 }, set: { colonne.colAddebito = $0 }))
+                    pickerColonna("Accrediti (Avere)", Binding(get: { colonne.colAccredito ?? 0 }, set: { colonne.colAccredito = $0 }))
+                }
+            }
+            Section {
+                Picker("Data", selection: $colonne.formatoData) {
+                    ForEach(ParserEstratto.formatiData, id: \.self) { Text($0.replacingOccurrences(of: "yyyy", with: String(localized: "aaaa", comment: "anno a 4 cifre nel formato data")).replacingOccurrences(of: "yy", with: String(localized: "aa", comment: "anno a 2 cifre nel formato data")).replacingOccurrences(of: "dd", with: String(localized: "gg", comment: "giorno nel formato data"))).tag($0) }
+                }
+                Toggle("Virgola per i decimali (1.234,56)", isOn: $colonne.virgolaDecimale)
+                Toggle("Inverti il segno (carte: positivo = spesa)", isOn: $colonne.invertiSegno)
+            } header: { Text("Formato") }
+            Section {
+                ForEach(Array(prova.estratto.righe.prefix(5).enumerated()), id: \.offset) { _, r in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(r.descrizione).lineLimit(1)
+                            Text(r.data.breve).font(.caption).foregroundStyle(Tinta.secondario)
+                        }
+                        Spacer()
+                        Text(r.importo.valuta(r.valuta ?? "EUR")).monospacedDigit().foregroundStyle(r.importo > 0 ? Tinta.entrate : .primary)
+                    }
+                }
+            } header: { Text(prova.estratto.righe.count == 1 ? "Prova: 1 movimento letto" : "Prova: \(prova.estratto.righe.count) movimenti letti") } footer: {
+                if prova.nonLette > 0 {
+                    Text(prova.nonLette == 1 ? "Una riga ha una data o un importo che non riesco a leggere: controlla il formato della data e le colonne."
+                         : "\(prova.nonLette) righe hanno una data o un importo che non riesco a leggere: controlla il formato della data e le colonne.").foregroundStyle(Tinta.avviso)
+                }
+            }
+            Section {
+                Button("Continua") { letto = prova; mostra() }.bold().disabled(prova.estratto.righe.isEmpty)
+            }
+        }
+        .menuLeggibili()
     }
 }
 
-fileprivate struct VoceImport: Identifiable {
-    let id = UUID()
-    var riga: ParserEstratto.Riga
-    var idEsterno: String
-    var suggerimento: Suggerimento
-    var duplicato: Bool
-    var esistente: Movimento?
-    var selezionata: Bool
-    /// Corretta a mano nell'anteprima.
-    var modificata = false
-}
-
-/// Correzione di una riga dell'estratto prima dell'import.
-fileprivate struct ModificaVoceImport: View {
-    @Binding var voce: VoceImport
+/// Correzione di una riga dell'estratto prima di importarla.
+fileprivate struct ModificaVoce: View {
+    @Binding var voce: ImportEstratto.Voce
+    let conto: Conto
     let fine: () -> Void
+    @Environment(\.modelContext) private var context
     @Query(sort: \Categoria.ordine) private var categorie: [Categoria]
     @State private var importoTesto = ""
 
-    private var entrata: Binding<Bool> {
-        Binding(get: { voce.riga.importo > 0 }, set: { entra in
-            voce.riga.importo = entra ? abs(voce.riga.importo) : -abs(voce.riga.importo)
-            // spesa ed entrata seguono il segno (per un rimborso, cioè una spesa col segno più, si rimette il Tipo a mano)
-            if (entra && voce.suggerimento.tipo == .spesa) || (!entra && voce.suggerimento.tipo == .entrata) {
-                voce.suggerimento.tipo = entra ? .entrata : .spesa
-                voce.suggerimento.categoria = nil
-            }
-            voce.modificata = true
-        })
-    }
-
     var body: some View {
-        Form {
+        let tipo = voce.suggerimento.tipo, sotto = Tassonomia.voci(per: voce.suggerimento.categoria)
+        return Form {
+            Section("Dall'estratto") { Text(voce.originale.descrizione).font(.footnote).foregroundStyle(Tinta.secondario) }
             Section {
-                Text(voce.riga.descrizione).font(.footnote).foregroundStyle(.secondary)
-            } header: { Text("Dall'estratto conto") }
-            Section {
-                TextField("Titolo", text: Binding(get: { voce.suggerimento.titolo }, set: { voce.suggerimento.titolo = $0; voce.modificata = true }))
-                Picker("Tipo", selection: Binding(get: { voce.suggerimento.tipo }, set: { nuovo in
-                    voce.suggerimento.tipo = nuovo
-                    let t: TipoMovimento = nuovo == .entrata ? .entrata : .spesa
-                    if nuovo == .giroconto || nuovo == .investimento || voce.suggerimento.categoria?.tipo != t { voce.suggerimento.categoria = nil }
-                    if nuovo != .giroconto { voce.suggerimento.prelievoContanti = false }
-                    voce.modificata = true
-                })) {
+                TextField("Nome", text: Binding(get: { voce.suggerimento.titolo }, set: { voce.suggerimento.titolo = $0; voce.corretta = true }))
+                Picker("Tipo", selection: Binding(get: { tipo }, set: { ImportEstratto.imposta($0, in: &voce) })) {
                     ForEach(TipoMovimento.allCases) { Text($0.etichetta).tag($0) }
                 }
-                if voce.suggerimento.tipo == .spesa || voce.suggerimento.tipo == .entrata {
-                    Picker("Categoria", selection: Binding(get: { voce.suggerimento.categoria }, set: { voce.suggerimento.categoria = $0; voce.modificata = true })) {
+                if tipo == .spesa || tipo == .entrata {
+                    Picker("Categoria", selection: Binding(get: { voce.suggerimento.categoria }, set: { voce.suggerimento.categoria = $0; voce.suggerimento.sottocategoria = ""; voce.corretta = true })) {
                         Text("Nessuna").tag(Categoria?.none)
-                        ForEach(categorie.filter { $0.tipo == (voce.suggerimento.tipo == .entrata ? .entrata : .spesa) }) { c in
+                        ForEach(categorie.filter { $0.tipo == tipo }) { c in
                             Label { Text(c.nome) } icon: { IconaCategoria(categoria: c, dimensione: 26) }.tag(Optional(c))
                         }
                     }
                     .pickerStyle(.navigationLink)
+                    if !sotto.isEmpty {
+                        Picker("Sottocategoria", selection: Binding(get: { voce.suggerimento.sottocategoria }, set: { voce.suggerimento.sottocategoria = $0; voce.corretta = true })) {
+                            Text("Nessuna").tag("")
+                            ForEach(sotto, id: \.self) { Text(Tassonomia.mostra($0)).tag($0) }
+                        }
+                        .pickerStyle(.navigationLink)
+                    }
                 }
             }
             Section {
-                DatePicker("Data", selection: Binding(get: { voce.riga.data }, set: { voce.riga.data = $0; voce.modificata = true }), displayedComponents: .date)
-                HStack {
-                    Text("Importo")
-                    Spacer()
+                DatePicker("Data", selection: $voce.riga.data, displayedComponents: .date)
+                LabeledContent("Importo") {
                     TextField("0,00", text: $importoTesto)
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
                         .onChange(of: importoTesto) { _, t in
-                            guard let v = leggiNumero(t), v != 0, v.isFinite else { return }
-                            let nuovo = (voce.riga.importo > 0 ? abs(v) : -abs(v)).centesimi
-                            guard nuovo != voce.riga.importo else { return }   // aprire la riga non è una correzione
-                            voce.riga.importo = nuovo
-                            voce.modificata = true
+                            guard let v = leggiNumero(t), v != 0, abs(v) < 1e12 else { return }
+                            voce.riga.importo = (voce.riga.importo > 0 ? abs(v) : -abs(v)).centesimi
                         }
                 }
-                Toggle("Entrata (soldi in arrivo)", isOn: entrata)
+                Toggle("Soldi in arrivo", isOn: Binding(get: { voce.riga.importo > 0 }, set: { if $0 != (voce.riga.importo > 0) { ImportEstratto.inverti(&voce, su: conto, in: context) } }))
             }
-            Section {
-                Toggle("Importa questa riga", isOn: $voce.selezionata)
-            }
+            Section { Toggle("Importa questa riga", isOn: Binding(get: { voce.inclusa }, set: { voce.scelta = $0 })) }
         }
+        .menuLeggibili()
         .navigationTitle("Correggi")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fine", action: fine) } }
-        .onAppear { importoTesto = abs(voce.riga.importo).formatted(.number.precision(.fractionLength(2))) }
+        .onAppear { importoTesto = abs(voce.riga.importo).formatted(.number.precision(.fractionLength(2)).grouping(.never)) }
     }
 }
 
-fileprivate struct RigaVoceImport: View {
-    let voce: VoceImport
-    var valuta = "EUR"
+fileprivate struct RigaVoce: View {
+    let voce: ImportEstratto.Voce
+    let valuta: String
+    var freccia = true
 
     var body: some View {
         HStack(spacing: 10) {
-            IconaCategoria(categoria: voce.suggerimento.categoria, dimensione: 26)
+            switch voce.suggerimento.tipo {
+            case .giroconto: IconaCategoria("arrow.left.arrow.right", "#8E8E93", dimensione: 26)
+            case .investimento: IconaCategoria("chart.line.uptrend.xyaxis", "#8E8E93", dimensione: 26)
+            case .spesa, .entrata: IconaCategoria(categoria: voce.suggerimento.categoria, dimensione: 26)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                Text(voce.suggerimento.titolo).lineLimit(1)
-                Text(dettagli).font(.caption).foregroundStyle(voce.duplicato ? .orange : .secondary).lineLimit(1)
+                Text(voce.suggerimento.titolo).lineLimit(2)
+                Text(dettagli).font(.caption).foregroundStyle(Tinta.secondario).lineLimit(2)
             }
             Spacer()
-            Text(voce.riga.importo.valuta(valuta)).font(.callout.monospacedDigit())
-                .foregroundStyle(voce.riga.importo > 0 ? Tinta.entrate : .primary)
-            if voce.modificata { Image(systemName: "pencil.circle.fill").foregroundStyle(.orange) }
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            Text(voce.riga.importo.valuta(valuta)).font(.callout).monospacedDigit().foregroundStyle(voce.riga.importo > 0 ? Tinta.entrate : .primary)
+            if freccia { Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true) }
         }
         .contentShape(Rectangle())
+        .opacity(voce.inclusa ? 1 : 0.5)
+        .accessibilityElement(children: .combine)
     }
 
     private var dettagli: String {
-        var parti = [voce.riga.data.giornoMese, voce.suggerimento.categoria?.nome ?? voce.suggerimento.tipo.etichetta]
-        if voce.suggerimento.prelievoContanti { parti.append("→ \(DatiIniziali.localizzato("Contanti"))") }
-        if voce.duplicato { parti.append(String(localized: "già presente")) }
-        return parti.joined(separator: " · ")
+        let sotto = voce.suggerimento.sottocategoria
+        let stato: String? = switch voce.stato {
+        case .nuova: nil
+        case .completa: String(localized: "già registrato")
+        case .presente: String(localized: "già presente")
+        case .eliminata: String(localized: "eliminato da te")
+        case .altraValuta: String(localized: "in \(voce.riga.valuta ?? "")")
+        }
+        return [voce.riga.data.giornoMese, sotto.isEmpty ? voce.suggerimento.categoria?.nome ?? voce.suggerimento.tipo.etichetta : Tassonomia.mostra(sotto), stato].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
-// MARK: - PDF
+// MARK: - Apple Intelligence
 
-/// Movimenti da un PDF: Apple Intelligence su pezzi brevi (il contesto del modello è ~4k token),
-/// con le regole di `ParserEstratto.righeDaTesto` dove il modello non c'è o sbaglia.
-fileprivate enum LettorePDFEstratto {
+/// Ultima risorsa per un PDF che le regole non leggono: il modello del telefono, su pezzi brevi (il suo contesto è di circa 4.000 token).
+fileprivate enum LettoreIA {
 
-    static func leggi(pagine: [String], avanzamento: (String) -> Void) async -> [ParserEstratto.Riga] {
-        guard case .available = SystemLanguageModel.default.availability else {
-            return pagine.flatMap(ParserEstratto.righeDaTesto)
+    static func leggi(_ testo: String, avanzamento: (String) -> Void) async -> [ParserEstratto.Riga] {
+        guard case .available = SystemLanguageModel.default.availability else { return [] }
+        let pezzi = pezzi(testo)
+        var righe: [ParserEstratto.Riga] = []
+        for (i, pezzo) in pezzi.enumerated() {
+            avanzamento(String(localized: "Leggo con Apple Intelligence: \(i + 1) di \(pezzi.count)…"))
+            righe += (try? await chiedi(pezzo)) ?? []
         }
-        var risultato: [ParserEstratto.Riga] = []
-        for (i, pagina) in pagine.enumerated() {
-            avanzamento(String(localized: "Leggo la pagina \(i + 1) di \(pagine.count)…"))
-            for pezzo in pezzi(pagina) {
-                if let letti = try? await chiediAlModello(pezzo), !letti.isEmpty {
-                    risultato += letti
-                } else {
-                    risultato += ParserEstratto.righeDaTesto(pezzo)
-                }
-            }
-        }
-        return risultato
+        return righe
     }
 
     /// Mezza pagina circa per volta, tagliando sugli a capo.
@@ -564,7 +615,7 @@ fileprivate enum LettorePDFEstratto {
         return pezzi
     }
 
-    private static func chiediAlModello(_ testo: String) async throws -> [ParserEstratto.Riga] {
+    private static func chiedi(_ testo: String) async throws -> [ParserEstratto.Riga] {
         let sessione = LanguageModelSession(instructions: """
             Estrai i movimenti da un pezzo di estratto conto bancario italiano. \
             Ignora intestazioni, saldi iniziali e finali, totali e righe senza importo. \
@@ -573,7 +624,7 @@ fileprivate enum LettorePDFEstratto {
         let risposta = try await sessione.respond(to: testo, generating: MovimentiLettiIA.self)
         return risposta.content.movimenti.compactMap { m in
             guard let data = ["dd/MM/yyyy", "dd/MM/yy", "yyyy-MM-dd", "dd.MM.yyyy"].lazy.compactMap({ ParserEstratto.leggiData(m.data, formato: $0) }).first,
-                  m.importo != 0, !m.descrizione.isEmpty else { return nil }
+                  m.importo != 0, abs(m.importo) < 1e12, !m.descrizione.isEmpty else { return nil }
             return ParserEstratto.Riga(data: data, descrizione: m.descrizione, importo: m.importo.centesimi)
         }
     }

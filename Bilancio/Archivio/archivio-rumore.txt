@@ -1,0 +1,938 @@
+# BILANCIO - ciò che va tolto dalla descrizione bancaria per ottenere il nome dell'esercente. Versione del 28/12/2026.
+#
+# FORMATO:   TIPO | contenuto | nota o esempio      (nel contenuto le liste sono separate da virgola)
+#   LETTURA: qui dividere su " | " CON gli spazi: le espressioni regolari contengono "|" senza spazi.
+#
+# ORDINE DELLE OPERAZIONI (provato con un riconoscitore di riferimento su descrizioni vere):
+#   1. ESTRAI          se il formato è noto si tiene solo il gruppo 1 (testo originale); due o più spazi separano il nome dalla città
+#   2. PREFISSO        "SUMUP *BAR ROSSI" → "BAR ROSSI" (testo originale, finché c'è l'asterisco)
+#   3. TOGLI           date, ore, carte, IBAN, mandati, CRO/TRN, importi (testo originale)
+#   4. normalizza      la funzione dell'app: minuscole, senza accenti, punteggiatura → spazio
+#   5. COMPATTA        "s p a" → "spa"
+#   6. SERVIZIO        frasi delle banche, ovunque; poi BORDO_TESTA e BORDO_CODA, ripetendo
+#   7. PREFISSO        di nuovo, senza asterisco, se dopo resta un nome
+#   8. FORMA_FORTE in mezzo ("BAR SPORT SNC DI ROSSI & C", "LIDL ITALIA SRL MILANO"): il nome finisce lì. INDIRIZZO; poi PAESE, una volta sola e
+#      solo se staccato ("IMMOBILIARE.IT": quel .it è il dominio); poi PROVINCIA, CITTA (una sola), FORMA, numeri e BORDO_CODA in coda,
+#      ripetendo finché cambia qualcosa. Non si toglie la città se prima resta solo un mestiere ("BAR ROMA") o una parola di SOSPESA ("BELLA NAPOLI").
+#   Risultato = descrizione RIPULITA (per ^ e =). Il titolo da mostrare è lo stesso testo con le iniziali maiuscole, senza "www" e senza il dominio.
+#   Se alla fine non resta nulla si torna al passo precedente: meglio un nome sporco che nessun nome.
+#
+# Il manuale Visa dice come è fatto il campo: 25 caratteri per il nome, 13 per la città, 2 per il paese; per i pagamenti a distanza
+#   al posto della città c'è un telefono, un sito o un'email; gli intermediari scrivono "INTERMEDIARIO*NEGOZIO"
+#   (Visa Merchant Data Standards Manual, ottobre 2026: https://usa.visa.com/dam/VCOM/download/merchants/visa-merchant-data-standards-manual.pdf)
+#
+# =====================================================================
+# 1. ESTRAI: formati noti in cui il nome è in un punto preciso. Espressioni regolari ICU (NSRegularExpression), maiuscole/minuscole indifferenti,
+#    sulla descrizione ORIGINALE.
+# =====================================================================
+# Un formato per riga: vale il PRIMO che corrisponde. Uno spazio nell'espressione vale "uno o più spazi"; [V] = visto in una fonte pubblica.
+#   ESTRAI            il gruppo 1 è il nome; in fondo può esserci la città, e si toglie se si riconosce
+#                     se c'è un gruppo 2, è la città che il formato scrive a parte: il nome è già pulito e non si accorcia
+#   ESTRAI_CITTA      in fondo al gruppo 1 c'è di sicuro la città, anche se è pure una parola comune ("PRATO") o è tagliata ("SESTO SAN GIO")
+#   ESTRAI_ATTACCATA  la città è attaccata all'ultima parola ("SNCBOLOGNA")
+#   ESTRAI_USCITA     solo per le uscite: chi riceve, dove il formato comincia da chi paga
+# --- estratti conto a colonna fissa: vanno a capo dove capita e spezzano le parole ("BERL IN") ---
+ESTRAI_CITTA | \bCARTA\*\d{4} [^\d-]{2,20}-\d\d:\d\d-(.+)$ | PAGAMENTO POS CARTA*1234 MC DEBIT-10:30-BAR ROSSI MILANO ITA
+ESTRAI | ^SDD (?:CORE|B2B): \S+ (.+)$ | SDD CORE: 5AB12345C6DEF PAYPAL EUROPE S.A.R.L. ET CIE S.C.A; SDD CORE: ENEL-A1BCD2-1 ENEL ENERGIA SPA
+ESTRAI | ^VS\.\s*DISP\. RIF\. \S+ FAVORE (.+?)(?: NOTPROVIDE.*)?$ | VS.DISP. RIF. ABCD12345678/01234567 FAVORE MARIO ROSSI NOTPROVIDE
+ESTRAI | ^BON\.\s*DA ((?!.*\bNR\. BONIFICO\b).+?)(?: [A-Z]{2} [A-Z]?\d{8,}.*)?$ | BON.DA PAYPAL EUROPE S.A.R.L. ET CIE S.C.A YY W1234567890123/PAYPAL; BON.DA ROSSI MARIO GIROCONTO
+# --- BPER: test di Actual Budget (bper_retail_bpmoit22) [V] ---
+ESTRAI_USCITA | \bO/C:.*?\bA FAVORE DI (.+?) (?:NUM|NOTE|CAUSALE|IBAN|BIC)\b | BONIFICO o/c: MARIO ROSSI ABI-CAB: 03015-03200 a favore di LUCA VERDI Num. Bon.Sepa 2525 (chi paga viene prima)
+ESTRAI | \bO/C: (.+?) (?:ABI-CAB|BIC|IBAN): | BONIFICO o/c: ACME SRL ABI-CAB: 03015-03200 a favore di MARIO ROSSI Num. Bon.Sepa 252531000195141 Note
+ESTRAI | ^PAGAMENTO SU CIRCUITO INTERNAZIONALE (.+?) OPERAZIONE CARTA\b | PAGAMENTO SU CIRCUITO INTERNAZIONALE BAR ROSSI MILANO ITA Operazione carta ****8005 del 15.09.2025
+ESTRAI | ^ADDEBITO SDD (.+?) (?:N:|ID:) | ADDEBITO SDD ENEL ENERGIA SPA N: 1000000001/48 ID:0210000000001 Cod.Cl. K300000001/ Fatt. 100000000001 Deb: MARIO ROSSI
+# --- BancoPosta e Postepay: https://github.com/ZeeD/movs-viewer, https://github.com/lorenzogiudici5/ofxstatement-bancoposta [V] ---
+# campi di larghezza fissa: 22 caratteri per il nome, 13 per la città, 3 per il paese
+ESTRAI | ^\D+\d\d/\d\d/\d{4} \d\d\.\d\d\s(.{22})\s(.{13})\s[A-Z]{3} (?:OPERAZIONE|N\.) \d | PAGAMENTO POS 15/02/2025 19.11 ESSELUNGA              MILANO        ITA OPERAZIONE 600000 CARTA 90000000
+ESTRAI | ^PAGAMENTO POS (.+?) \d\d/\d\d/\d{4} \d\d\.\d\d (.*?)\s*OP\.\s*\d | PAGAMENTO POS GELATO E DINTORNI      02/03/2025 15.06 CAMOGLI       Op.600000 carta ****0000
+ESTRAI | ^(?:PAGAMENTO|PEDAGGIO|ACCREDITO|ACQUISTO|STORNO)\b\D* \d{1,2}/\d{1,2}/\d{2,4} \d{1,2}[.:]\d\d (.+?) (?:OPERAZIONE|OP\.?|N\.)\s*\d | PAGAMENTO ON LINE 02/03/2023 11.12 DELIVEROO MILANO ITA N. 612325; PEDAGGIO AUTOSTRADALE 05/01/2025 11.04 GAVIO TORINO ITA OPERAZIONE 600051
+ESTRAI | \bTRN \S+(?: \S*\d\S*)? (?:A|DA|BENEF\.?) (.+?) PER\s | BONIFICO INSTANT IN ENTRATA TRN BAPPIT22XXX 5034000000000000680160011700IT DA ROSSI MARIO PER cena; VOSTRA DISPOS. DI BONIFICO TRN EA26 BENEF ROSSI SRL PER affitto
+ESTRAI | ^(?:BONIFICO SEPA(?: ISTANTANEO)?|POSTAGIRO) (?:A|DA) (.+?)(?: PER\s.*?)? TRN\b | BONIFICO SEPA Da ROSSI MARIO TRN 5034000000000000480160001753IT BAPPIT22 per febbraio
+ESTRAI | \bADDEBITO DIRETTO\W*(?:(?:PREAUTORIZZATO|SEPA|SDD)\W*)?(.+?) CID\. | DOMICILIAZIONE (ADDEBITO DIRETTO SEPA) ENEL ENERGIA  CID.IT000000000000000000000 030226 MAN.2C0000000000000T
+# --- UniCredit: https://gitlab.com/ItalianLinuxSociety/ilsmanager/-/issues/161, https://github.com/FedeGambe/Wally [V] ---
+# l'importo può essere attaccato al nome
+ESTRAI_CITTA | \bCARTA \*\d{4} DI [A-Z]{3} [\d.]*,\d\d\s*(.+)$ | PAGAMENTO Contactless del 06/11/2026 CARTA *1234 DI EUR 34,11CRF MARKET 0718 NOVARA
+ESTRAI | \bADDEBITO SEPA DD PER FATTURA A VOSTRO CARICO INCASSO \S+ SDD DA \S+ (.+?) MANDATO\b | ADDEBITO SEPA DD PER FATTURA A VOSTRO CARICO Incasso 12345 SDD da IT15ZZZ0000012345678901 ENEL ENERGIA SPA mandato nr. 123456
+# --- BANCOMAT Pay: UniCredit, Widiba (https://github.com/nico-iaco/nexabudget-gocardless-integrator) [V] ---
+ESTRAI | \bBANCOMAT PAY(?: DENARO)?(?: RICEVUTO| INVIATO)? (?:DA|A) (.+?)(?: (?:COMM|DATA|CAUS|CAUSALE|ORE)\b.*)?$ | BONIFICO A VOSTRO FAVORE PER TRASFERIMENTO BANCOMAT PAY DA MARIO ROSSI COMM: 0,00; RICEZIONE DENARO CON BANCOMAT PAY DA MARIO ROSSI DATA: 02-06-2025 ORE: 19.45; BANCOMAT PAY DENARO RICEVUTO DA MARIO R. PIZZA
+ESTRAI | \bBONIFICO(?: A V(?:OSTRO|S)\.? FAVORE)?(?: (?!A |DA |A: |DA: )[A-Z]+){0,2}(?: DEL \S+ ALLE \S+)? (?:A|DA):? (?!V(?:OSTRO|S|OI)\b)(.+?) PER:?\s | DISPOSIZIONE DI BONIFICO BONIFICO SEPA A  MARIO ROSSI PER  affitto COMM 0,74; BONIFICO A VOSTRO FAVORE BONIFICO SEPA DA: ACME SRL PER: stipendio
+ESTRAI | ^POSTAGIRO (?:A|DA) (.+?) PER\s | POSTAGIRO A Mario Rossi per risparmi
+# --- Fineco: Actual Budget (fineco_febiitm2xxx), https://github.com/marcobazzani/FinanceCopilot; spezza le parole a colonna fissa ("Adde bito") [V] ---
+ESTRAI | ^(.+?) CARTA N\.?\s*[*X\d ]+DATA OPERAZIONE\b | ESSELUNGA NOVARA IT Carta N. ***** 123 Data operazione 06/11/26
+ESTRAI | \b(?:PAG|STORNO)\.? DEL \S+ ORA \S+ PRESSO: (.+?)\s*C\s?A\s?R\s?T\s?A N\b | Pag. del 06/11/26 ora 12:34 presso: BAR ROSSI VIA ROMA MILANO ITA Ca rta N ***** 123 Num.Rif.Transazione 12345678; Storno del 14/11/26 ora 17:42 presso: BAR ROSSI ROMA ITA Carta N ***** 447
+ESTRAI | ^(.+?) A\s?D\s?D\s?E\s?B\s?I\s?T\s?O\s?S\s?D\s?D\s?F | EOLO SPA Addebito SDD fattura a Vs carico da IT12ZZZ0000001234567890 Mand ABC123 Per EOLO SDD
+ESTRAI | ^(?:BENEFICIARIO|BEN): (.+?) (?:(?:IBAN|INS|BANCA)\b|DA:) | Beneficiario: MARIO ROSSI Iban: IT60X0542811101000000123456 Causale: affitto; Ben: ROSSI SNC Ins: 14/01/2026 19:10:16 Da: INTERNET Cau: fatt. 118
+ESTRAI | ^(?:ORDINANTE|ORD): (.+?) (?:BENEFICIARIO|BEN)\b | Ord: ACME SRL Ben: MARIO ROSSI Dt-Ord: 06/11/2026 Banca Ord: BANCA X SPA Info-Cli: competenze mese di ottobre
+ESTRAI | ^(?:RIT\.\s*)?(?:DIV|CED)\.\s*SU [\d.,]+ (.+?)(?: [\d.,]+\s*%.*)?$ | Div.su 25,000 ENEL; Ced.su 2.500,000 BTP-15NV32 2,5%
+# --- ING: Actual Budget (pull 9702), https://github.com/davidemanini/ing.py [V] ---
+ESTRAI | \bANAGRAFICA ORDINANTE (.+?)(?: NOTE\b|$) | Bonifico N. 0224 BIC Ordinante X Codifica Ordinante IT00 Anagrafica Ordinante ENEL ENERGIA SPA Note: RIMBORSO
+ESTRAI | \bCREDITOR ID\.?\s*\S+ (.+?)(?: ID MANDATO\b|$) | Addebito SDD CORE Creditor id. IT00ABC123456789 LUCE ESEMPIO SPA Id Mandato M-123
+ESTRAI | \bIMPORTO IN EURO\s*=\s*[\d.,]+ PRESSO (.+?)(?: - TRANSAZIONE\b.*|\.?\s*TASSO DI CAMBIO\b.*)?$ | Operazione VISA del 24/10/2026 alle ore 13:13 con Carta xxxx2086 Div=GBP Importo in divisa=11.35 / Importo in Euro=13.41 presso BAR ROSSI Tasso di cambio EUR/GBP=0,84637
+ESTRAI | \bPRESSO (.+?) - TRANSAZIONE\b | PAGAMENTO CARTA Operazione VISA del 24/10/2026 alle ore 13:13 con Carta xxxx2086 presso BAR ROSSI ROMA - Transazione C-less
+# --- Intesa Sanpaolo e Isybank: https://github.com/Jacotsu/ofxstatement-intesasp, https://github.com/BianchiLuca28/lodestar [V] ---
+ESTRAI_CITTA | \bMEDIANTE LA CARTA [\dX* ]+ PRESSO (.+)$ | Effettuato il 06/11/2026 alle ore 1845 mediante la carta 5255 XXXX XXXX XX34 presso ESSELUNGA MILANO
+ESTRAI | \bPAGAMENTO SU POS (.+?) \d\d/\d\d[\d:\- ]*CARTA N\b | Pagamento su POS BAR ROSSI 23/011915 Carta n.5179 XXXX XXXX XX42 COD. 4417205/00021
+ESTRAI | \bMITT\.?:?\s*(.+?) BENEF\b | COD.DISP. 0126032700000417 CASH Stipendi Marzo 2026 Bonifico a Vostro favore disposto da: MITT.: ACME SRL BENEF.: ROSSI MARIO
+ESTRAI | \bCRED\.:? (.+?) RIF\b | Pagamenti diversi CRED. ACME SPA RIF. 1044172051133 SDD 2026 R 1228417 SCAD. 06/11/2026
+ESTRAI | \bNOME: (.+?) MANDATO: | ADDEBITO DIRETTO NOME: ENEL ENERGIA SPA MANDATO: 1234567890
+ESTRAI | \bBONIFICO DISPOSTO DA:?\s*(.+?) COD\.? DISP | BONIFICO DISPOSTO DA: COMUNE DI PESARO COD. DISP.: 7195513604820340
+# --- Mediobanca Premier e Allianz Bank: https://github.com/mconstantine/fa-2023 [V] ---
+ESTRAI | ^PAGAM\. POS - .*?\([A-Z]{3}\) (.+?)(?: CARTA [\d*].*)?$ | Pagam. POS - PAGAMENTO POS 22,70 EUR DEL 25.09.2026 A (ITA) BAR ROSSI                CARTA 90210000 CAU 98105 NDS 631774029
+ESTRAI_ATTACCATA | ^(?:POS|BNZ)-(.+)$ | POS-BAR ROSSI SNCBOLOGNA; BNZ-ENI 03714ZOLA PREDOSA
+ESTRAI | ^(?:DISPOSIZIONE|BONIF\. V/FAV\.) - RIF:\s*\d*\s*(?:BEN|ORD)\. (.+?)(?:/SEPASCT/?)?$ | Disposizione - RIF:174200318BEN. MARIO ROSSI Affitto gennaio; Bonif. v/fav. - RIF:174400318ORD. ACME SRL NETTO BUSTA PAGA/SEPASCT/
+ESTRAI | ^ADDEBITO SDD - (.+?)(?: -|-\d{6}).*$ | Addebito SDD - TELEPASS SPA        -SALDO DOCUM.041377215 DEL 2026.09.30 -N. 1339611204; Addebito SDD - PayPal Europe S.a.r.-1041297760244/PAYPAL
+# --- Crédit Agricole: https://github.com/linosorice/quadra, https://github.com/Nahlt/CashFlowAnalyzer [V] ---
+ESTRAI | \bC/O (.+?) - (.+?) [A-Z]{3}$ | POS CARTA EASYPLUS N. ****6604 DEL 13/06/26 ORE 12:31 C/O BAR ROSSI - PARMA ITA
+ESTRAI | \bORE \S+ C/O (.+)$ | POS CARTA CA DEBIT VISA N. ****1111 DEL 31/10/26 ORE 17:52 C/O Google YouTube Membe London GBR
+ESTRAI_CITTA | \bPOS(?: ESERCENTI)? DEL \S+ ALLE \S+ C/O (.+?)(?: N\.\s*\d+)?$ | PAGAMENTO SU POS ESERCENTI DEL 09/11/2026 ALLE 11:55 C/O BELLE ARTI FERRARA N. 7833
+ESTRAI | \bSDD A\s*:\s*(.+?)(?: CONTR\.| ADDEBITO SDD\b| \S*\d{4}|$) | SDD A : TELEPASS SPA ADDEBITO SDD NUMERO 0004417205
+ESTRAI | \bORD:\s*(.+?) DT\.?\s*-?ORD\b | ACCREDITO EMOLUMENTI ORD:ACME SRL DT.ORD:000000 DESCR.OPERAZIONE SCT:PAGAMENTO
+# --- Casse rurali e BCC, MPS, Widiba, BNL: https://github.com/lcfd/hackathon.bz.it.2017, https://github.com/akyrey/saldo [V] ---
+ESTRAI | \bESERC(?:ENTE)?\.?:\s*(.+?)(?: IMP\.\s*IN DIV.*| N\.?\s*CARTA.*)?$ | Pagamento tramite POS DATA/ORA OPER.: 05/09/2026 18.44.00 ESERC.: BAR ROSSI VIA ROMA 1 GENOVA; LOC.ROMA ESERCENTE: BAR ROSSI IMP.IN DIV.ORIG 8,00 N.CARTA: 00585328
+ESTRAI | \d\d[:.]\d\d(?: IN [A-Z]{3})? ESERCENTE (.+)$ | Pagamento PagoBancomat Carta 32580000 17.09.25 17:28 esercente BAR ROSSI
+ESTRAI | \bPRESSO (.+?) TESSERA\b | Pagamento tramite POS DEL 25-04-2026 13.22 PRESSO BAR ROSSI TESSERA NR. 00481920
+ESTRAI | \bA FAV\.?(?: DI|:) (.+?)(?: DI CUI\b.*| - .+)?$ | Addebito SEPA DD a fav. di FASTWEB SpA di cui 0,00 per Commiss/Spese; Vostra disposizione Coordinate benef: IT57 A fav: MARIO ROSSI - TRENTO
+ESTRAI | \bBC FAV\.? \d{5}[- ]+\d{5} (.+)$ | Vostro bonifico MOB-1234567890 BC FAV. 01234-12345 Rossi Mario
+ESTRAI | ^(?:BONIFICO|EMOLUMENTI)\b.*? DEL \S+ DA (.+?) PER\s | Emolumenti del 27.11.26 da ACME S.R.L. per NOVEMBRE 2026
+ESTRAI | \bORDINANTE:? ([^:]+?)\) | Bonifico da estero ( data ordine 06112017, ordinante ACME LIMITED)
+# --- Banco BPM: https://github.com/letsrebase/rebase, https://github.com/fumoblu73/expense-tracker [V] ---
+ESTRAI | \bCARTA \*+\d{4}\s*-\s*(.+)$ | pagamento con carta - carta **1234-bar rossi milano mi ita
+ESTRAI | ^BON\.\s*DA (.+?) NR\. BONIFICO\b | BON.DA ACME SRL FATTURA 12/2026 NR. BONIFICO SEPA: IT12A34567890123 RIF. BANCA ORDINANTE: 123
+# --- Credem: https://github.com/Nahlt/CashFlowAnalyzer [V] --- (tra l'ora e il negozio c'è il nome di chi ha la carta)
+ESTRAI | -\d\d/\d\d/\d\d-\d\d:\d\d (?:\S+\s{2,})?(.+?) -[A-Z]{3}$ | PAGAMENTO CARTA DI DEBITO INTERNAZIONALE 123456******7890 -26/10/26-17:58 MARIO           BAR ROSSI -ITA
+ESTRAI | \bPAGAMENTO PREAUTORIZZATO (.+?) MANDATO\b | PAGAMENTO PREAUTORIZZATO LUCE ESEMPIO SRL MANDATO QX12 CORE ABC
+ESTRAI | \bA (?:CREDITO|DEBITO) (?:A FAVORE DI )?(.+?) RIF\b | BON ISTANTANEO A CREDITO ROSSI MARIO Rif. ABC123456789 cena
+# --- comuni a più banche ---
+ESTRAI | \bA FAVORE(?: DI)?:? (.+?) (?:DI IMPORTO|(?:CODICE |ID )?MANDATO|IBAN|NOTE|CAUSALE|NUM\.|C\.?\s*BENEF|BENEF|BANCA|PER|\d{10,})\b | PAGAMENTO CBILL PAGO PA A FAVORE DI REGIONE LOMBARDIA DI IMPORTO 187,36; BONIFICO DA VOI DISPOSTO A FAVORE DI: MARIO ROSSI 0627702029482854 RATA
+ESTRAI | ^BONIFICO(?: ISTANTANEO)?(?: DA VOI)? DISPOSTO (?:A FAVORE DI|DA):? (.+)$ | Bonifico istantaneo disposto da ROSSI MARIO; Bonifico istantaneo da voi disposto a favore di Mario Rossi
+ESTRAI | \bBENEF\.? (?!(?:IBAN )?[A-Z]{2}\d{2}[A-Z0-9])(.+?)(?: PER\s.*)?$ | BONIFICO SEPA ISTANTANEO TRN CCTX00000263913948 BENEF. MARIO ROSSI
+ESTRAI | \b(?:FAVORE ORD(?:INANTE)?\.?:?|RICEVUTO DA) (.+?) (?:CAUSALE|NOTE|IBAN|TRN)\b | BONIFICO A VOSTRO FAVORE ORD. ACME SRL CAUSALE: STIPENDIO; BONIFICO ISTANTANEO RICEVUTO DA MARIO ROSSI CAUSALE: cena
+ESTRAI | \bCREDITORE: (.+)$ | PAGAMENTI DIVERSI DA INTERNET BANKING E CSA PAGAMENTO BOLLETTINO POSTALE 420250000000000001 DEL 22/06/2025 CREDITORE: ENEL ENERGIA SPA
+ESTRAI | ^PAG\.? POS \S+ H\.?\s*\d{1,2}[.:]\d\d CARTA \d+ (.+)$ | PAG. POS 16/10 H.16:24 CARTA 763316 SARTORIA ROSSI MILANO IT
+ESTRAI | \bTESS\.?\s*\d+ (.+)$ | PAGOBANCOMAT 21/12/26,ORE 18:44,TESS.000000044 bar rossi
+ESTRAI | ^PAGAMENTO CARTA\b.*? PRESSO (.+)$ | PAGAMENTO CARTA Operazione VISA presso BAR ROSSI ROMA
+ESTRAI | ^(?:PAGAMENTO|OPERAZIONE) PRESSO (.+)$ | PAGAMENTO PRESSO ESSELUNGA
+ESTRAI | ^RICARICA TRAMITE INTERNET:\s*(.+)$ | RICARICA TRAMITE INTERNET:VODAFONECARD
+ESTRAI | ^(?:HAI INVIATO UN BONIFICO A|HAI RICEVUTO UN BONIFICO DA|DENARO INVIATO A|DENARO RICEVUTO DA) (.+?) -\s | HAI INVIATO UN BONIFICO A MARIO ROSSI - affitto
+ESTRAI | \bTRANSFER (?:TO|FOR|FROM) (.+?) \([A-Z]{2}\d\d | Sepa Direct Debit transfer to PALESTRA ROSSI (IT00A0000000000000000000099)
+# --- Svizzera e Germania ---
+ESTRAI | ^EINKAUF .*?KARTE NR\. X+\s*\d{4}, (.+)$ | Einkauf ZKB Visa Debit Karte Nr. xxxx 8637, DENNER BERN
+ESTRAI | \bKAUF/DIENSTLEISTUNG VOM \S+ KARTEN[- ]?NR\.? \S+ (.+)$ | Kauf/Dienstleistung vom 30.10.2026 Karten-Nr. XXXX1234 COOP-1234 ZUERICH
+# =====================================================================
+# 2. TOGLI: espressioni regolari da cancellare dalla descrizione originale (o da ciò che ESTRAI ha tenuto), in quest'ordine
+# =====================================================================
+TOGLI | \bCOMM:?\s+(?:\d+[.,]\d{2}\s+SPESE:?\s+\d+[.,]\d{2}|COMM SERV:?)(?:\s+COMM SERV:?)?(?:\s+\d+[.,]\d{2})?(?:\s+TRN:?\s+\S+)? | COMM 0,74 SPESE 0,00 TRN 1234567890; COMM: 0,00 SPESE: 0,00 COMM SERV: 0,00 (UniCredit: c'è in ogni bonifico, non è una commissione)
+# Fineco la scrive in ogni pagamento bancomat, e la spezza a colonna fissa: "N essuna commissione", "Nes suna commissi one"
+TOGLI | \bN\s?E\s?S\s?S\s?U\s?N\s?A\s+C\s?O\s?M\s?M\s?I\s?S\s?S\s?I\s?O\s?N\s?E\b | Nessuna commissione
+TOGLI | \bHTTPS?://\S+ | https://esempio.it/x
+TOGLI | \b(?:HELP\.UBER\.COM|G\.CO/HELPPAY\S*|G\.CO/PAYHELP\S*) | HELP.UBER.COM
+# IBAN e identificativo del creditore SEPA (due lettere, due cifre, almeno otto caratteri)
+TOGLI | \b(?:IBAN|C/C|CONTO)?\s*:?\s*[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{5,28}\b | IT60X0542811101000000123456; LU96ZZZ0000000000000000058
+TOGLI | \b[A-Z]{2}\d{2}(?:\s[A-Z0-9]{4}){3,7}(?:\s[A-Z0-9]{1,4})?\b | IT60 X054 2811 1010 0000 0123 456
+# riferimenti: CRO, TRN, mandato SDD, identificativi
+TOGLI | \bT\.?R\.?N\.?\s+[A-Z]{6}[A-Z0-9]{2,5}\s+\S*\d{8,}\S* | TRN ABCDITMM 1101263140012345IT
+TOGLI | \b(?:C\.?R\.?O\.?|T\.?R\.?N\.?|E2E|END\s?TO\s?END(?:\s?ID)?|EREF|KREF|MREF|CRED|SVWZ)\s*[:.+]?\s*[A-Z0-9][A-Z0-9/\-]{5,} | CRO 12345678901; TRN 1101263140012345
+TOGLI | \b(?:MANDATO|MAND|MANDATSREF(?:ERENZ)?|REF\.? MANDAT)\.?\s*(?:N\.?|NR\.?|NUM(?:ERO)?\.?|RIF\.?)?\s*:?\s*(?=[A-Z0-9/\-]*\d)[A-Z0-9/\-]{4,} | Mandato nr. 1234567890
+TOGLI | \b(?:NUM\.?\s?RIF\.?(?:\s?TRANSAZIONE)?|RIF\.?|REF\.?|ID|COD\.?\s?CL\.?|FATT(?:URA)?\.?|NUM\.\s?BON\.?\s?SEPA|INCASSO|PRATICA|IUV|NAV)(?:\s*[:.]\s*|\s+)(?=[A-Z0-9/\-]*\d)[A-Z0-9/\-]{5,} | Num.Rif.Transazione 12345678; Fatt. 100000000001
+# numero di carta, tessera e terminale
+TOGLI | \bTESS(?:ERA)?\.?\s*(?:NR?\.?:?\s*)?\d+ | TESS.004417230; TESSERA NR. 00481920
+TOGLI | \b(?:CAU|NDS)\s+\d+\b | CAU 98105 NDS 631774029
+TOGLI | \b(?:AVVISO|SCAD\.?|COD\.?)\s*(?:N\.?)?\s*\d[\d/.]{3,} | AVVISO 302000044172051133; SCAD. 30/11/2026
+TOGLI | \b(?:CARTA|CARD|KARTE|KARTEN|TARJETA|TARJ|CARTE)(?:[- ]?(?:N|NR|NUM|NO|N°)\.?)?\s*[:.]?\s*[*X\d]{2,}(?:[ .\-]?[*X\d]{2,})* | Carta N. ***** 123; CARTA *1234; Karten-Nr. XXXX1234
+TOGLI | \b\d{4,6}[*X]{2,}\d{2,4}\b | 525500XXXXXX1234
+TOGLI | [*X]{3,}\s?\d{2,4}\b | ****8005
+TOGLI | (?<![\w*])\*\d{4}\b | *1234
+TOGLI | \b(?:TERM(?:INALE)?|TML|TID|ATM|SPORTELLO)\.?\s*(?:N\.?|ID)?\s*[A-Z]{0,3}\d{4,}\b | TERM. 00123456; TML 12345678
+TOGLI | \b(?:OP|OPER|OPERAZIONE|AUT|AUTORIZZAZIONE|SEQ)\.?\s*(?:N\.?|NR\.?)?\s*\d{4,}\b | OP.123456
+# date e ore
+TOGLI | \b\d{1,2}/\d{1,2}(?:/\d{2,4})?\s+(?:H\.?\s*)?(?:[01]?\d|2[0-3])[.:][0-5]\d\b | 05/12/2026 16.19; 16/10 H.16:24
+TOGLI | \b(?:DATA\s+(?:OPERAZIONE|CONTABILE|VALUTA|INSERIMENTO)|VALUTA|DEL|IL|IN DATA|VOM|AM|LE|EL|ON)?\s*\b\d{1,2}[./\-]\d{1,2}[./\-](?:\d{4}|\d{2})(?:\s+\d{1,2}[.:]\d{2}(?![\d,]))?\b | del 06/11/2026; vom 30.10.2026
+TOGLI | \b(?:POS|DEL|IL)\s+\d{1,2}/\d{1,2}\b(?!/) | POS 13/09
+TOGLI | \b\d{4}-\d{2}-\d{2}(?:T\S+)?\b | 2026-11-06
+TOGLI | \b\d{1,2}[\s\-/]?(?:GEN|FEB|MAR|APR|MAG|GIU|LUG|AGO|SET|OTT|NOV|DIC|JAN|MAY|JUN|JUL|AUG|SEP|OCT|DEC|MAI|OKT|DEZ)[A-Z]*[\s\-/]?(?:\d{4}|\d{2})\b | 06 NOV 2026; 06NOV26
+TOGLI | \b(?:ALLE\s+)?(?:ORE|ORA|UHR|H)\s*[:.]?\s*(?:[01]?\d|2[0-3])[:.]?[0-5]\d(?:[:.][0-5]\d)?\b | ORE 18:45; alle ore 1845; ora 12.34
+TOGLI | \b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b | 18:45:12
+# importi e cambio
+TOGLI | \bCOMM(?:\.|ISSIONI|ISSIONE)?\s+(?:EUR\s*)?\d+[.,]\d{2}\b | HOTEL MIRAMARE COMMISSIONE 0,80
+TOGLI | \b(?:EUR|EURO|USD|CHF|GBP)\s*-?\d{1,3}(?:[.,' ]\d{3})*[.,]\d{2}\b | EUR 12,50
+TOGLI | -?\b\d{1,3}(?:[.']\d{3})*,\d{2}\s*(?:EUR|EURO|€|USD|CHF|GBP)?(?![\d]) | 1.234,56 EUR
+TOGLI | \b(?:CAMBIO|TASSO|RATE|KURS)\s*[:=]?\s*\d+[.,]\d{3,}\b | Cambio 1,08450
+TOGLI | \b(?:TASSO DI CAMBIO|FOREIGN SPEND AMOUNT)\b.*$ | Tasso di cambio EUR/GBP=0,84637; Foreign Spend Amount: 365.06 Franchi Svizzeri
+# numero di telefono al posto della città (carte non presenti: lo prevede Visa) e codici d'ordine dopo l'asterisco
+TOGLI | (?<![\w*])\+?\d{3,4}[\-/ ]?\d{3}[\-/ ]?\d{3,5}\b | 402-935-7733; 0800123456
+TOGLI | \*\s*(?![A-Z]{4,}\d{1,3}\b)(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{5,}\b | AMZN Mktp IT*ZC1JR2 → AMZN Mktp IT; non "PAYPAL *FATTURA24"
+TOGLI | \*+\d{4}\b\*? | Bakery**1383* Vilnius
+TOGLI | /O/\d+ | BOLT.EU/O/2212121234 → BOLT.EU
+# numero del punto vendita
+TOGLI | \b(?:PV|P\.V\.|PDV|NEG\.?|FIL\.?|FILIALE|NEGOZIO)\s*(?:N\.?)?\s*\d{1,5}\b | PV 381
+# numeri rimasti: sequenze lunghe ovunque, numero del negozio in coda. NON toccare parole che mescolano lettere e cifre (q8, a2a, n26, h3g, 1password)
+TOGLI | \b\d{10,}[A-Z]{1,3}\b | 1101263140012345IT
+TOGLI | (?<![\w])\d{5,}(?![\w]) | 1234567
+# "TABACCHI N. 114", "FARMACIA COMUNALE N. 17": lì il numero dice quale, e si toglie solo "N."
+TOGLI | (?<=\b(?:COMUNALE|COMUNALI|TABACCHI|TABACCHERIA|RIVENDITA|EDICOLA|FARMACIA|BAGNO|LIDO))\s(?:N|NR|NO|N°|#)\.?\s?(?=\d{1,4}\b) | FARMACIA COMUNALE N. 17
+TOGLI | (?:\s(?:N|NR|NO|N°|#)\.?\s?)\d{1,4}\b | N. 12; #322
+# =====================================================================
+# 3. COMPATTA: sulla descrizione normalizzata (la punteggiatura è già diventata spazio: "S.p.A." → "s p a"). Prima di ogni altro confronto.
+#    Formato: forma spezzata = forma unita
+# =====================================================================
+COMPATTA | f lli = fratelli, flli = fratelli, s p a = spa, s r l s = srls, s r l = srl, s n c = snc, s a s = sas, s a p a = sapa, s c a r l = scarl, s c r l = scrl, s s d = ssd, a s d = asd, a p s = aps, s a r l = sarl, s a r l s = sarls, b v = bv, n v = nv, d o o = doo, d d = dd, s l u = slu, s r o = sro, sp z o o = spzoo, g m b h = gmbh, l t d = ltd | S.p.A., S.r.l., S.a.r.l., B.V., d.o.o.
+COMPATTA | paypal europe = paypal | è PayPal stesso, non un negozio che si chiama "Europe"
+COMPATTA | s rl = srl, sr l = srl, s nc = snc, sn c = snc, sp a = spa | sigle spezzate da chi va a capo a colonna fissa
+# abbreviazioni sicure: la stessa insegna è scritta intera da una banca e abbreviata da un'altra. Mai "past", "farm" o "ost" da sole: sono parole
+COMPATTA | f cia = farmacia, fcia = farmacia, farm com = farmacia comunale, farm comunale = farmacia comunale, farm dott = farmacia dott, farm dr = farmacia dr, farm s = farmacia s, farm san = farmacia san, farm santa = farmacia santa, farm sant = farmacia sant, pasticc = pasticceria, pasticcer = pasticceria, gelat = gelateria, macell = macelleria, panif = panificio, panett = panetteria, ortofr = ortofrutta, alim = alimentari, superm = supermercato, supermerc = supermercato, az agr = azienda agricola, az agricola = azienda agricola, agrit = agriturismo | F.CIA S. ANNA, AZ. AGR. COLLE DEL SOLE
+COMPATTA | rist = ristorante, ristor = ristorante, tratt = trattoria, trat = trattoria, pizz = pizzeria, b b = b&b, tabacc = tabaccheria, riv tabacchi = rivendita tabacchi, riv tab = rivendita tabacchi, cartolib = cartolibreria, profum = profumeria, parrucch = parrucchiere, acconc = acconciature, abbigl = abbigliamento, ferram = ferramenta, lavand = lavanderia | RIST. PIZZ. DA CIRO, B&B LA TERRAZZA
+COMPATTA | staz serv = stazione di servizio, staz di servizio = stazione di servizio, staz servizio = stazione di servizio, stazione servizio = stazione di servizio, area serv = area di servizio, area servizio = area di servizio, autostr = autostrada, autoff = autofficina, off mecc = officina meccanica, officina mecc = officina meccanica, parch = parcheggio | STAZ. SERV. ROSSI
+COMPATTA | paraf = parafarmacia, poliamb = poliambulatorio, az osped = azienda ospedaliera, az osp = azienda ospedaliera, azienda osped = azienda ospedaliera, centro diagn = centro diagnostico, amb vet = ambulatorio veterinario, clin vet = clinica veterinaria, stud dent = studio dentistico, studio dent = studio dentistico, lab analisi = laboratorio analisi, dott ssa = dottssa, d ssa = dottssa, dr ssa = dottssa, aria cond = aria condizionata, cond = condominio, univ = universita, coop soc = coop sociale, sig ra = signora, bon ist = bonifico istantaneo, bon istantaneo = bonifico istantaneo, bon sepa = bonifico sepa, bon da = bonifico da | COND. VIA VERDI 8, DOTT.SSA ROSSI
+# =====================================================================
+# 4. SERVIZIO: frasi delle banche da togliere OVUNQUE nella descrizione normalizzata, dalla più lunga alla più corta
+# =====================================================================
+SERVIZIO | pagamento su circuito internazionale, pagamento circuito internazionale, pagamento pos circuito internazionale, pagamento tramite pos, pagamento su pos, pagamento pos estero, pagamento pos, pagam pos, pagam to pos, pag pos, pagamento mediante carta, pagamento con carta di credito, pagamento con carta di debito, pagamento con carta, pagamento carta di debito, pagamento carta di credito, pagamento carta, pagamento presso, pagamento postamat pagobancomat, pagamento postamat, pagamento pagobancomat, pagamento bancomat, pagamento contactless, pagamento senza contatto, pagamento online, pagamento on line, pagamento e commerce, pagamento internet, pagamento web, pagamento visa debit, pagamento visa, pagamento mastercard, pagamento maestro, pagamento nexi, pagamento apple pay, pagamento google pay, pagamento a favore di, pagamenti diversi da internet banking e csa, pagamento bollettino postale, pagamento bollettino, pagamento bolletta, pagamento utenze, pagamento utenza, pagamento avviso pagopa, avviso pagopa, pagamento pagopa, pagopa, pago pa, pagamento avviso, pagamento mav, pagamento rav, pagamento cbill, pagamento effettuato, pagamento ricorrente, pagamento a rate, pagamenti pos, pagamenti diversi, pagamento da parte di, pagamento ricevuto da, pagamento da, pag cbill, pagamenti trasporti modalita contactless, paga con postepay con app, altre spese | carta e bollettini, italiano
+SERVIZIO | acquisto presso, acquisto pos, acquisto con carta, acquisto carta, acquisto online, acquisto su pos, acquisto contactless, operazione pos, operazione carta, operazione visa, operazione mastercard, operazione maestro, operazione contactless, operazione on line, operazione online, visa debit, visa electron, visa credit, mastercard debit, mastercard credit, debit mastercard, mastercard nfc, visa nfc, contactless chip, monofunzione contactless chip, apple pay, google pay, samsung pay, garmin pay, fitbit pay, v pay, carta di debito, carta di credito, carta prepagata, presso esercente, mediante la carta, a mezzo carta, tramite pos, circuito visa, circuito mastercard, circuito internazionale, circuito pagobancomat | carte, italiano
+SERVIZIO | addebito sepa dd per fattura a vostro carico, addebito sdd fattura a vs carico da, addebito sdd fattura a vostro carico, addebito sdd core, addebito sdd b2b, addebito diretto sepa, addebito diretto sdd, addebito diretto, addebito sdd, addebito sepa, addebito rid, sepa direct debit, sdd core, fattura a vostro carico, fattura a vs carico, a vostro carico, a vs carico da, a vs carico, addebito per, addebito in conto, sdd da, sdd customer, id mandato, creditor id, id creditore, codice creditore, codice mandato, creditore, debitore, intestatario | addebiti diretti
+SERVIZIO | vostro bonifico sctinst da internet mobile, vostro bonifico sctinst, vostro bonifico, sctinst, bonifico instant in entrata, bonifico instant in uscita, bonifico instant, trasferimento bancomat pay, bancomat pay da, bancomat pay a, disposizione di bonifico, disposizione bonifico, vostra disposizione a favore di, vostra disposizione, vs disposizione, bonifico a vostro favore, bonifico a vs favore, bonifico da voi disposto a favore di, bonifico da voi disposto, bonifico disposto a favore di, bonifico disposto, bonifico istantaneo a favore di, bonifico istantaneo da voi disposto, bonifico istantaneo, bonifico sepa istantaneo, bonifico sepa italia, bonifico sepa a, bonifico sepa da, bonifico sepa, bonifico estero, bonifici esteri, bonifico europeo unico, bonifico a favore di, bonifico in uscita, bonifico in entrata, bonifico ricevuto da, bonifico ricevuto, bonifico effettuato, bonifico ordinario, bonifico urgente, bonifico periodico, bonifico permanente, bonifico da, bonifico a, bonifico, accredito bonifico, ordine permanente, a favore di, a vs favore, a vostro favore, per conto di, per ordine e conto, ordinante, beneficiario, causale, info cli, banca ord, note di cortesia, denaro inviato a, denaro ricevuto da, trasferimento a favore di, trasferimento ricevuto da, trasferimento a, trasferimento da, hai inviato un bonifico a, hai ricevuto un bonifico da | bonifici
+SERVIZIO | via internet banking, ricarica tramite internet, ricarica telefonica, ricarica cellulare, ricarica sim, canale internet banking, canale internet, canale phone voice p, canale phone voice, canale mobile, disposto da internet banking, da internet banking, internet banking, home banking, mobile banking, tramite app, da app, tramite web, sportello automatico, data operazione, data contabile, data valuta, data inserimento, data esecuzione, importo in divisa originale, importo in euro, importo originale, divisa originale, controvalore, cambio applicato, tasso di cambio, nessuna commissione | canali, date, importi
+SERVIZIO | kartenzahlung girocard, kartenzahlung, debitkartenzahlung, kreditkartenzahlung, girocard, sepa basislastschrift, sepa lastschrift, sepa lastschrifteinzug, basislastschrift, folgelastschrift, erstlastschrift, lastschrifteinzug, lastschrift, sepa uberweisung, echtzeituberweisung, online uberweisung, uberweisung an, uberweisung von, uberweisung, ueberweisung, dauerauftrag an, dauerauftrag, kauf dienstleistung vom, kauf dienstleistung, onlinekauf, online einkauf, debit einkauf, zahlungsauftrag, e banking auftrag an, e banking auftrag, einkauf debitkarte, einkauf kreditkarte, einkauf zkb visa debit card nr, einkauf, einkaufe, zahlungseingang, zahlungsausgang, zahlung an, zahlung, zahlung ubs debit karte, belastung, gutschrift von, gutschrift, vergutung, karten nr, kartennummer, karte nr, debitkarte, kreditkarte, maestro karte, postfinance card, apple pay kauf dienstleistung vom, twint kauf dienstleistung, twint zahlung, twint geld senden, twint geld empfangen, verwendungszweck, auftraggeber, empfanger, zahlungsempfanger, glaubiger id, glaeubiger id, mandatsref, mandatsreferenz, referenz nr, folgenr, verfalldatum, wertstellung, buchungstag, mitteilungen, kontaktlos, vom, valuta | tedesco e banche svizzere
+SERVIZIO | paiement par carte, paiement carte, paiement cb, paiement sans contact, paiement internet, paiement psc, paiement achat, achat cb, achat par carte, achat carte, facture carte du, facture carte, carte bancaire, prelevement sepa, prelevement europeen, prelevement de, prelevement, prlv sepa, prlv, virement sepa recu, virement sepa emis, virement sepa, virement recu de, virement emis vers, virement instantane, virement permanent, virement, vir sepa, vir inst, ref mandat, reference mandat, motif, donneur d ordre, beneficiaire, sans contact | francese
+SERVIZIO | compra con tarjeta, compra tarjeta, compra internet, compra en, compra, pago con tarjeta, pago tarjeta, pago movil en, pago en, pago con movil, pago, operacion tarjeta, cargo tarjeta, tarjeta de credito, tarjeta de debito, tarjeta, adeudo recibo, adeudo sepa, adeudo directo, adeudo, recibo domiciliado, recibo, transferencia a favor de, transferencia inmediata, transferencia recibida, transferencia de, transferencia a, transferencia, bizum a, bizum de, bizum payment to, bizum payment from, bizum, concepto, beneficiario, ordenante, titular, comercio | spagnolo
+SERVIZIO | card payment to, card payment, card purchase, card transaction, debit card payment, credit card purchase, contactless payment, pos purchase, pos debit, pos transaction, purchase at, purchase authorized on, purchase, recurring payment, recurring card payment, online payment, ecommerce payment, payment to, payment from, payment sent to, payment received from, direct debit to, direct debit, standing order to, standing order, bank transfer, faster payment, transfer to, transfer from, bill payment, visa purchase, mastercard purchase, reference, remittance information, end trial, end free trial, no show | inglese ("END TRIAL" e "NO SHOW" sono previsti dal manuale Visa)
+# =====================================================================
+# 5. BORDO: parole singole da togliere solo in testa e in coda, ripetendo finché cambia qualcosa (mai in mezzo al nome)
+#    In TESTA mai "in", "il", "la", "lo", "le", "da", "di", "a", "al": sono l'inizio di molti nomi (In's Mercato, Il Gigante, Da Michele, La Piadineria)
+# =====================================================================
+BORDO_TESTA | trasferimento, sig, signor, signora, spett, pagamento, pagamenti, pagam, pag, pagato, pos, carta, carte, card, presso, del, ore, ora, op, operazione, acquisto, acquisti, addebito, addebiti, accredito, accr, add, sdd, sepa, rid, mav, rav, riba, debit, credit, debito, credito, visa, mastercard, maestro, bancomat, pagobancomat, postamat, contactless, nfc, chip, circuito, internet, online, eur, euro, chf, usd, gbp, n, nr, num, rif, ref, id, cod, per, su, con, favore, vs, vostro, vostra, ns, nostro, www, http, https, cb, dab, giro, bon, disp, ord, ben, benef, von, an, fur, bei, chez, para, por, to, at, from | in testa
+BORDO_CODA | biglietteria, degli, delle, dello, agli, alle, allo, dal, dalla, nel, nella, sul, sulla, il, lo, la, le, gli, eur, chf, usd, gbp, n, nr, num, no, rif, ref, id, cod, op, ore, ora, del, della, dei, di, da, de, du, des, a, ad, al, alla, in, con, per, su, e, ed, and, und, et, y, it, com, via, presso, pos, visa, mastercard, bancomat, contactless, nfc, apple, pay, storno, addebito, sdd, sepa | in coda
+# =====================================================================
+# 6. PREFISSO: intermediari davanti al nome del negozio. Il manuale Visa prevede "INTERMEDIARIO*NEGOZIO" (nome dell'intermediario anche abbreviato).
+#    Sul testo originale: PREFISSO, spazi, asterisco, NEGOZIO → si tiene il negozio. Senza asterisco: si toglie se dopo restano almeno 3 lettere.
+#    Se dopo il prefisso non resta nulla (o restano solo cifre) il prefisso È l'esercente: "PAYPAL", "Revolut*1234".
+#    Regola generale per quelli sconosciuti: "[A-Z0-9 .]{2,12}\*" seguito da almeno 3 lettere è quasi sempre un intermediario
+#    (eccezioni: AMZN Mktp, GOOGLE, MICROSOFT, UBER, LIM, APPLE, OPENAI, CLAUDE: lì il nome prima dell'asterisco è già il negozio).
+# =====================================================================
+PREFISSO | sumup, sum up | SumUp: "SUMUP *BAR ROSSI" [V]
+PREFISSO | paypal, pay pal, pp, pypl | PayPal: "PAYPAL *STEAM GAMES" [V]
+PREFISSO | zettle, izettle, iz, zettle by paypal, ztl | Zettle: "Zettle_*BAR ROSSI"
+PREFISSO | sq, squ, square, gosq com | Square: "SQ *BAR ROSSI"
+PREFISSO | stripe, st | Stripe: "STRIPE*NEGOZIO"
+PREFISSO | satispay, satispay sa | Satispay
+PREFISSO | klarna, klarna ab, klarna bank | Klarna: "KLARNA*NEGOZIO.IT" [V]
+PREFISSO | scalapay, scala pay, heylight, pagolight, oney, alma, clearpay, afterpay, floa, soisy, cofidis pagodil | pagamento a rate
+PREFISSO | mypos, my pos, 3cpayment | myPOS e altri
+PREFISSO | nexi, nexi pay, xpay, nexi xpay, nexi smartpos, cartasi | Nexi
+PREFISSO | axerve, gestpay, banca sella pos, sella | Axerve (Banca Sella)
+PREFISSO | viva, viva com, viva wallet, vivawallet | Viva.com
+PREFISSO | adyen, ady | Adyen
+PREFISSO | mollie | Mollie
+PREFISSO | google pay, gpay, googlepay | Google Pay
+PREFISSO | amazon pay, amzn pay, amz pay, amz, amazon payments | Amazon Pay
+PREFISSO | apple pay, applepay, samsung pay | portafogli del telefono
+PREFISSO | shopify, shop pay, shopify payments, sp | Shopify: "SP *NEGOZIO"
+PREFISSO | worldline, wl, wlp, sips, ingenico, ogone, postfinance checkout, saferpay, six payment, six, datatrans, wallee, payrexx | Worldline e altri fornitori svizzeri
+PREFISSO | worldpay, wp, checkout com, checkout, cko, braintree, bt, dlocal, payu, payplug, hipay, lemonway, lyra, paybox, monetico, systempay, payzen, buckaroo, multisafepay, pay nl, ccv, sisow, icepay, unzer, heidelpay, concardis, computop, payone, ratepay, novalnet, bluesnap, nuvei, safecharge, trustly, sofort, giropay, eps, ideal, bancontact, przelewy24, p24, dotpay, tpay, redsys, bizum, iyzico, paytr, everypay, montonio, barion, comgate, gopay, simplepay, epoch, segpay, ccbill | altri intermediari europei
+PREFISSO | twint, twint acq | TWINT (Svizzera): "TWINT *NEGOZIO"
+PREFISSO | dojo, teya, takepayments, elavon, fiserv, clover, lightspeed, toast, tst, paytm, paya, zapper, tap payments, telr | terminali di altri paesi
+PREFISSO | curve, crv | Curve: "CRV*ESSELUNGA"
+PREFISSO | revolut pay, revolut merchant | Revolut Pay (NON "revolut" da solo: è una ricarica)
+PREFISSO | mangopay sa per, mangopay sa, mangopay, mgp | Mangopay: "MGP*VINTED"
+PREFISSO | bancomat pay, tinaba, postepay, paytipper, pagaqui, mooney, sisalpay, lis pay, puntolis | circuiti e punti di pagamento italiani
+PREFISSO | teamsystem payments, ts pay, tspay, fattureincloud pay, gocardless, stripe sepa, adyen nv | incassi SDD per conto di altri
+PREFISSO | nayax, nyx, nya, payter, ccv vending, coges | distributori automatici
+PREFISSO | paddle, paddle net, fastspring, fs, digital river, dri, cleverbridge, 2checkout, 2co, lemonsqueezy, lemsqzy, gumroad, polar | rivenditori di software: "PADDLE.NET* PROGRAMMA"
+PREFISSO | wolt pay, takeaway, just eat takeaway | consegna di pasti
+# =====================================================================
+# 7. FORMA: forme societarie, da togliere in coda (e in mezzo solo quelle di almeno 3 lettere che non sono parole)
+#    "spa" in coda è la società, non il centro benessere. "coop" si toglie solo dentro "soc coop".
+# =====================================================================
+FORMA | soc coop sociale, soc coop soc, societa cooperativa sociale, coop sociale, soc coop agricola, spa, srl, srls, snc, sas, sapa, ss, scarl, scrl, scpa, sc, s c, scs, soc coop a r l, soc coop arl, soc coop, soc cooperativa, societa cooperativa, societa coop, societa consortile, consortile, coop a r l, coop arl, societa per azioni, societa a responsabilita limitata, societa semplice, societa agricola, societa benefit, soc agr, ss agricola, a socio unico, socio unico, unipersonale, uninominale, sb, sb srl, in liquidazione, ditta individuale, impresa individuale, di impresa, e c, ec, c, e figli, e figlio, figli, figlio, e associati, associati, unip, s a r, f lli, flli, fratelli, onlus, odv, ets, aps, asd, ssd, ssdrl, ssd arl, ssd a r l, asd arl, scarlpa, arl, a r l | Italia
+FORMA | gmbh, gmbh co kg, gmbh und co kg, co kg, kg, ohg, ag, se, ug, ug haftungsbeschrankt, haftungsbeschrankt, gbr, ek, e k, ev, e v, eg, mbh, kgaa, ges m b h, og | Germania, Austria, Svizzera
+FORMA | sa, sarl, sarls, sas, sasu, eurl, sci, snc, scop, et cie, cie, et cie sca, et cie s c a, sca, s c a, scs | Francia, Belgio, Lussemburgo, Svizzera
+FORMA | sl, slu, s l, sau, s a u, sll, scoop, lda, unipessoal lda, unipessoal, sociedad limitada, sociedad anonima | Spagna, Portogallo
+FORMA | ltd, limited, plc, llp, lp, llc, inc, incorporated, corp, corporation, co, company, co ltd, pty, pty ltd, pbc, dac, uc, clg, cic | Regno Unito, Irlanda, Stati Uniti
+FORMA | bv, nv, vof, cv, ab, aktiebolag, as, asa, a s, aps, oy, oyj, ehf, hf, uab, ou, osauhing, sia, doo, dd, jdoo, kft, zrt, bt, nyrt, sro, s r o, spol s r o, ks, spzoo, sp k, sp j, sa pl, ad, ead, eood, ood, epe, ike, ae, a e, sh p k, shpk, as tr | altri paesi europei
+# dopo queste, anche in mezzo, il nome è finito: vengono la città, l'indirizzo o i soci
+FORMA_FORTE | spa, srl, srls, snc, sas, sapa, scarl, scrl, scpa, soc coop, soc coop sociale, soc cooperativa, societa cooperativa, societa cooperativa sociale, societa per azioni, societa a responsabilita limitata, soc agr, societa agricola, societa semplice, unipersonale, ssdrl, arl, sarl, sasu, eurl, gmbh, kgaa, ohg, slu, ltd, limited, plc, llc, inc, corp, bv, nv, doo, spzoo, sro, aktiebolag
+# in testa: "ASD TENNIS CLUB LE PALME", "SOC. AGR. LE MIMOSE"
+FORMA_TESTA | asd, ssd, aps, ets, odv, onlus, soc agr, societa agricola, soc agricola, soc coop, societa cooperativa, ditta, ditta individuale, impresa individuale
+# =====================================================================
+# 8. PAESE: in coda alla descrizione (dopo la città). Codici ISO a 2 e 3 lettere e nomi per esteso
+# =====================================================================
+PAESE | it, ita, ital, itali, italia, italy, italie, italien | Italia
+PAESE | de, deu, ger, germania, germany, deutschland; at, aut, austria, osterreich; ch, che, svizzera, switzerland, schweiz, suisse; li, lie, liechtenstein | area tedesca
+PAESE | fr, fra, francia, france; be, bel, belgio, belgium, belgique; lu, lux, lussemburgo; nl, nld, paesi bassi, netherlands, nederland; mc, mco, monaco | Francia e Benelux
+PAESE | es, esp, spagna, spain, espana; pt, prt, portogallo, portugal; ad, and, andorra | Penisola iberica
+PAESE | gb, gbr, uk, regno unito, united kingdom, great britain; ie, irl, irlanda, ireland | Isole britanniche
+PAESE | dk, dnk, danimarca, danmark, denmark; se, swe, svezia, sverige, sweden; no, nor, norvegia, norge, norway; fi, fin, finlandia, finland; is, isl, islanda, iceland; ee, est, estonia; lv, lva, lettonia; lt, ltu, lituania | nord
+PAESE | pl, pol, polonia, polska, poland; cz, cze, repubblica ceca, czech republic; sk, svk, slovacchia; hu, hun, ungheria, magyarorszag, hungary; si, svn, slovenia, slovenija; hr, hrv, croazia, hrvatska, croatia; ro, rou, romania; bg, bgr, bulgaria; gr, grc, grecia, greece; cy, cyp, cipro, cyprus; mt, mlt, malta; al, alb, albania, shqiperi; rs, srb, serbia; ba, bih, bosnia; me, mne, montenegro; mk, mkd, macedonia; xk, kosovo; tr, tur, turchia, turkey, turkiye; ua, ukr, ucraina; md, mda, moldova | est e sud-est
+PAESE | sm, smr, san marino; va, vat, citta del vaticano, vatican city | enclavi
+PAESE | us, usa, united states, stati uniti; ca, can, canada; ny, wa, tx, ma, fl, il, or, nj, nv, co, dc | America (anche sigle degli stati: "OPENAI.COM CA")
+PAESE | hk, hkg, hong kong; cn, chn, china, cina; sg, sgp, singapore; jp, jpn, japan, giappone; ae, are, uae, emirati arabi; in, ind, india; th, tha, thailand; au, aus, australia; il, isr, israel; eg, egy, egypt; ma, mar, morocco, marocco; tn, tun, tunisia; br, bra, brasil; mx, mex, mexico | resto del mondo
+# Sigle di provincia: si tolgono solo in coda E se seguite da un codice paese, fra parentesi o dopo una città ("NOVARA NO ITA", "ATM NOVARA (NO)")
+PROVINCIA | ag, al, an, ao, ap, aq, ar, at, av, ba, bg, bi, bl, bn, bo, br, bs, bt, bz, ca, cb, ce, ch, ci, cl, cn, co, cr, cs, ct, cz, en, fc, fe, fg, fi, fm, fr, ge, go, gr, im, is, kr, lc, le, li, lo, lt, lu, mb, mc, me, mi, mn, mo, ms, mt, na, no, nu, og, or, ot, pa, pc, pd, pe, pg, pi, pn, po, pr, pt, pu, pv, pz, ra, rc, re, rg, ri, rm, rn, ro, sa, si, so, sp, sr, ss, su, sv, ta, te, tn, to, tp, tr, ts, tv, ud, va, vb, vc, ve, vi, vr, vs, vt, vv | ISTAT; comprese le province sarde vecchie e nuove
+# =====================================================================
+# 9. INDIRIZZO: i pagamenti PagoBancomat portano anche la via ("SALONE ROSSI SRL CORSO GARIBALDI PAVIA ITA") [V].
+#    Si taglia da queste parole in poi, ma solo se prima resta un nome che non sia soltanto un mestiere (parole-generiche.txt):
+#    "BAR VIA VENETO" resta intero. Non sono categorie: "corso" qui è una strada.
+# =====================================================================
+INDIRIZZO | via, viale, v le, vle, corso, c so, cso, piazza, p za, p zza, pza, pzza, piazzale, p le, ple, largo, l go, vicolo, vico, strada statale, strada provinciale, strada, s s, s p, s n c km, contrada, c da, localita, loc, frazione, fraz, lungomare, lungarno, lungotevere, lungolago, fondamenta, traversa, circonvallazione, tangenziale, c o centro commerciale, centro commerciale, zona industriale, z i | italiano
+INDIRIZZO | strasse, str, platz, allee, gasse, rue, avenue, ave, bd, blvd, boulevard, quai, route de, chemin de, calle, plaza, avenida, avda, paseo, carrer, carretera, ctra, street, road, rd, highway, hwy, rua, praca | altre lingue
+# =====================================================================
+# 10. CITTÀ in coda al nome (campo di 13 caratteri nei circuiti di carta: i nomi lunghi arrivano troncati, "REGGIO NELL E").
+#     CITTA = si toglie se è in coda e prima resta almeno una parola. CITTA_AMBIGUA = è anche una parola comune o un cognome:
+#     si toglie solo se dopo c'è una sigla di provincia o un paese ("BAR ROSSI COMO IT" sì, "PIZZERIA AL PORTO" no).
+#     Se la città compare due volte in coda ("BEINASCO BEINASCO") si toglie due volte.
+#     Capoluoghi: elenco ISTAT (https://www.istat.it/storage/codici-unita-amministrative/Elenco-comuni-italiani.csv), 109 comuni.
+#     Per gli altri 7.787 comuni conviene usare lo stesso file, con la regola di CITTA_AMBIGUA.
+# =====================================================================
+# parole con cui un nome non può finire: se la città viene subito dopo, è parte del nome ("BELLA NAPOLI", "COMUNE DI ANCONA", "TEATRO COMUNALE BOLOGNA")
+SOSPESA | di, of, da, de, del, della, dei, degli, delle, dello, al, alla, ai, agli, alle, allo, il, lo, la, le, gli, un, una, in, nel, nella, sul, sulla, ad, ed, and, the, by, per, con, du, des, les, los, las, el, am, im, zum, zur, der, die, das, san, santa, santo, sant, bella, nuova, vecchia, antica, grande, piccola, bel, bello, old, new, little, big, porta, villa, stadio, citta, comune, comunale, comunali, nazionale, civico, civica, civile, municipale, regionale, provinciale, statale
+# parole che accanto a un marchio non dicono un altro negozio ("TIM POINT", "Q8 SELF"): servono alle chiavi con "~" e ai marchi scritti attaccati ("VODAFONECARD")
+# dopo "di" queste non sono il cognome del titolare: "FIOR DI LATTE", "SAPORI DI PUGLIA"
+NON_TITOLARE | latte, mare, monte, montagna, campagna, casa, terra, sole, luna, notte, vino, pane, pasta, pizza, riso, bosco, lago, fiume, collina, paese, citta, quartiere, zona, qualita, stagione, gusto, sapore, sapori, bellezza, benessere, salute, paradiso, sogno, sogni, moda, stile, classe, famiglia, nonna, nonno, mamma, zia, zio, strada, mezzo, fronte, sotto, sopra, sicilia, sardegna, puglia, calabria, campania, basilicata, molise, abruzzo, marche, umbria, toscana, liguria, piemonte, lombardia, veneto, friuli, romagna, langa, salento, maremma, cadore, italia, francia, spagna, grecia, napoli, roma, milano, bologna, verona, firenze, venezia, torino, genova, palermo, bari, parma, modena, brera, capodimonte, formazione, lingue, danza, ballo, musica, calcio, sci, servizio, vita, cura, riposo, spesa, frutta, verdura, carne, pesce, mozzarella, bufala, cioccolato, gelato, caffe, birra
+GENERICA | it, eu, com, ita, ital, itali, italia, italy, spa, srl, self, station, stazione, servizio, servizi, store, shop, shopping, point, center, centro, negozio, negozi, express, city, local, online, on, line, app, web, card, pay, plus, premium, mobile, ricarica, ricariche, fattura, bolletta, kids, bambino, donna, uomo, home, casa, outlet, area, nord, sud, est, ovest, superstore, group, gruppo, retail, service, services, europe, europa, international, marketplace, distribuzione, easy, matic, eats
+# --- capoluoghi di provincia ---
+CITTA | torino, turin | TO
+CITTA | vercelli | VC
+CITTA | novara | NO
+CITTA | cuneo | CN
+CITTA | asti | AT
+CITTA | alessandria | AL
+CITTA | biella | BI
+CITTA | verbania, verbania intra, verbania pallanza | VB
+CITTA | aosta, aoste | AO
+CITTA | varese | VA
+CITTA | como | CO
+CITTA | sondrio | SO
+CITTA | milano, milan, mailand | MI
+CITTA | bergamo | BG
+CITTA | brescia | BS
+CITTA | pavia | PV
+CITTA | cremona | CR
+CITTA | mantova | MN
+CITTA | lecco | LC
+CITTA | lodi | LO
+CITTA | monza, monza e brianza | MB
+CITTA | bolzano, bozen, bolzano bozen | BZ
+CITTA | trento, trient | TN
+CITTA | verona | VR
+CITTA | vicenza | VI
+CITTA | belluno | BL
+CITTA | treviso | TV
+CITTA | venezia, venice, venedig, mestre, marghera | VE
+CITTA | padova, padua | PD
+CITTA | rovigo | RO
+CITTA | udine | UD
+CITTA | gorizia | GO
+CITTA | trieste | TS
+CITTA | pordenone | PN
+CITTA | imperia | IM
+CITTA | savona | SV
+CITTA | genova, genoa | GE
+CITTA | la spezia, spezia | SP
+CITTA | piacenza | PC
+CITTA | parma | PR
+CITTA | reggio nell emilia, reggio emilia, reggio nell e, reggio nell emi, reggio em | RE
+CITTA | modena | MO
+CITTA | bologna | BO
+CITTA | ferrara | FE
+CITTA | ravenna | RA
+CITTA | forli, forli cesena, cesena | FC
+CITTA | rimini | RN
+CITTA_AMBIGUA | massa, massa carrara, carrara | MS
+CITTA | lucca | LU
+CITTA | pistoia | PT
+CITTA | firenze, florence, florenz | FI
+CITTA | livorno | LI
+CITTA | pisa | PI
+CITTA | arezzo | AR
+CITTA | siena | SI
+CITTA | grosseto | GR
+CITTA | prato | PO
+CITTA | perugia | PG
+CITTA | terni | TR
+CITTA | pesaro, urbino, pesaro e urbino | PU
+CITTA | ancona | AN
+CITTA | macerata | MC
+CITTA | ascoli piceno, ascoli | AP
+CITTA_AMBIGUA | fermo | FM
+CITTA | viterbo | VT
+CITTA | rieti | RI
+CITTA | roma, rome, rom | RM
+CITTA | latina | LT
+CITTA | frosinone | FR
+CITTA | l aquila, aquila | AQ
+CITTA | teramo | TE
+CITTA | pescara | PE
+CITTA | chieti | CH
+CITTA | campobasso | CB
+CITTA | isernia | IS
+CITTA | caserta | CE
+CITTA | benevento | BN
+CITTA | napoli, naples, neapel | NA
+CITTA | avellino | AV
+CITTA | salerno | SA
+CITTA | foggia | FG
+CITTA | bari | BA
+CITTA | taranto | TA
+CITTA | brindisi | BR
+CITTA | lecce | LE
+CITTA | andria | BT
+CITTA | barletta | BT
+CITTA | trani | BT
+CITTA | potenza | PZ
+CITTA | matera | MT
+CITTA | cosenza | CS
+CITTA | catanzaro | CZ
+CITTA | reggio di calabria, reggio calabria, reggio calabr, reggio cal, reggio di cal | RC
+CITTA | crotone | KR
+CITTA | vibo valentia, vibo valent | VV
+CITTA | trapani | TP
+CITTA | palermo | PA
+CITTA | messina | ME
+CITTA | agrigento | AG
+CITTA | caltanissetta, caltanisetta | CL
+CITTA | enna | EN
+CITTA | catania | CT
+CITTA | ragusa | RG
+CITTA | siracusa, syracuse | SR
+CITTA | sassari | SS
+CITTA | nuoro | NU
+CITTA | cagliari | CA
+CITTA | oristano | OR
+CITTA | carbonia, iglesias | SU
+# --- altri comuni grandi, turistici o sede di aeroporti e centri commerciali ---
+CITTA | segrate, sesto san giovanni, sesto s giovanni, cinisello balsamo, cinisello, corsico, assago, rozzano, legnano, cologno monzese, san donato milanese, san giuliano milanese, pioltello, bollate, paderno dugnano, garbagnate milanese, abbiategrasso, cernusco sul naviglio, buccinasco, trezzano sul naviglio, carugate, basiglio, lainate | MI
+CITTA_AMBIGUA | magenta | MI
+CITTA | busto arsizio, gallarate, saronno, ferno, somma lombardo, tradate, luino | VA
+CITTA | malpensa | VA
+CITTA | seregno, lissone, cesano maderno, brugherio, vimercate, limbiate, agrate brianza | MB
+CITTA | desio | MB
+CITTA | treviglio, dalmine, orio al serio, curno, seriate | BG
+CITTA | desenzano del garda, desenzano, sirmione, lonato del garda, montichiari, rovato, ponte di legno | BS
+CITTA | salo | BS
+CITTA_AMBIGUA | chiari | BS
+CITTA | mariano comense, bellagio, menaggio | CO
+CITTA | cantu | CO
+CITTA_AMBIGUA | erba | CO
+CITTA | livigno, bormio, chiavenna, morbegno, tirano, madesimo | SO
+CITTA | vigevano, voghera, mortara | PV
+CITTA | moncalieri, collegno, settimo torinese, grugliasco, nichelino, ivrea, pinerolo, carmagnola, venaria reale, orbassano, beinasco, sestriere, bardonecchia, caselle torinese | TO
+CITTA | rivoli, chieri | TO
+CITTA | fossano, savigliano, mondovi | CN
+CITTA | bra | CN
+CITTA_AMBIGUA | alba | CN
+CITTA | bellinzago novarese, vicolungo, oleggio, borgomanero, trecate | NO
+CITTA | arona | NO
+CITTA | stresa, domodossola, omegna | VB
+CITTA | courmayeur, la thuile, saint vincent, pre saint didier | AO
+CITTA | cervinia | AO
+CITTA | albenga, finale ligure, loano, varazze | SV
+CITTA | alassio | SV
+CITTA | sanremo, ventimiglia, bordighera, diano marina | IM
+CITTA | rapallo, chiavari, sestri levante, santa margherita ligure, portofino, recco | GE
+CITTA | sarzana, lerici, riomaggiore, monterosso al mare, levanto | SP
+CITTA | lido di jesolo, chioggia, san dona di piave, portogruaro, caorle, bibione, spinea, marcon, noventa di piave | VE
+CITTA | jesolo | VE
+CITTA_AMBIGUA | mira | VE
+CITTA | conegliano, castelfranco veneto, montebelluna, mogliano veneto, oderzo, vittorio veneto | TV
+CITTA | abano terme, montegrotto terme, monselice, albignasego, limena | PD
+CITTA_AMBIGUA | cittadella | PD
+CITTA | bassano del grappa, schio, thiene, valdagno, arzignano, montecchio maggiore, asiago | VI
+CITTA | villafranca di verona, legnago, san giovanni lupatoto, bussolengo, peschiera del garda, bardolino, lazise, malcesine, castelnuovo del garda | VR
+CITTA | garda | VR
+CITTA | cortina d ampezzo, falcade, auronzo di cadore | BL
+CITTA | feltre | BL
+CITTA_AMBIGUA | cortina | BL
+CITTA | rovereto, riva del garda, pergine valsugana, madonna di campiglio, canazei, cavalese, predazzo, folgaria | TN
+CITTA | moena | TN
+CITTA_AMBIGUA | arco | TN
+CITTA | merano, meran, bressanone, brixen, brunico, bruneck, laives, ortisei, corvara in badia, selva di val gardena | BZ
+CITTA | lignano sabbiadoro, tavagnacco, codroipo, latisana, tarvisio, martignacco | UD
+CITTA_AMBIGUA | grado | UD
+CITTA | sacile, porcia, azzano decimo | PN
+CITTA | imola, casalecchio di reno, san lazzaro di savena, castenaso, zola predosa | BO
+CITTA | carpi, sassuolo, formigine, mirandola, maranello | MO
+CITTA | vignola | MO
+CITTA | faenza, cervia, milano marittima | RA
+CITTA | lugo | RA
+CITTA | cesenatico, savignano sul rubicone, forlimpopoli | FC
+CITTA | riccione, bellaria igea marina, misano adriatico, santarcangelo di romagna | RN
+CITTA_AMBIGUA | cattolica | RN
+CITTA | empoli, scandicci, sesto fiorentino, campi bisenzio, bagno a ripoli, pontassieve, borgo san lorenzo, barberino di mugello, reggello | FI
+CITTA | viareggio, forte dei marmi, camaiore, pietrasanta, capannori | LU
+CITTA | pontedera, san giuliano terme | PI
+CITTA_AMBIGUA | cascina | PI
+CITTA | cecina, piombino, rosignano marittimo, castagneto carducci, portoferraio, porto azzurro | LI
+CITTA | orbetello, castiglione della pescaia, follonica, monte argentario, porto santo stefano | GR
+CITTA | poggibonsi, colle di val d elsa, montepulciano, san gimignano, chianciano terme | SI
+CITTA | cortona, montevarchi, sansepolcro, foiano della chiana | AR
+CITTA | foligno, spoleto, citta di castello, gubbio, corciano, bastia umbra | PG
+CITTA | assisi | PG
+CITTA | jesi, senigallia, falconara marittima, osimo, fabriano, civitanova marche, numana, sirolo | AN
+CITTA | san benedetto del tronto, grottammare | AP
+CITTA_AMBIGUA | san benedetto | AP
+CITTA | gabicce mare | PU
+CITTA | fano | PU
+CITTA | fiumicino, ciampino, pomezia, guidonia montecelio, tivoli, velletri, civitavecchia, ladispoli, frascati, monterotondo, ostia, lido di ostia, valmontone, castel romano | RM
+CITTA | anzio | RM
+CITTA_AMBIGUA | nettuno | RM
+CITTA | aprilia, formia, terracina, gaeta, sabaudia, san felice circeo, ponza | LT
+CITTA | cassino, alatri | FR
+CITTA_AMBIGUA | sora | FR
+CITTA | montesilvano, spoltore, citta sant angelo | PE
+CITTA | lanciano, ortona, francavilla al mare, san giovanni teatino | CH
+CITTA_AMBIGUA | vasto | CH
+CITTA | giulianova, roseto degli abruzzi, alba adriatica | TE
+CITTA | giugliano in campania, pozzuoli, casoria, torre del greco, castellammare di stabia, ercolano, san giorgio a cremano, pomigliano d arco, afragola, positano, procida | NA
+CITTA | nola, pompei, sorrento, capri, ischia, forio | NA
+CITTA_AMBIGUA | portici | NA
+CITTA | battipaglia, cava de tirreni, nocera inferiore, scafati, amalfi, agropoli, pontecagnano faiano, eboli | SA
+CITTA | aversa, marcianise, maddaloni, santa maria capua vetere | CE
+CITTA | altamura, molfetta, bitonto, polignano a mare, corato, gravina in puglia, modugno, casamassima, alberobello, putignano | BA
+CITTA_AMBIGUA | monopoli | BA
+CITTA | bisceglie, canosa di puglia | BT
+CITTA | cerignola, manfredonia, san severo, vieste, lucera, san giovanni rotondo | FG
+CITTA | ostuni, fasano, francavilla fontana | BR
+CITTA | gallipoli, otranto, galatina, porto cesareo, ugento, melendugno | LE
+CITTA | nardo | LE
+CITTA_AMBIGUA | maglie | LE
+CITTA | martina franca, massafra, grottaglie, manduria | TA
+CITTA | melfi, maratea | PZ
+CITTA | policoro, bernalda | MT
+CITTA | corigliano rossano, castrovillari | CS
+CITTA_AMBIGUA | rende | CS
+CITTA | lamezia terme, soverato | CZ
+CITTA | tropea | VV
+CITTA_AMBIGUA | pizzo | VV
+CITTA | villa san giovanni, gioia tauro, siderno | RC
+CITTA | bagheria, carini, cefalu, monreale, termini imerese, partinico | PA
+CITTA | acireale, misterbianco, belpasso, gravina di catania, caltagirone, giarre | CT
+CITTA_AMBIGUA | paterno | CT
+CITTA | taormina, giardini naxos, milazzo, barcellona pozzo di gotto, lipari | ME
+CITTA | marsala, mazara del vallo, alcamo, san vito lo capo, favignana, pantelleria | TP
+CITTA | sciacca, licata, canicatti, lampedusa | AG
+CITTA | gela | CL
+CITTA | scicli, pozzallo | RG
+CITTA | modica | RG
+CITTA_AMBIGUA | vittoria | RG
+CITTA | avola | SR
+CITTA_AMBIGUA | augusta, noto | SR
+CITTA | olbia, alghero, porto cervo, arzachena, santa teresa gallura, porto torres, san teodoro | SS
+CITTA | palau | SS
+CITTA_AMBIGUA | la maddalena | SS
+CITTA | quartu sant elena, selargius, assemini, elmas, villasimius | CA
+CITTA | pula | CA
+CITTA | tortoli, orosei, dorgali, siniscola | NU
+CITTA | termoli | CB
+# --- comuni il cui nome contiene una parola di mestiere ("Abano Terme", "Forno Canavese", "Mercato Saraceno"): togliere la città prima di cercare i mestieri ---
+CITTA | forno canavese, agliano terme, acqui terme, castello dell acqua, chiesa in valmalenco, gaverina terme, san pellegrino terme, trescore balneario, sant omobono terme, angolo terme, darfo boario terme, vallio terme | Italia
+CITTA | godiasco salice terme, miradolo terme, rivanazzano terme, appiano sulla strada del vino, caldaro sulla strada del vino, cortaccia sulla strada del vino, cortina sulla strada del vino, magre sulla strada del vino, montagna sulla strada del vino, salorno sulla strada del vino, termeno sulla strada del vino, caderzone terme | Italia
+CITTA | garniga terme, levico terme, roncegno terme, sant orsola terme, comano terme, san martino buon albergo, velo veronese, recoaro terme, velo d astico, battaglia terme, galzignano terme, arta terme | Italia
+CITTA | forni avoltri, forni di sopra, forni di sotto, salsomaggiore terme, castel san pietro terme, alto reno terme, riolo terme, castrocaro terme e terra del sole, mercato saraceno, monsummano terme, montecatini terme, gambassi terme | Italia
+CITTA | santa luce, casciana terme lari, rapolano terme, mercatino conca, monte grimano terme, acquasanta terme, caramanico terme, popoli terme, valle agricola, telese terme, casamicciola terme, contursi terme | Italia
+CITTA | mercato san severino, santa cesarea terme, uggiano la chiesa, feroleto della chiesa, ali terme, terme vigliatore | Italia
+CITTA_AMBIGUA | piscina, calcio, tires, medicina, taverna, posada, musei | Italia
+# --- gli altri comuni (elenco ISTAT del 2026): ambigui quelli che sono anche un cognome, una parola comune o un marchio ---
+CITTA | abbateggio, acciano, alfedena, ancarano, anversa degli abruzzi, arielli, ateleta, avezzano, balsorano, barisciano, bisenti, bolognano, brittoli, bugnara, bussi sul tirino, cagnano amiterno, calascio, campo di giove, campotosto, canistro, canosa sannita, cansano, canzano, capestrano, capistrello, capitignano, caporciano, cappadocia, cappelle sul tavo, carapelle calvisio, carpineto della nora, carpineto sinello, carsoli, carunchio, casalanguida, casalbordino, casalincontrada, castel castagna, castel del monte, castel di ieri, castel di sangro, castel frentano, castelguidone, castellafiume, castellalto, castelvecchio calvisio, castelvecchio subequo, castiglione a casauria, castiglione messer marino, castiglione messer raimondo, castilenti, catignano, celenza sul trigno, cepagatti, cermignano, civita d antino, civitaluparella, civitaquana, civitella alfedena, civitella del tronto, civitella messer raimondo, civitella roveto, collarmele, collecorvino, colledara, colledimacine, colledimezzo, collelongo, collepietro, colonnella, controguerra, corfinio, corropoli, crognaleto, cugnoli, dogliola, fara filiorum petri, fara san martino, farindola, fontecchio, fresagrandinaria, gagliano aterno, gessopalena, gioia dei marsi, goriano sicoli, guardiagrele, introdacqua, isola del gran sasso d italia, lama dei peligni, lecce nei marsi, lentella, lettomanoppello, lettopalena, loreto aprutino, luco dei marsi, magliano de marsi, manoppello, martinsicuro, massa d albe, miglianico, molina aterno, montazzoli, montebello di bertona, montebello sul sangro, monteferrante, montefino, montelapiano, montenerodomo, monteodorisio, montereale, montorio al vomano, morro d oro, mosciano sant angelo, moscufo, mozzagrogna, navelli, nocciano, notaresco, oricola, orsogna, ortona dei marsi, ortucchio, ovindoli, pacentro, paglieta, palmoli, penna sant andrea, pennadomo, pennapiedimonte, pescasseroli, pescina, pescocostanzo, pescosansonesco, pettorano sul gizio, pianella, picciano, pietracamela, pietraferrazzana, pietranico, pizzoli, poggio picenze, poggiofiorito, pollutri, prata d ansidonia, pratola peligna, ripa teatina, rivisondoli, rocca di botte, rocca di cambio, rocca di mezzo, rocca san giovanni, rocca santa maria, roccacasale, roccamontepiano, roccamorice, roccaraso, roccascalegna, roccaspinalveti, roio del sangro, rosciano, san benedetto dei marsi, san benedetto in perillis, san demetrio ne vestini, san giovanni lipioni, san martino sulla marrucina, san pio delle camere, san valentino in abruzzo citeriore, san vincenzo valle roveto, san vito chietino, sant egidio alla vibrata, sant eufemia a maiella, sant eusanio del sangro, sant eusanio forconese, santa maria imbaro, santo stefano di sessanio, schiavi di abruzzo, scontrone, scoppito, scurcola marsicana, secinaro, serramonacesca, sulmona, taranta peligna, tione degli abruzzi, tocco da casauria, torano nuovo, torino di sangro, tornareccio, tornimparte, torre de passeri, torrebruna, torrevecchia teatina, torricella peligna, tortoreto, tossicia, trasacco, treglio, tufillo, turrivalignani, villa celiera, villa sant angelo, villa santa lucia degli abruzzi, villa santa maria, villalago, villalfonsina, villavallelonga, villetta barrea, vittorito | Abruzzo (ISTAT)
+CITTA_AMBIGUA | aielli, alanno, altino, archi, ari, arsita, atessa, atri, barete, barrea, basciano, bellante, bisegna, bomba, borrello, bucchianico, campli, casacanditella, casoli, castelli, celano, cellino attanasio, cerchio, civitella casanova, cocullo, cortino, crecchio, cupello, elice, fagnano alto, fallo, fano adriano, filetto, fossa, fossacesia, fraine, frisa, furci, gamberale, gissi, giuliano teatino, guilmi, liscia, lucoli, morino, nereto, ocre, ofena, opi, palena, palombaro, penne, perano, pereto, pineto, pizzoferrato, pretoro, prezza, quadri, raiano, rapino, rocca pia, rosello, salle, san buono, san salvo, sant omero, sante marie, scafa, scanno, scerni, silvi, tagliacozzo, tollo, torricella sicura, vacri, valle castellana, vicoli, villamagna | Abruzzo (ISTAT)
+CITTA | albano di lucania, balvano, baragiano, calciano, calvera, castelgrande, castelmezzano, castelsaraceno, castronuovo di sant andrea, colobraro, corleto perticara, episcopia, fardella, filiano, forenza, francavilla in sinni, gallicchio, genzano di lucania, grumento nova, guardia perticara, lagonegro, latronico, marsicovetere, maschito, missanello, montalbano jonico, montemilone, montescaglioso, noepoli, oppido lucano, palazzo san gervasio, pescopagano, pietrapertosa, pisticci, rapolla, rionero in vulture, ripacandida, roccanova, rotondella, ruvo del monte, salandra, san chirico nuovo, san chirico raparo, san costantino albanese, san giorgio lucano, san martino d agri, san mauro forte, san paolo albanese, san severino lucano, sant angelo le fratte, sasso di castalda, satriano di lucania, savoia di lucania, scanzano jonico, terranova di pollino, tramutola, trecchina, valsinni, vietri di potenza, viggianello | Basilicata (ISTAT)
+CITTA_AMBIGUA | abriola, accettura, acerenza, aliano, anzi, armento, atella, avigliano, banzi, barile, bella, brienza, brindisi montagna, calvello, campomaggiore, cancellara, carbone, castelluccio inferiore, castelluccio superiore, cersosimo, chiaromonte, cirigliano, craco, ferrandina, garaguso, ginestra, gorgoglione, grassano, grottole, irsina, laurenzana, lauria, lavello, marsico nuovo, miglionico, moliterno, montemurro, muro lucano, nemoli, nova siri, oliveto lucano, picerno, pietragalla, pignola, pomarico, rapone, rivello, rotonda, ruoti, san fele, sant arcangelo, sarconi, senise, spinoso, stigliano, teana, tito, tolve, tricarico, trivigno, tursi, vaglio basilicata, venosa, viggiano | Basilicata (ISTAT)
+CITTA | acquaformosa, acquappesa, acquaro, agnana calabra, albidona, alessandria del carretto, altilia, amaroni, antonimina, argusto, bagaladi, bagnara calabra, belvedere di spinello, belvedere marittimo, bivongi, bocchigliero, botricello, bovalino, briatico, brognaturo, bruzzano zeffirio, buonvicino, caccuri, calanna, calopezzati, caloveto, candidoni, caraffa del bianco, caraffa di catanzaro, cardeto, carfizzi, carlopoli, carpanzano, casali del manco, casignana, cassano all ionio, castelsilano, castrolibero, castroregio, caulonia, cellara, centrache, cerchiara di calabria, cerenzia, cerisano, cervicati, cerzeto, cessaniti, cinquefrondi, cittanova, condofuri, conflenti, cortale, cropalati, cropani, crucoli, decollatura, delianuova, dipignano, falconara albanese, falerna, ferruzzano, figline vegliaturo, filandari, filogaso, fiumefreddo bruzio, fossato serralta, francavilla angitola, francavilla marittima, francica, frascineto, fuscaldo, gagliato, galatro, gerocarne, gimigliano, gioiosa ionica, girifalco, gizzeria, grotteria, isca sullo ionio, isola di capo rizzuto, jacurso, joppolo, laganadi, lappano, lattarico, laureana di borrello, limbadi, longobucco, maierato, malvito, mandatoriccio, marano marchesato, marcedusa, marcellinara, marina di gioiosa ionica, maropati, melicucca, melicucco, melito di porto salvo, miglierina, molochio, monasterace, mongiana, mongrassano, montalto uffugo, montauro, montebello jonico, montegiordano, mormanno, motta san giovanni, motta santa lucia, mottafollone, nardodipace, nocera terinese, olivadi, oppido mamertina, orsomarso, palermiti, palizzi, pallagorio, papasidero, parghelia, pazzano, pedivigliano, pentone, petilia policastro, petrona, piane crati, pianopoli, pietrafitta, pietrapaola, plataci, portigliola, praia a mare, rizziconi, rocca di neto, roccabernarda, roccaforte del greco, roccella ionica, roghudi, rogliano, rombiolo, roseto capo spulico, san benedetto ullano, san cosmo albanese, san costantino calabro, san demetrio corone, san donato di ninea, san giorgio albanese, san giorgio morgeto, san giovanni di gerace, san giovanni in fiore, san gregorio d ippona, san lorenzo bellizzi, san lorenzo del vallo, san mango d aquino, san marco argentano, san martino di finita, san mauro marchesato, san nicola arcella, san nicola da crissa, san nicola dell alto, san pietro a maida, san pietro apostolo, san pietro di carida, san pietro in amantea, san pietro in guarano, san vincenzo la costa, san vito sullo ionio, sant agata del bianco, sant agata di esaro, sant alessio in aspromonte, sant andrea apostolo dello ionio, sant eufemia d aspromonte, sant ilario dello ionio, santa caterina albanese, santa caterina dello ionio, santa cristina d aspromonte, santa domenica talao, santa maria del cedro, santa sofia d epiro, santo stefano di rogliano, santo stefano in aspromonte, saracena, satriano, scandale, sellia marina, serra d aiello, serra san bruno, serrastretta, settingiano, simbario, simeri crichi, sorbo san basile, sorianello, soveria mannelli, soveria simeri, spadola, spezzano della sila, spilinga, staletti, stefanaconi, stignano, taurianova, terranova da sibari, terranova sappo minulio, terravecchia, tiriolo, torano castello, torre di ruggiero, trebisacce, umbriatico, vaccarizzo albanese, vallefiorita, varapodio, vazzano, verbicaro, verzino, villapiana, zaccanopoli, zagarise, zumpano | Calabria (ISTAT)
+CITTA_AMBIGUA | acri, africo, aiello calabro, aieta, albi, altomonte, amantea, amato, amendolara, andali, anoia, aprigliano, ardore, arena, badolato, belcastro, belmonte calabro, belsito, benestare, bianchi, bianco, bisignano, bonifati, borgia, bova, bova marina, brancaleone, camini, campana, campo calabro, canna, canolo, capistrano, cardinale, careri, cariati, carolei, casabona, castiglione cosentino, celico, cenadi, cerva, cetraro, chiaravalle centrale, cicala, cimina, ciro, ciro marina, civita, cleto, colosimi, cosoleto, cotronei, crosia, curinga, cutro, dasa, davoli, diamante, dinami, domanico, drapia, fabrizia, fagnano castello, feroleto antico, filadelfia, firmo, fiumara, gasperina, gerace, giffone, grimaldi, grisolia, guardavalle, guardia piemontese, ionadi, lago, laino borgo, laino castello, locri, longobardi, lungro, luzzi, magisano, maida, maiera, malito, mammola, mangone, marano principato, martirano, martirano lombardo, martone, marzi, melissa, mendicino, mesoraca, mileto, montepaone, monterosso calabro, morano calabro, nicotera, nocara, oriolo, palmi, paludi, panettieri, paola, parenti, paterno calabro, petrizzi, pizzoni, placanica, platania, plati, polia, polistena, riace, ricadi, rocca imperiale, roggiano gravina, rosarno, rose, rota greca, rovito, samo, san basile, san calogero, san ferdinando, san fili, san floro, san lorenzo, san luca, san lucido, san procopio, san roberto, san sostene, san sosti, sangineto, sant onofrio, santa severina, savelli, scala coeli, scalea, scido, scigliano, scilla, sellia, seminara, serrata, sersale, sinopoli, soriano calabro, spezzano albanese, squillace, staiti, stilo, strongoli, tarsia, tortora, vallelonga, zambrone, zungri | Calabria (ISTAT)
+CITTA | agerola, aiello del sabato, albanella, altavilla irpina, altavilla silentina, alvignano, anacapri, apollosa, aquilonia, ariano irpino, arpaise, atena lucana, atripalda, bagnoli irpino, baia e latina, barano d ischia, baronissi, baselice, bellona, boscoreale, boscotrecase, bracigliano, brusciano, bucciano, buonabitacolo, buonalbergo, caianello, cairano, calvanico, calvi risorta, calvizzano, camerota, camigliano, campolattaro, campoli del monte taburno, camposano, cancello ed arnone, cannalonga, capaccio paestum, capodrise, caposele, capriati a volturno, capriglia irpina, carbonara di nola, cardito, carinaro, carinola, casagiove, casal di principe, casalbore, casalbuono, casalduni, casalnuovo di napoli, casaluce, casamarciano, casandrino, casapesenna, casapulla, casavatore, caselle in pittari, casola di napoli, cassano irpino, castel baronia, castel campagnano, castel di sasso, castel morrone, castel san giorgio, castel san lorenzo, castel volturno, castelcivita, castelfranci, castelfranco in miscano, castellabate, castello del matese, castello di cisterna, castelnuovo di conza, castelpagano, castelpoto, castelvenere, castelvetere in val fortore, castelvetere sul calore, castiglione del genovesi, cautano, celle di bulgheria, cellole, centola, ceppaloni, cercola, cerreto sannita, cervinara, cesinali, chianche, chiusano di san domenico, cicciano, cicerale, cimitile, ciorlano, colle sannita, colliano, comiziano, conca dei marini, conca della campania, controne, conza della campania, cusano mutri, domicella, dugenta, durazzano, faicchio, falciano del massico, fisciano, foglianise, foiano di val fortore, fontegreca, forchia, fragneto l abate, fragneto monforte, francolise, frasso telesino, frattamaggiore, frattaminore, frignano, gallo matese, giano vetusto, giffoni sei casali, giffoni valle piana, ginestra degli schiavoni, gioia sannitica, giungano, grazzanise, gricignano di aversa, grottaminarda, grottolella, grumo nevano, guardia sanframondi, lacco ameno, lacedonia, laureana cilento, luogosano, lusciano, manocalzati, marano di napoli, mariglianella, marzano di nola, massa di somma, massa lubrense, melito di napoli, melito irpino, melizzano, mignano monte lungo, mirabella eclano, moio della civitella, molinara, mondragone, montaguto, montano antilia, monte di procida, monte san giacomo, montecalvo irpino, montecorice, montecorvino pugliano, montecorvino rovella, montefalcione, montefalcone di val fortore, monteforte irpino, montefredane, montemiletto, montesano sulla marcellana, morigerati, morra de sanctis, moschiano, mugnano del cardinale, mugnano di napoli, ogliastro cilento, olevano sul tusciano, omignano, orta di atella, ospedaletto d alpinolo, pago del vallo di lauro, pago veiano, palomonte, pannarano, paolisi, parolise, pastorano, paternopoli, paupisi, pellezzano, perdifumo, pertosa, pesco sannita, petruro irpino, piaggine, piana di monte verna, piano di sorrento, piedimonte matese, pietradefusi, pietramelara, pietraroja, pietrastornina, pietravairano, pietrelcina, pimonte, poggiomarino, pollena trocchia, pollica, pontelatone, portico di caserta, prata di principato ultra, prata sannita, pratella, pratola serra, presenzano, puglianello, quadrelle, raviscanina, ricigliano, rocca d evandro, rocca san felice, roccabascerana, roccadaspide, roccagloriosa, roccamonfina, roccapiemonte, roccarainola, roccaromana, rocchetta e croce, romagnano al monte, ruviano, sala consilina, salento, salvitelle, salza irpina, san bartolomeo in galdo, san cipriano d aversa, san cipriano picentino, san felice a cancello, san gennaro vesuviano, san giorgio del sannio, san giorgio la molara, san giovanni a piro, san giuseppe vesuviano, san gregorio magno, san gregorio matese, san leucio del sannio, san lorenzo maggiore, san mango piemonte, san mango sul calore, san marco dei cavoti, san marco evangelista, san martino sannita, san martino valle caudina, san marzano sul sarno, san mauro cilento, san mauro la bruca, san michele di serino, san nicola baronia, san nicola la strada, san nicola manfredi, san paolo bel sito, san pietro al tanagro, san pietro infine, san potito sannitico, san potito ultra, san salvatore telesino, san sebastiano al vesuvio, san sossio baronia, san valentino torio, sant agata de goti, sant andrea di conza, sant angelo a cupolo, sant angelo a fasanella, sant angelo a scala, sant angelo all esca, sant angelo d alife, sant angelo dei lombardi, sant antonio abate, sant arcangelo trimonte, sant egidio del monte albino, santa croce del sannio, santa lucia di serino, santa maria a vico, santa maria la carita, santa maria la fossa, santo stefano del sole, santomenna, sassinoro, savignano irpino, scampitella, scisciano, senerchia, serramezzana, serrara fontana, sessa aurunca, sicignano degli alburni, solofra, solopaca, somma vesuviana, sparanise, succivo, taurano, taurasi, teggiano, terzigno, teverola, tocco caudio, tora e piccilli, torchiara, torella dei lombardi, torre le nocelle, torre orsaia, torrioni, trecase, trentinara, trentola ducenta, trevico, vairano patenora, valle dell angelo, valle di maddaloni, vallesaccarda, vallo della lucania, venticano, vibonati, vico equense, vietri sul mare, villa di briano, villa literno, villamaina, villanova del battista, villaricca, visciano, vitulazio, volturara irpina, zungoli | Campania (ISTAT)
+CITTA_AMBIGUA | acerno, acerra, ailano, airola, alfano, alife, amorosi, andretta, angri, apice, aquara, arienzo, arpaia, arzano, ascea, atrani, auletta, avella, bacoli, baiano, bellizzi, bellosguardo, bisaccia, bonea, bonito, buccino, caggiano, caiazzo, caivano, calabritto, calitri, calvi, campagna, campora, candida, capua, carife, casal velino, casaletto spartano, castelnuovo cilento, ceraso, cervino, cesa, cetara, circello, contrada, corbara, corleto monforte, crispano, cuccaro vetere, curti, dragoni, felitto, flumeri, fontanarosa, forino, formicola, frigento, furore, futani, galluccio, gesualdo, gioi, gragnano, greci, guardia lombardi, ispani, lapio, laurino, laurito, lauro, laviano, letino, lettere, liberi, limatola, lioni, liveri, lustra, macerata campania, magliano vetere, maiori, marigliano, marzano appio, mercogliano, meta, minori, moiano, monteforte cilento, montefusco, montella, montemarano, montesarchio, monteverde, montoro, morcone, nocera superiore, novi velia, nusco, oliveto citra, orria, ottati, ottaviano, padula, paduli, pagani, palma campania, parete, perito, petina, pignataro maggiore, pisciotta, polla, ponte, pontelandolfo, postiglione, praiano, prignano cilento, qualiano, quarto, quindici, ravello, recale, reino, riardo, rofrano, roscigno, rotondi, rutino, sacco, san lorenzello, san lupo, san marcellino, san nazzaro, san prisco, san rufo, san tammaro, san vitaliano, sant agnello, sant anastasia, sant antimo, sant arpino, sant arsenio, santa marina, santa paolina, sanza, sapri, sarno, sassano, saviano, scala, serino, serre, sessa cilento, siano, sirignano, sorbo serpico, sperone, stella cilento, stio, striano, sturno, summonte, teano, teora, torraca, torre annunziata, torrecuso, tortorella, tramonti, tufino, tufo, vallata, valva, vitulano, volla | Campania (ISTAT)
+CITTA | agazzano, albareto, albinea, alfonsine, alta val tidone, anzola dell emilia, argelato, bagnacavallo, bagnara di romagna, bagno di romagna, bagnolo in piano, baricella, bastiglia, bedonia, berceto, bertinoro, besenzone, bomporto, bondeno, boretto, borgo tossignano, borgo val di taro, borgonovo val tidone, brisighella, busseto, cadelbosco di sopra, calderara di reno, calendasco, calestano, campegine, campogalliano, camposanto, camugnano, carpaneto piacentino, casalfiumanese, casalgrande, casola valsenio, castel bolognese, castel d aiano, castel del rio, castel di casio, castel guelfo di bologna, castel maggiore, castel san giovanni, casteldelci, castell arquato, castellarano, castello d argile, castelnovo di sotto, castelnovo ne monti, castelvetro di modena, castelvetro piacentino, castiglione dei pepoli, cavriago, cerignale, civitella di romagna, codigoro, collecchio, colorno, compiano, concordia sulla secchia, conselice, copparo, corniglio, corte brugnatella, cortemaggiore, crevalcore, dovadola, ferriere, fiorenzuola d arda, fiscaglia, fiumalbo, fontanelice, fontanellato, fontevivo, fornovo di taro, frassinoro, fusignano, galeata, gambettola, gattatico, gemmano, gossolengo, gragnano trebbiense, granarolo dell emilia, grizzana morandi, gropparello, jolanda di savoia, lagosanto, lama mocogno, langhirano, lesignano de bagni, lizzano in belvedere, longiano, lugagnano val d arda, luzzara, malalbergo, marano sul panaro, marzabotto, massa lombarda, medesano, medolla, meldola, minerbio, molinella, monchio delle corti, mondaino, monghidoro, monte san pietro, montechiarugolo, montecopiolo, montecreto, montefiorino, montegridolfo, monterenzio, montescudo monte colombo, montese, montiano, monticelli d ongina, monzuno, morciano di romagna, mordano, morfasso, neviano degli arduini, nonantola, novafeltria, novellara, novi di modena, ostellato, ozzano dell emilia, palagano, palanzano, pavullo nel frignano, pellegrino parmense, pennabilli, pianello val tidone, pianoro, pieve di cento, pievepelago, piozzano, podenzano, poggio renatico, poggio torriana, polesine zibello, polinago, ponte dell olio, pontenure, portico e san benedetto, portomaggiore, poviglio, predappio, premilcuore, prignano sulla secchia, quattro castella, ravarino, reggiolo, rio saliceto, riolunato, riva del po, rivergaro, rocca san casciano, roncofreddo, rottofreno, rubiera, sala baganza, saludecio, san benedetto val di sambro, san cesario sul panaro, san felice sul panaro, san giorgio di piano, san giorgio piacentino, san giovanni in marignano, san giovanni in persiceto, san martino in rio, san mauro pascoli, san pietro in casale, san pietro in cerro, san polo d enza, san secondo parmense, sant agata bolognese, sant agata feltria, sant agata sul santerno, sant ilario d enza, sarmato, sarsina, sassofeltrio, savignano sul panaro, scandiano, serramazzoni, sestola, sissa trecasali, sogliano al rubicone, solignano, sorbolo mezzani, spilamberto, talamello, terre del reno, tizzano val parma, tornolo, torrile, traversetolo, tredozio, tresignana, valmozzola, valsamoggia, varano de melegari, ventasso, vergato, verghereto, vernasca, vezzano sul crostolo, vigarano mainarda, vigolzone, villanova sull arda, voghiera | Emilia-Romagna (ISTAT)
+CITTA_AMBIGUA | alseno, argenta, baiso, bardi, bentivoglio, bettola, bibbiano, bobbio, bore, borghi, brescello, budrio, cadeo, campagnola emilia, canossa, caorso, carpineti, casina, castelfranco emilia, castelnuovo rangone, cavezzo, cento, coli, comacchio, coriano, correggio, cotignola, dozza, fabbrico, fanano, farini, felino, fidenza, finale emilia, fiorano modenese, gaggio montano, galliera, gatteo, gazzola, goro, gualtieri, guastalla, guiglia, loiano, maiolo, masi torello, mesola, modigliana, montecchio emilia, montefiore conca, noceto, ottone, roccabianca, rolo, russi, sala bolognese, san clemente, san leo, san possidonio, san prospero, santa sofia, sasso marconi, solarolo, soliera, soragna, terenzo, toano, travo, varsi, verucchio, vetto, viano, villa minozzo, zerba, ziano piacentino, zocca | Emilia-Romagna (ISTAT)
+CITTA | aiello del friuli, ampezzo, aquileia, artegna, attimis, bagnaria arsa, basiliano, bertiolo, bicinicco, bordano, buttrio, camino al tagliamento, campoformido, campolongo tapogliano, capriva del friuli, casarsa della delizia, cassacco, castelnovo del friuli, castions di strada, cavasso nuovo, cavazzo carnico, cercivento, cervignano del friuli, chiopris viscone, chiusaforte, cimolais, cividale del friuli, clauzetto, colloredo di monte albano, comeglians, cordenons, cordovado, cormons, corno di rosazzo, coseano, devin nabre ina, dignano, doberdo del lago, doberdob, dolegna del collio, drenchia, duino aurisina, enemonzo, erto e casso, fagagna, farra d isonzo, fiumicello villa vicentina, flaibano, fogliano redipuglia, fontanafredda, forgaria nel friuli, gemona del friuli, gradisca d isonzo, grimacco, lestizza, lusevera, magnano in riviera, malborghetto valbruna, marano lagunare, mariano del friuli, mereto di tomba, moggio udinese, moimacco, monfalcone, monrupino, montenars, montereale valcellina, morsano al tagliamento, mortegliano, muzzana del turgnano, pagnacco, palazzolo dello stella, palmanova, paluzza, pasian di prato, pasiano di pordenone, paularo, pavia di udine, pinzano al tagliamento, pocenia, polcenigo, pontebba, porpetto, povoletto, pozzuolo del friuli, pradamano, prata di pordenone, prato carnico, pravisdomini, precenicco, premariacco, prepotto, pulfero, ragogna, ravascletto, reana del rojale, remanzacco, repentabor, resiutta, rigolato, rive d arcano, rivignano teor, romans d isonzo, ronchi dei legionari, ronchis, roveredo in piano, sagrado, san canzian d isonzo, san daniele del friuli, san dorligo della valle, san floriano del collio, san giorgio della richinvelda, san giorgio di nogaro, san giovanni al natisone, san lorenzo isontino, san martino al tagliamento, san pier d isonzo, san pietro al natisone, san vito al tagliamento, san vito al torre, san vito di fagagna, santa maria la longa, sappada, savogna, savogna d isonzo, sedegliano, sequals, sesto al reghena, sgonico, socchieve, sovodnje ob so i, staranzano, stregna, taipana, talmassons, tarcento, terzo d aquileia, teverjan, tolmezzo, torreano, torviscosa, tramonti di sopra, tramonti di sotto, trasaghis, travesio, treppo grande, treppo ligosullo, tricesimo, trivignano udinese, turriaco, valvasone arzene, venzone, verzegnis, villesse, vito d asio, zoppola | Friuli-Venezia Giulia (ISTAT)
+CITTA_AMBIGUA | amaro, andreis, arba, aviano, barcis, brugnera, budoia, buja, caneva, carlino, chions, claut, dogna, dolina, faedis, fanna, fiume veneto, frisanco, gonars, lauco, majano, maniago, manzano, medea, meduno, moraro, moruzzo, mossa, muggia, nimis, osoppo, ovaro, preone, raveo, resia, ruda, san leonardo, san quirino, sauris, spilimbergo, sutrio, vajont, varmo, villa santina, visco, vivaro, zgonik, zuglio | Friuli-Venezia Giulia (ISTAT)
+CITTA | acquafondata, acquapendente, albano laziale, allumiere, amaseno, anguillara sabazia, anticoli corrado, antrodoco, arcinazzo romano, ariccia, arlena di castro, bagnoregio, barbarano romano, bassano in teverina, bellegra, belmonte in sabina, bolsena, bomarzo, borbona, borgorose, boville ernica, bracciano, broccostella, calcata, campagnano di roma, campodimele, campoli appennino, canale monterano, canepina, cantalice, cantalupo in sabina, capodimonte, capranica prenestina, caprarola, carbognano, casalattico, casaprota, casperia, castel di tora, castel gandolfo, castel madama, castel san pietro romano, castel sant angelo, castel sant elia, castelforte, castelliri, castelnuovo di farfa, castelnuovo di porto, castelnuovo parano, castiglione in teverina, castro dei volsci, castrocielo, celleno, cellere, ceprano, cerreto laziale, cervara di roma, cervaro, cerveteri, ciciliano, cineto romano, cisterna di latina, cittaducale, cittareale, civitella d agliano, civitella san paolo, colfelice, collalto sabino, colle di tora, colle san magno, colleferro, collegiove, collepardo, collevecchio, colli sul velino, concerviano, configni, contigliano, corchiano, coreno ausonio, cottanello, fabrica di roma, falvaterra, fara in sabina, ferentino, fiamignano, filacciano, filettino, fontechiari, formello, gallicano nel lazio, gavignano, genazzano, genzano di roma, giuliano di roma, gradoli, graffignano, greccio, grottaferrata, grotte di castro, guarcino, ischia di castro, isola del liri, lanuvio, lariano, lubriano, mandela, manziana, marcetelli, mazzano romano, micigliano, minturno, montalto di castro, montasola, monte compatri, monte porzio catone, monte san biagio, monte san giovanni campano, monte san giovanni in sabina, montebuono, montefiascone, monteflavio, montelibretti, monterosi, montopoli di sabina, morlupo, morro reatino, nazzano, olevano romano, paganico sabino, palestrina, paliano, palombara sabina, patrica, percile, pescorocchiano, pescosolido, piansano, picinisco, piedimonte san germano, pignataro interamna, pisoniano, poggio bustone, poggio mirteto, poggio san lorenzo, pontinia, ponzano romano, priverno, proceno, prossedi, rignano flaminio, riofreddo, rivodutri, rocca d arce, rocca di cave, rocca di papa, rocca priora, rocca santo stefano, rocca sinibalda, roccagiovine, roccagorga, roccantica, roccasecca, roccasecca dei volsci, ronciglione, roviano, sacrofano, salisano, sambuci, san biagio saracinisco, san donato val di comino, san giorgio a liri, san giovanni incarico, san gregorio da sassola, san lorenzo nuovo, san polo dei cavalieri, san vito romano, san vittore del lazio, sant ambrogio sul garigliano, sant andrea del garigliano, sant angelo romano, sant elia fiumerapido, santi cosma e damiano, santopadre, saracinesco, scandriglia, sermoneta, settefrati, sgurgola, soriano nel cimino, sperlonga, spigno saturnia, stimigliano, strangolagalli, subiaco, terelle, tessennano, torre cajetani, torri in sabina, torrice, torricella in sabina, torrita tiberina, trevi nel lazio, trevignano romano, trivigliano, turania, tuscania, valentano, vallecorsa, vallemaio, vallepietra, vallerotonda, vallinfreda, vasanello, ventotene, vetralla, vicalvi, vico nel lazio, vicovaro, vignanello, villa san giovanni in tuscia, villa santa lucia, villa santo stefano, viticuso, vitorchiano, vivaro romano, zagarolo | Lazio (ISTAT)
+CITTA_AMBIGUA | accumoli, acuto, affile, agosta, alvito, amatrice, anagni, aquino, arce, ardea, arnara, arpino, arsoli, artena, ascrea, atina, ausonia, bassano romano, bassiano, belmonte castello, blera, borgo velino, camerata nuova, canino, canterano, capena, capranica, carpineto romano, casalvieri, casape, cave, ceccano, civita castellana, colonna, cori, esperia, faleria, farnese, fiano romano, fiuggi, fondi, fontana liri, fonte nuova, forano, frasso sabino, fumone, gallese, gallinaro, gerano, gorga, itri, jenne, labico, labro, latera, lenola, leonessa, licenza, longone sabino, maenza, magliano romano, magliano sabina, marano equo, marcellina, marino, marta, mentana, mompeo, monte romano, montelanico, monteleone sabino, montenero sabino, montorio romano, moricone, morolo, nemi, nepi, nerola, nespolo, norma, onano, oriolo romano, orte, orvinio, pastena, petrella salto, pico, piglio, pofi, poggio catino, poggio moiano, poggio nativo, poli, pontecorvo, posta, posta fibreno, pozzaglia sabina, riano, ripi, rocca canterano, rocca massima, roiate, san cesareo, sant apollinare, sant oreste, santa marinella, segni, selci, serrone, sezze, sonnino, supino, sutri, tarano, tarquinia, toffia, tolfa, vacone, vallerano, varco sabino, vejano, veroli, villa latina | Lazio (ISTAT)
+CITTA | albisola superiore, albissola marina, apricale, aquila d arroscia, arenzano, arnasco, bardineto, bargagli, bergeggi, beverino, bogliasco, boissano, bonassola, borghetto d arroscia, borghetto di vara, borghetto santo spirito, borgio verezzi, borgomaro, borzonasca, brugnato, busalla, cairo montenotte, calice al cornoviglio, calice ligure, calizzano, camogli, campo ligure, campomorone, camporosso, carasco, caravonica, carcare, carrodano, casanova lerrone, casarza ligure, castel vittorio, castelbianco, castelvecchio di rocca barbena, castiglione chiavarese, celle ligure, ceranesi, chiusanico, chiusavecchia, cicagna, cipressa, cisano sul neva, civezza, cogoleto, coreglia ligure, cosio d arroscia, cosseria, costarainera, crocefieschi, davagna, deiva marina, diano arentino, diano san pietro, dolceacqua, dolcedo, favale di malvaro, fontanigorda, framura, garlenda, giustenice, giusvalla, gorreto, isola del cantone, isolabona, laigueglia, lorsica, lucinasco, lumarzo, magliolo, maissana, mallare, mendatica, mezzanego, mignanego, mioglia, moconesi, molini di triora, moneglia, montalto carpasio, montebruno, montegrosso pian latte, montoggio, neirone, olivetta san michele, orco feglino, ortovero, osiglia, ospedaletti, pallare, perinaldo, piana crixia, pietra ligure, pietrabruna, pieve di teco, pieve ligure, pompeiana, pontedassio, pontinvrea, pornassio, portovenere, propata, quiliano, rezzoaglio, ricco del golfo di spezia, riva ligure, roccavignale, rocchetta di vara, rocchetta nervina, ronco scrivia, rossiglione, san bartolomeo al mare, san biagio della cima, san colombano certenoli, san lorenzo al mare, santo stefano al mare, santo stefano d aveto, santo stefano di magra, sassello, seborga, stellanello, terzorio, testico, tiglieto, toirano, torriglia, tovo san giacomo, tribogna, vado ligure, valbrevenna, vallecrosia, varese ligure, vendone, vessalico, vezzano ligure, vezzi portio, villanova d albenga, zignago | Liguria (ISTAT)
+CITTA_AMBIGUA | airole, altare, ameglia, andora, arcola, armo, aurigo, avegno, badalucco, bajardo, balestrino, bolano, bormida, carro, casella, castellaro, castelnuovo magra, cengio, ceriale, ceriana, cervo, cesio, cogorno, dego, diano castello, erli, fascia, follo, lavagna, leivi, luni, masone, massimino, mele, millesimo, murialdo, nasino, ne, noli, onzo, orero, pigna, pignone, plodio, prela, ranzo, rezzo, rialto, rondanina, rovegno, sant olcese, savignone, serra ricco, sesta godano, soldano, sori, spotorno, stella, taggia, triora, urbe, uscio, vallebona, vasia, vernazza, villa faraldi, vobbia, zoagli, zuccarello | Liguria (ISTAT)
+CITTA | abbadia cerreto, abbadia lariana, acquanegra cremonese, acquanegra sul chiese, adrara san martino, adrara san rocco, agnadello, agnosine, aicurzio, albairate, albano sant alessandro, albaredo per san marco, albavilla, albese con cassano, albiate, albiolo, albizzate, albonese, albosaggia, albuzzano, alfianello, almenno san bartolomeo, almenno san salvatore, alserio, alta valle intelvi, ambivere, andalo valtellino, annicco, annone di brianza, antegnate, anzano del parco, arcisate, arconate, arcore, ardenno, arese, argegno, arsago seprio, artogne, arzago d adda, averara, aviatico, azzanello, azzano san paolo, bagnaria, bagnolo san vito, baranzate, barbariga, barbianello, bardello con malgesso e bregano, bareggio, barzana, barzano, basiano, bassano bresciano, bastida pancarana, battuda, bedero valcuvia, bedizzole, bedulita, belgioioso, bellinzago lombardo, bellusco, berbenno, berbenno di valtellina, beregazzo con figliaro, bereguardo, berlingo, bernareggio, bernate ticino, bertonico, berzo demo, berzo inferiore, berzo san fermo, besana in brianza, besnate, besozzo, biandronno, bianzano, bianzone, biassono, binasco, bisuschio, bizzarone, blessagno, bodio lomnago, boffalora d adda, boffalora sopra ticino, bolgare, boltiere, bonate sopra, bonate sotto, bonemerse, bordolano, borgarello, borghetto lodigiano, borgo di terzo, borgo san giacomo, borgo san giovanni, borgo san siro, borgocarbonara, borgoratto mormorolo, borgosatollo, bornasco, bosnasco, bossico, bottanuco, botticino, bovegno, bovezzo, bovisio masciago, brallo di pregola, brandico, brebbia, bregnano, brembate, brembate di sopra, brembio, bressana bottarone, bresso, brezzo di bedero, brienno, brignano gera d adda, brinzio, briosco, brissago valtravaglia, brunate, brusaporto, brusimpiano, bubbiano, buglio in monte, buguggiate, bulciago, bulgarograsso, burago di molgora, buscate, busnago, busto garolfo, cabiate, cadegliano viconago, cadorago, cadrezzate con osmate, cairate, calcinate, calcinato, calolziocorte, calusco d adda, calvagese della riviera, calvatone, calvenzano, calvignano, calvignasco, calvisano, camerata cornello, camisano, campagnola cremasca, campione d italia, campodolcino, campospinoso albaredo, candia lomellina, canegrate, canneto sull oglio, canonica d adda, capergnanica, capiago intimiano, capizzone, capo di ponte, caponago, capovalle, cappella de picenardi, capralba, capriano del colle, capriate san gervasio, carate brianza, carate urio, caravate, carbonara al ticino, carbonate, cardano al campo, carenno, carimate, carlazzo, carnago, carnate, carobbio degli angeli, caronno pertusella, caronno varesino, carpenedolo, carpiano, carvico, casalbuttano ed uniti, casale cremasco vidolasco, casaletto ceredano, casaletto di sopra, casaletto lodigiano, casaletto vaprio, casalmaggiore, casalmaiocco, casalmorano, casalmoro, casalpusterlengo, casalromano, casalzuigno, casargo, casarile, casatenovo, casatisma, casciago, caselle lurani, casirate d adda, caslino d erba, casnate con bernate, casorate primo, casorate sempione, casorezzo, caspoggio, cassano d adda, cassano valcuvia, cassiglio, cassina de pecchi, cassina valsassina, cassinetta di lugagnano, cassolnovo, casteggio, castegnato, castel d ario, castel gabbiano, castel goffredo, castel mella, castel rozzone, castelbelforte, castelcovati, casteldidone, castelgerundo, castellanza, castelleone, castelletto di branduzzo, castelli calepio, castello cabiaglio, castello d agogna, castello di brianza, castellucchio, castelmarte, castelnovetto, castelnuovo bocca d adda, castelnuovo bozzente, castelseprio, castelveccana, castelverde, castelvisconti, castenedolo, castiglione d adda, castiglione delle stiviere, castiglione olona, castione andevenno, castione della presolana, castiraga vidardo, castrezzato, castronno, cavargna, cavaria con premezzo, cavenago d adda, cavenago di brianza, cavernago, cavriana, cazzago brabbia, cazzago san martino, cazzano sant andrea, cedegolo, cedrasco, cellatica, centro valle intelvi, cerano d intelvi, ceranova, cercino, ceresara, ceretto lomellina, cergnago, ceriano laghetto, cermenate, cernobbio, cernusco lombardone, cerro al lambro, certosa di pavia, cerveno, cervesina, cervignano d adda, cesano boscone, cesate, chignolo d isola, chignolo po, chiuduno, cicognolo, cigognola, cilavegna, cimbergo, cingia de botti, cirimido, cisano bergamasco, ciserano, cislago, cisliano, cittiglio, cividate al piano, cividate camuno, claino con osteno, clusone, coccaglio, cocquio trevisago, codogno, cogliate, collebeato, cologno al serio, colonno, colorina, colturano, colverde, colzate, comabbio, comezzano cizzago, commessaggio, comun nuovo, concesio, concorezzo, confienza, corbetta, cormano, corna imagna, cornale e bastida, cornaredo, cornate d adda, cornegliano laudense, cornovecchio, correzzana, corrido, corte de cortesi con cignone, corte de frati, corte palasio, corteno golgi, cortenuova, corteolona e genzone, corvino san quirico, corzano, cosio valtellino, costa de nobili, costa di mezzate, costa masnaga, costa serina, costa valle imagna, crandola valsassina, credaro, credera rubbiano, cremella, cremenaga, cremeno, cremosano, crespiatica, crosio della valle, crotta d adda, cuasso al monte, cucciago, cuggiono, cugliate fabiasco, cumignano sul naviglio, cunardo, curiglia con monteviasco, curtatone, cusano milanino, cuveglio, dairago, delebio, derovere, dizzasco, dolzago, dosso del liro, dresano, dumenza, endine gaiano, entratico, erbusco, esino lario, faedo valtellino, faggeto lario, fagnano olona, faloppio, fara gera d adda, fara olivana con sola, fenegro, ferrera di varese, ferrera erbognone, figino serenza, fino del monte, fino mornasco, fiorano al serio, fonteno, forcola, formigara, fornovo san giovanni, fortunago, fuipiano valle imagna, gabbioneta binanuova, gadesco pieve delmona, galgagnano, galliate lombardo, galliavola, gambarana, gambolo, gandellino, gandosso, garbagnate monastero, gardone riviera, gardone val trompia, gargnano, garzeno, gavardo, gavirate, gazoldo degli ippoliti, gazzada schianno, gazzuolo, gemonio, genivolta, gera lario, gerenzago, gerenzano, germignaga, gerre de caprioli, ghisalba, gianico, giussago, golasecca, golferenzo, gombito, gordona, gorgonzola, gorlago, gornate olona, gottolengo, graffignana, grandate, grandola ed uniti, grantola, grassobbio, gravedona ed uniti, gravellona lomellina, grezzago, griante, grontardo, gropello cairoli, grosotto, grumello cremonese ed uniti, grumello del monte, guanzate, guardamiglio, gudo visconti, guidizzolo, gussago, gussola, imbersago, induno olona, introbio, inverigo, inverno e monteleone, inveruno, isola di fondra, isola dovarese, isorella, jerago con orago, la valletta brianza, lacchiarella, lambrugo, landriano, langosco, lanzada, lardirago, lasnigo, lavena ponte tresa, laveno mombello, lavenone, lazzate, leggiuno, lentate sul seveso, lezzeno, limido comasco, limone sul garda, linarolo, liscate, locate di triulzi, locate varesino, lodrino, lograto, lomagna, lomazzo, lomello, lonate ceppino, longhena, longone al segrino, luisago, lumezzane, lungavilla, lurago d erba, lurago marinone, lurate caccivio, luvinate, luzzana, maccagno con pino e veddasca, maccastorna, macherio, maclodio, madignano, magherno, magreglio, mairago, mairano, malagnino, malegno, malgrate, malnate, malonno, mandello del lario, manerba del garda, manerbio, mapello, marcallo con casone, marcaria, marcheno, marchirolo, marcignago, mariana mantovana, marmentino, marmirolo, marnate, martignana di po, masciago primo, maslianico, massalengo, mazzano, mazzo di valtellina, mediglia, medolago, melegnano, menconico, mercallo, mesenzana, mezzago, mezzana bigli, mezzana rabattone, mezzanino, mezzoldo, milzano, misano di gera d adda, misinto, moio de calvi, moltrasio, monasterolo del castello, monguzzo, moniga del garda, montagna in valtellina, montanaso lombardo, montebello della battaglia, montecalvo versiggia, montegrino valtravaglia, montescano, montesegale, montevecchia, monticello brianza, montirone, montodine, montorfano, montu beccaria, monvalle, monzambano, morengo, morimondo, mornago, mornico al serio, mornico losana, morterone, moscazzano, motta baluffi, motteggiana, muscoline, nerviano, nibionno, nicorvo, novate mezzola, novate milanese, novedrate, nuvolento, nuvolera, offanengo, offlaga, oggiona con santo stefano, oggiono, olevano di lomellina, olgiate comasco, olgiate molgora, olgiate olona, olginate, olmeneta, olmo al brembo, oltre il colle, oltressenda alta, oltrona di san mamette, ono san pietro, origgio, orzinuovi, orzivecchi, ospedaletto lodigiano, ospitaletto, ossago lodigiano, ostiano, ottobiano, padenghe sul garda, paderno d adda, paderno franciacorta, paderno ponchielli, pagazzano, pagnona, paisco loveno, paitone, palazzago, palazzo pignano, palazzolo sull oglio, palosco, pancarana, pandino, pantigliate, parabiago, paratico, parlasco, parzanica, paspardo, passirano, pasturo, pavone del mella, pedesina, pedrengo, pegognaga, perledo, persico dosimo, pescarolo ed uniti, pessano con bornago, pezzaze, piadena drizzona, pian camuno, piancogno, pianello del lario, pianengo, pianico, piantedo, piateda, piazza brembana, piazzatorre, piazzolo, pieranica, pietra de giorgi, pieve albignola, pieve d olmi, pieve del cairo, pieve emanuele, pieve fissiraga, pieve porto morone, pieve san giacomo, pinarolo po, pisogne, piubega, pizzale, pizzighettone, poggiridenti, pognana lario, pognano, polaveno, polpenazze del garda, pompiano, pomponesco, poncarale, ponte in valtellina, ponte san pietro, ponteranica, pontevico, ponti sul mincio, pontida, pontirolo nuovo, porlezza, portalbera, porto ceresio, porto valtravaglia, postalesio, pozzaglio ed uniti, pozzo d adda, pozzolengo, pozzuolo martesana, pradalunga, pralboino, prata camportaccio, predore, pregnana milanese, premana, premolo, preseglie, presezzo, prevalle, primaluna, provaglio d iseo, provaglio val sabbia, puegnago del garda, pumenengo, pusiano, quingentole, quintano, quinzano d oglio, quistello, rancio valcuvia, ranzanico, redavalle, redondesco, remedello, retorbido, rezzago, rezzato, ricengo, ripalta cremasca, riva di solto, rivarolo del re ed uniti, rivarolo mantovano, rivolta d adda, robbiate, robecchetto con induno, robecco d oglio, robecco pavese, robecco sul naviglio, rocca de giorgi, roccafranca, rodengo saiano, roe volciano, rognano, romagnese, romanengo, romano di lombardia, roncadelle, roncaro, roncello, ronco briantino, roncobello, roncoferraro, rota d imagna, rovellasca, roverbella, rovescala, sabbio chiese, sabbioneta, sala comacina, sale marasino, salerano sul lambro, saltrio, salvirola, samarate, samolaco, san bartolomeo val cavargna, san benedetto po, san cipriano po, san colombano al lambro, san damiano al colle, san daniele po, san felice del benaco, san fermo della battaglia, san genesio ed uniti, san gervasio bresciano, san giacomo delle segnate, san giacomo filippo, san giorgio bigarello, san giorgio di lomellina, san giorgio su legnano, san giovanni bianco, san giovanni del dosso, san giovanni in croce, san martino dall argine, san martino del lago, san martino in strada, san martino siccomario, san nazzaro val cavargna, san paolo d argon, san rocco al porto, san vittore olona, san zeno naviglio, san zenone al lambro, san zenone al po, sangiano, sannazzaro de burgondi, sant alessio con vialone, sant angelo lodigiano, sant angelo lomellina, santa cristina e bissone, santa margherita di staffora, santa maria della versa, santa maria hoe, santo stefano lodigiano, santo stefano ticino, sarezzo, sarnico, sartirana lomellina, saviore dell adamello, scaldasole, scandolara ravara, scandolara ripa d oglio, scanzorosciate, schignano, schilpario, schivenoglia, secugnago, sedriano, sedrina, sellero, semiana, senna lodigiana, sergnano, sermide e felonica, serravalle a po, sesto calende, sesto ed uniti, settala, siziano, soiano del lago, solbiate arno, solbiate con cagno, solbiate olona, solto collina, somaglia, sondalo, songavazzo, sorisole, sormano, sotto il monte giovanni xxiii, spinadesco, spineda, spino d adda, spinone al lago, spriana, stazzona, stezzano, strozza, sueglio, sulbiate, sulzano, sumirago, sustinente, suzzara, talamona, taleggio, tartano, tavazzano con villavesco, tavernerio, tavernola bergamasca, tavernole sul mella, telgate, ternate, terno d isola, terranova dei passerini, ticengo, tignale, torbole casaglia, torlino vimercati, torrazza coste, torre beretti e castellaro, torre boldone, torre d arese, torre d isola, torre de busi, torre de negri, torre de picenardi, torre de roveri, torre di santa maria, torre pallavicina, torrevecchia pia, torricella del pizzo, torricella verzate, toscolano maderno, tovo di sant agata, travaco siccomario, travagliato, travedona monate, tremezzina, tremosine sul garda, trenzano, trescore cremasco, tresivio, treviolo, treviso bresciano, trezzano rosa, trezzo sull adda, trezzone, tribiano, trigolo, triuggio, trivolzio, tromello, tronzano lago maggiore, truccazzano, turano lodigiano, turbigo, ubiale clanezzo, uggiate con ronago, urago d oglio, urgnano, usmate velate, vaiano cremasco, vailate, val di nizza, val rezzo, valbondione, valbrembo, valbrona, valdidentro, valdisotto, valeggio, valfurva, valganna, valgoglio, valgreghentino, valle lomellina, valleve, valmadrera, valmorea, valnegra, valsolda, valvarrone, valvestino, vanzaghello, vanzago, vaprio d adda, varenna, vedano al lambro, vedano olona, vedeseta, veduggio con colzano, velezzo lomellina, vellezzo bellini, venegono inferiore, venegono superiore, veniano, verano brianza, vercana, verceia, vercurago, verdellino, verdello, vergiate, vermezzo con zelo, vernate, verolanuova, verolavecchia, verretto, vertemate con minoprio, vertova, vescovato, vestone, vezza d oglio, viadanica, vidigulfo, vigano san martino, vignate, villa biscossi, villa carcina, villa d adda, villa d alme, villa d ogna, villa di chiavenna, villa di serio, villa di tirano, villachiara, villanova d ardenghi, villanova del sillaro, villanterio, villanuova sul clisi, villimpenta, villongo, vilminore di scalve, vimodrone, vittuone, vizzola ticino, vizzolo predabissi, vobarno, volongo, volpara, volta mantovana, voltido, zandobbio, zavattarello, zeccone, zelo buon persico, zenevredo, zerbolo, zibido san giacomo, zinasco | Lombardia (ISTAT)
+CITTA_AMBIGUA | acquafredda, adro, agra, airuno, alagna, albino, algua, alme, alzano lombardo, alzate brianza, anfo, angera, appiano gentile, aprica, arcene, ardesio, arena po, arluno, arosio, asola, asso, azzano mella, azzate, azzio, azzone, badia pavese, bagnatica, bagnolo cremasco, bagnolo mella, bagolino, ballabio, barasso, barbata, barghe, bariano, barlassina, barni, barzago, barzio, bascape, bellano, bema, bene lario, besano, besate, bienno, binago, bione, blello, blevio, borgo mantovano, borgo priolo, borgo virgilio, borno, bosisio parini, bozzolo, bracca, branzi, braone, breme, brenna, breno, brenta, brione, brivio, broni, brumano, brunello, bussero, caglio, caino, caiolo, calco, cambiago, camparada, canneto pavese, cantello, canzo, cappella cantone, caprino bergamasco, capriolo, caravaggio, carona, carugo, casale litta, casaloldo, casanova lonati, casazza, casei gerola, caselle landi, casnigo, cassago brianza, cassano magnago, cassina rizzardi, castana, castano primo, casto, castro, cava manara, cecima, cella dati, cenate sopra, cenate sotto, cene, cerete, cerro maggiore, cesana brianza, ceto, cevo, chieve, chiuro, cigole, cino, civate, civo, clivio, codevilla, colere, colico, colle brianza, colli verdi, collio, comazzo, comerio, copiano, corana, cornalba, corno giovine, corte franca, cortenova, costa volpino, covo, cozzo, crema, cremia, cura carpignano, cusago, cusino, cusio, cuvio, daverio, dazio, dello, dervio, domaso, dongo, dorio, dorno, dosolo, dossena, dovera, dubino, duno, edolo, ello, erve, esine, eupilio, fiesco, fiesse, filago, filighera, flero, fombio, fontanella, foppolo, foresto sparso, frascarolo, fusine, gaggiano, galbiate, gambara, gandino, garlasco, garlate, gazzaniga, gerola alta, gessate, ghedi, giussano, goito, gonzaga, gorla maggiore, gorla minore, gorle, gorno, gromo, grone, grosio, idro, inarzo, incudine, inzago, irma, iseo, ispra, isso, izano, laglio, laino, lallio, leffe, lenna, leno, lesmo, levate, lierna, lipomo, lirio, livo, livraga, locatello, lodi vecchio, lonate pozzolo, losine, lovere, lovero, lozio, lozza, lurano, madone, magasa, magnacavallo, magnago, maleo, mantello, margno, marone, martinengo, marudo, marzano, marzio, masate, meda, mede, medole, meleti, mello, melzo, merate, merlino, merone, mese, mesero, missaglia, moggio, moglia, molteno, monno, montalto pavese, montano lucino, monte cremasco, monte isola, monte marenzo, montello, montemezzo, monticelli brusati, monticelli pavese, morazzone, motta visconti, mozzanica, mozzate, mozzo, muggio, mulazzano, mura, musso, nave, nembro, nesso, niardo, nosate, nova milanese, noviglio, odolo, oliva gessi, oliveto lario, ome, oneta, onore, opera, orino, orio litta, ornago, ornica, orsenigo, osio sopra, osio sotto, osnago, ossimo, ossona, ostiglia, ozzero, paladina, palestro, parona, parre, paullo, peglio, peia, pero, pertica alta, pertica bassa, pescate, peschiera borromeo, pessina cremonese, piario, pigra, piuro, plesio, poggio rusco, pogliano milanese, ponna, ponte lambro, ponte nizza, ponte nossa, pontoglio, porto mantovano, proserpio, ranco, ranica, rasura, rea, renate, rescaldina, rho, ripalta arpina, ripalta guerina, robbio, rocca susella, rodano, rodero, rodigo, rogeno, rogno, rogolo, roncola, rosasco, rosate, rovello porro, rovetta, rudiano, san bassano, san fiorano, san paolo, san siro, santa brigida, santa giuletta, selvino, senago, seniga, senna comasco, serina, serle, sernio, settimo milanese, seveso, silvano pietra, sirone, sirtori, solaro, solarolo rainerio, solferino, solza, sommo, soncino, sonico, sordio, soresina, sorico, sospiro, sovere, sovico, spessa, spirano, stagno lombardo, stradella, suardi, suello, suisio, taceno, taino, teglio, temu, tornata, torno, traona, trovo, turate, uboldo, val brembilla, val masino, valera fratta, valle salimbene, valtorta, varano borghi, varedo, varzi, veleso, verderio, verrua po, vervio, viadana, vigano, viggiu, vigolo, villa cortese, villa guardia, villasanta, vione, visano, vistarino, zanica, zelbio, zeme, zerbo, zogno, zone | Lombardia (ISTAT)
+CITTA | acqualagna, acquaviva picena, agugliano, altidona, apecchio, appignano, appignano del tronto, arcevia, arquata del tronto, belforte all isauro, belforte del chienti, belvedere ostrense, bolognola, camerano, camerata picena, campofilone, camporotondo di fiastrone, carpegna, cartoceto, castel di lama, castelbellino, castelfidardo, castelleone di suasa, castelplanio, castelraimondo, castelsantangelo sul nera, castignano, castorano, cerreto d esi, cessapalombo, colli al metauro, colli del tronto, colmurano, comunanza, corinaldo, corridonia, cossignano, cupra marittima, cupramontana, esanatoglia, falerone, fermignano, fiastra, filottrano, fiuminata, folignano, fossombrone, francavilla d ete, fratte rosa, frontone, gagliole, gradara, grottazzolina, isola del piano, lapedona, macerata feltria, magliano di tenna, maltignano, massignano, matelica, mercatello sul metauro, mombaroccio, monsampietro morico, monsampolo del tronto, monsano, montalto delle marche, montappone, monte cerignone, monte san giusto, monte san martino, monte san pietrangeli, monte san vito, monte vidon combatte, monte vidon corrado, montecalvo in foglia, montecarotto, montecassiano, montecosaro, montedinove, montefalcone appennino, montefano, montefelcino, montefiore dell aso, montefortino, montegallo, montegiorgio, montegranaro, montelabbate, monteleone di fermo, montelparo, montelupone, montemarciano, montemonaco, monteprandone, montottone, morro d alba, morrovalle, offagna, ortezzano, ostra vetere, penna san giovanni, petriano, petriolo, petritoli, piandimeleto, pietrarubbia, pieve torina, piobbico, pioraco, poggio san marcello, poggio san vicino, pollenza, polverigi, ponzano di fermo, porto san giorgio, porto sant elpidio, potenza picena, rapagnano, ripatransone, ripe san ginesio, roccafluvione, san lorenzo in campo, san paolo di jesi, san severino marche, sant angelo in pontano, sant angelo in vado, sant elpidio a mare, santa maria nuova, santa vittoria in matenano, sarnano, sassocorvaro auditore, sassoferrato, serra de conti, serra san quirico, serra sant abbondio, serrapetrona, serravalle di chienti, servigliano, smerillo, spinetoli, tavoleto, tavullia, terre roveresche, torre san patrizio, trecastelli, urbania, valfornace, vallefoglia, venarotta | Marche (ISTAT)
+CITTA_AMBIGUA | amandola, apiro, barbara, belmonte piceno, borgo pace, cagli, caldarola, camerino, cantiano, carassai, chiaravalle, cingoli, force, frontino, genga, gualdo, loreto, loro piceno, lunano, maiolati spontini, massa fermana, mergo, mogliano, mondavio, mondolfo, monte cavallo, monte giberto, monte porzio, monte rinaldo, monte roberto, monte urano, monterubbiano, moresco, muccia, offida, ostra, palmiano, pedaso, pergola, porto recanati, recanati, rosora, rotella, san costanzo, san ginesio, san marcello, sant ippolito, sefro, staffolo, tolentino, treia, urbisaglia, ussita, visso | Marche (ISTAT)
+CITTA | acquaviva collecroce, acquaviva d isernia, bagnoli del trigno, baranello, belmonte del sannio, bonefro, campochiaro, campodipietra, campolieto, campomarino, cantalupo nel sannio, capracotta, carovilli, carpinone, casacalenda, casalciprano, castel del giudice, castel san vincenzo, castelbottaccio, castellino del biferno, castelmauro, castelpetroso, castelpizzuto, castelverrino, castropignano, cercemaggiore, cercepiccola, cerro al volturno, chiauci, civitacampomarano, civitanova del sannio, colle d anchise, colletorto, colli a volturno, duronia, filignano, forli del sannio, fossalto, frosolone, guardialfiera, guardiaregia, guglionesi, longano, macchia d isernia, macchia valfortore, mirabello sannitico, monacilioni, montaquila, montecilfone, montefalcone nel sannio, montemitro, montenero di bisaccia, montenero val cocchiara, monteroduni, montorio nei frentani, morrone del sannio, pescolanciano, pescopennataro, petacciato, petrella tifernina, pettoranello del molise, pietrabbondante, pietracatella, pietracupa, poggio sannita, portocannone, pozzilli, provvidenti, rionero sannitico, ripabottoni, ripalimosani, roccamandolfi, roccasicura, roccavivara, rocchetta a volturno, rotello, salcito, san felice del molise, san giacomo degli schiavoni, san giovanni in galdo, san giuliano del sannio, san giuliano di puglia, san martino in pensilis, san pietro avellana, san polo matese, sant angelo del pesco, sant angelo limosano, sant elena sannita, sant elia a pianisi, santa croce di magliano, santa maria del molise, sessano del molise, spinete, tavenna, torella del sannio, trivento, vastogirardi, vinchiaturo | Molise (ISTAT)
+CITTA_AMBIGUA | agnone, bojano, busso, conca casale, ferrazzano, fornelli, gambatesa, gildone, jelsi, larino, limosano, lucito, lupara, macchiagodena, mafalda, matrice, miranda, molise, montagano, montelongo, oratino, palata, pesche, pizzone, riccia, san biase, san massimo, sant agapito, scapoli, sepino, sesto campano, toro, tufara, ururi, venafro | Molise (ISTAT)
+CITTA | acceglio, agrate conturbia, ailoche, ala di stura, albaretto della torre, albera ligure, albiano d ivrea, albugnano, alfiano natta, alice bel colle, alluvioni piovera, alpette, alpignano, alto sermenza, alzano scrivia, andezeno, andrate, angrogna, antrona schieranco, anzola d ossola, aramengo, arborio, argentera, arguello, arignano, arizzano, arquata scrivia, asigliano vercellese, avigliana, avolasca, azzano d asti, baldichieri d asti, baldissero d alba, baldissero torinese, balmuccia, balzola, banchette, bannio anzino, barbania, basaluzzo, bastia mondovi, battifollo, beinette, belgirate, belvedere langhe, belveglio, bene vagienna, bernezzo, berzano di san pietro, berzano di tortona, beura cardezza, biandrate, bioglio, bistagno, bobbio pellice, boccioleto, bognanco, bogogno, bollengo, bolzano novarese, borgaro torinese, borghetto di borbera, borgiallo, borgo d ale, borgo san dalmazzo, borgo san martino, borgo ticino, borgofranco d ivrea, borgolavezzaro, borgomale, borgomasino, borgomezzavalle, borgone susa, borgoratto alessandrino, borgosesia, borriana, bosconero, bossolasco, bozzole, brandizzo, briaglia, bricherasio, brignano frascata, brondello, brossasco, brovello carpugnino, brozolo, brusnengo, bruzolo, buriasco, buronzo, bussoleno, buttigliera alta, buttigliera d asti, cabella ligure, cafasse, calamandrana, calasca castiglione, callabiana, calliano monferrato, caltignaga, cambiasca, camburzano, camerana, camerano casasco, campertogno, campiglione fenile, candiolo, canischio, cannero riviera, canosio, cantalupa, cantalupo ligure, cantarana, cantoira, caprauna, caprezzo, capriata d orba, caravino, carbonara scrivia, carcoforo, carentino, caresana, caresanablot, carpignano sesia, carrega ligure, carrosio, cartignano, cartosio, casal cermelli, casalbeltrame, casalborgone, casale corte cerro, casaleggio boiro, casaleggio novara, casalgrasso, casalnoceto, casalvolone, casapinta, cascinette d ivrea, caselette, casorzo monferrato, cassinasco, cassine, cassinelle, castagnito, castagnole delle lanze, castagnole monferrato, castagnole piemonte, castel boglione, castel rocchero, casteldelfino, castell alfero, castellamonte, castellania coppi, castellar guidobono, castellazzo bormida, castellazzo novarese, castellero, castelletto cervo, castelletto d erro, castelletto d orba, castelletto merli, castelletto molina, castelletto monferrato, castelletto sopra ticino, castelletto stura, castelletto uzzone, castellinaldo d alba, castellino tanaro, castello di annone, castelmagno, castelnuovo belbo, castelnuovo calcea, castelnuovo di ceva, castelnuovo don bosco, castelnuovo scrivia, castelspina, castiglione torinese, castino, cavaglietto, cavaglio d agogna, cavallerleone, cavallermaggiore, cavallirio, cavatore, cellarengo, celle di macra, celle enomondo, cellio con breia, centallo, cercenasco, cereseto, ceresole alba, ceresole reale, cerreto d asti, cerreto grue, cerretto langhe, cerrione, cerro tanaro, cervasca, cervatto, cervere, cesana torinese, cessole, cherasco, chialamberto, chianocco, chiaverano, chiesanuova, chiomonte, chiusa di pesio, chiusa di san michele, chiusano d asti, chivasso, ciconio, cigliano, cinaglio, cintano, cissone, cisterna d asti, civiasco, clavesana, claviere, coassolo torinese, coazzolo, cocconato, coggiola, colazza, colleretto castelnuovo, colleretto giacosa, collobiano, comignago, condove, coniolo, conzano, corneliano d alba, corsione, cortandone, cortanze, cortazzone, cortemilia, cortiglione, cossano belbo, cossano canavese, cossato, cossogno, cossombrato, costa vescovato, costanzana, costigliole d asti, costigliole saluzzo, cravagliana, cravanzana, craveggia, cremolino, crevacuore, crevoladossola, crissolo, cuceglio, cumiana, cuorgne, cureggio, dernice, diano d alba, divignano, dormelletto, dorzano, dronero, druento, druogno, dusino san michele, entracque, exilles, farigliano, feisoglio, felizzano, fenestrelle, ferrere, fobello, foglizzo, fontaneto d agogna, fontanetto po, fontanile, formazza, formigliana, frabosa soprana, frabosa sottana, fraconalto, frascaro, frassinello monferrato, frassineto po, frassinetto, fresonara, frossasco, frugarolo, fubine monferrato, gabiano, gaglianico, galliate, gambasca, garbagna, garbagna novarese, garessio, gargallo, garzigliana, gassino torinese, gattico veruno, germagnano, germagno, ghislarengo, giaglione, giarole, giaveno, gifflenga, gignese, givoletto, gorzegno, gottasecca, gozzano, graglia, granozzo con monticello, gravellona toce, gravere, grazzano badoglio, gremiasco, grignasco, grinzane cavour, grognardo, groscavallo, guardabosone, guarene, guazzora, igliano, incisa scapaccino, intragna, inverso pinasca, invorio, isola d asti, isola sant antonio, isolabella, issiglio, lagnasco, lamporo, landiona, lanzo torinese, lequio berria, lequio tanaro, lesegno, lessolo, lessona, lignana, livorno ferraris, loazzolo, lombardore, lombriasco, loranze, loreglia, lozzolo, lu e cuccaro monferrato, luserna san giovanni, lusernetta, lusiglie, macugnaga, madonna del sasso, malesco, mandello vitta, mappano, marano ticino, marentino, marsaglia, martiniana po, masserano, massiola, meana di susa, melazzo, mercenasco, mergozzo, mezzana mortigliengo, mezzenile, mezzomerico, miagliano, miasino, miazzina, molino dei torti, mombaldone, mombarcaro, mombaruzzo, mombasiglio, mombello di torino, mombercelli, mompantero, momperone, monastero di lanzo, monastero di vasco, monasterolo casotto, monasterolo di savigliano, moncenisio, moncestino, monchiero, moncrivello, moncucco torinese, monesiglio, monforte d alba, mongardino, mongiardino ligure, mongrando, monleale, montabone, montacuto, montafia, montaldeo, montaldo di mondovi, montaldo scarampi, montaldo torinese, montalenghe, montanera, montecastello, montechiaro d acqui, montechiaro d asti, montecrestese, montegioco, montegrosso d asti, montelupo albese, montemale di cuneo, montemarzino, montescheno, monteu da po, monteu roero, montezemolo, monticello d alba, montiglio monferrato, morano sul po, moransengo tonengo, moriondo torinese, mornese, morozzo, morsasco, motta de conti, mottalciata, murazzano, murello, murisengo, muzzano, narzole, nebbiuno, neviglie, nibbiola, niella belbo, niella tanaro, nomaglio, novalesa, novi ligure, nucetto, occhieppo inferiore, occhieppo superiore, occimiano, odalengo grande, odalengo piccolo, oggebbio, oglianico, olcenengo, oldenico, oleggio castello, olivola, ornavasso, orsara bormida, orta san giulio, ottiglio, ozzano monferrato, paderna, paesana, pallanzeno, pancalieri, parella, parodi ligure, paruzzaro, passerano marmorito, pasturana, pavarolo, pecetto di valenza, pecetto torinese, penango, perletto, perrero, pertengo, pertusio, pessinetto, pettenasco, pettinengo, peveragno, pezzana, pezzolo valle uzzone, pianfei, piedicavallo, piedimulera, pietraporzio, pieve vergonte, pinasca, pino d asti, pino torinese, piobesi d alba, piobesi torinese, piossasco, piova massaia, piverone, pocapaglia, poirino, polonghera, pomaretto, pomaro monferrato, pontechianale, pontecurone, pontestura, ponzano monferrato, portacomaro, portula, pozzol groppo, pradleves, pragelato, pralormo, pralungo, pramollo, prarolo, prarostino, prascorsano, pratiglione, prato sesia, predosa, premeno, premosello chiovenda, priocca, prunetto, quagliuzzo, quaranti, quaregna cerreto, quargnento, quarna sopra, quarna sotto, quarona, quattordio, quincinetto, racconigi, recetto, refrancore, revigliasco d asti, ribordone, ricaldone, rifreddo, rimella, rittana, riva presso chieri, rivalba, rivalta di torino, rivarolo canavese, rivarone, rivarossa, roaschia, roascio, robassomero, robilante, roburent, rocca d arazzo, rocca de baldi, roccaforte ligure, roccaforte mondovi, roccasparvera, roccaverano, roccavione, rocchetta belbo, rocchetta ligure, rocchetta palafea, rocchetta tanaro, roddino, rodello, roletto, romagnano sesia, romentino, ronco biellese, rondissone, ronsecco, rosazza, rosignano monferrato, rovasenda, rubiana, rueglio, sala biellese, salasco, salbertrand, sale delle langhe, sale san giovanni, salerano canavese, saliceto, salmour, saluggia, salussola, saluzzo, salza di pinerolo, sampeyre, san benedetto belbo, san benigno canavese, san bernardino verbano, san carlo canavese, san colombano belmonte, san damiano d asti, san damiano macra, san francesco al campo, san germano chisone, san germano vercellese, san giacomo vercellese, san giorgio canavese, san giorgio monferrato, san giorgio scarampi, san giorio di susa, san giusto canavese, san martino alfieri, san martino canavese, san marzano oliveto, san maurizio canavese, san maurizio d opaglio, san mauro torinese, san michele mondovi, san nazzaro sesia, san paolo solbrito, san pietro mosezzo, san pietro val lemina, san raffaele cimena, san salvatore monferrato, san sebastiano curone, san sebastiano da po, san secondo di pinerolo, sandigliano, sanfront, sangano, sant agata fossili, sant albano stura, sant ambrogio di torino, sant antonino di susa, santa maria maggiore, santa vittoria d alba, santena, santo stefano belbo, santo stefano roero, sardigliano, sarezzano, sauze d oulx, sauze di cesana, scagnello, scalenghe, scarmagno, scarnafigi, sciolze, scopello, scurzolengo, serralunga d alba, serralunga di crea, serravalle langhe, serravalle scrivia, serravalle sesia, sessame, settime, settimo rottaro, sezzadio, sillavengo, silvano d orba, sizzano, solonghello, sommariva del bosco, sordevolo, sozzago, sparone, spigno monferrato, spineto scrivia, strambinello, strambino, stroppiana, stroppo, tagliolo monferrato, tarantasca, tassarolo, tavagnasco, tavigliano, terdobbiate, ternengo, terruggia, ticineto, tigliole, tollegno, tornaco, torrazza piemonte, torrazzo, torre mondovi, torre pellice, torre san giorgio, torresina, tortona, trarego viggiona, trasquera, traversella, treville, trezzo tinella, tricerro, trinita, trisobbio, trofarello, trontano, tronzano vercellese, usseaux, val della torre, val di chy, valchiusa, valdengo, valdieri, valdilana, valduggia, valfenera, valgioie, valgrana, vallanzengo, valle cannobina, valle san nicolao, vallo torinese, valloriate, valmacca, valperga, valprato soana, valstrona, vanzone con san carlo, vaprio d agogna, varisella, vauda canavese, venasca, verduno, vernante, verolengo, verrone, verzuolo, vespolate, vestigne, vezza d alba, vialfre, vicoforte, vidracco, vigliano biellese, vigliano d asti, vignale monferrato, vignole borbera, viguzzolo, villa del bosco, villa san secondo, villadeati, villadossola, villafalletto, villafranca d asti, villafranca piemonte, villalvernia, villamiroglio, villanova biellese, villanova d asti, villanova mondovi, villar focchiardo, villar pellice, villar san costanzo, villarbasse, villarboit, villareggia, villaromagnano, villastellone, villata, villette, vinadio, vinchio, vinzaglio, virle piemonte, vistrorio, viverone, vogogna, volpedo, volpeglino, volvera, vottignasco, zubiena | Piemonte (ISTAT)
+CITTA_AMBIGUA | aglie, airasca, aisone, alagna valsesia, albano vercellese, alice castello, almese, altavilla monferrato, alto, ameno, andorno micca, antignano, armeno, arola, aurano, azeglio, baceno, bagnasco, bagnolo piemonte, bairo, balangero, baldissero canavese, balme, balocco, barbaresco, barengo, barge, barolo, barone canavese, bassignana, baveno, bee, belforte monferrato, bellino, benevello, benna, bergamasco, bergolo, bianze, bibiana, boca, bonvicino, borgo vercelli, bosco marengo, bosia, bosio, boves, briga alta, briga novarese, briona, brosso, bruino, bruno, brusasco, bubbio, burolo, busano, busca, calosso, caluso, camagna monferrato, camandona, cambiano, cameri, camino, campiglia cervo, canale, candelo, candia canavese, canelli, cannobio, caprie, capriglio, caprile, caraglio, caramagna piemonte, carde, carema, carezzano, carignano, carisio, carpeneto, carru, casale monferrato, casalino, casanova elvo, casasco, cassano spinola, castagneto po, castelnuovo bormida, castelnuovo nigra, castiglione falletto, castiglione tinella, cavaglia, cavagnolo, cavour, cella monte, ceppo morelli, cerano, ceres, cerrina monferrato, cesara, ceva, ciglie, cinzano, cirie, coazze, corio, crescentino, cressa, crodo, crova, cunico, curino, demonte, denice, desana, dogliani, donato, elva, envie, fabbrica curone, fara novarese, faule, favria, feletto, fiano, fiorano canavese, francavilla bisio, frassino, frinco, front, gaiola, gamalero, gattinara, gavi, genola, ghemme, ghiffa, govone, grana monferrato, greggio, grondona, grosso, gurro, ingria, isasca, la cassa, la loggia, la morra, lauriano, leini, lemie, lenta, lerma, lesa, levice, levone, limone piemonte, lisio, locana, macello, macra, maggiora, magliano alfieri, magliano alpi, maglione, magnano, malvicino, mango, manta, maranzana, marene, maretto, margarita, marmora, masera, masio, massazza, massello, massino visconti, mathi, mattie, mazze, meina, melle, merana, mirabello monferrato, moasca, moiola, molare, mollia, mombello monferrato, momo, monale, monastero bormida, moncalvo, monta, montaldo bormida, montaldo roero, montalto dora, montanaro, montemagno monferrato, monterosso grana, morbello, moretta, neive, netro, nizza monferrato, noasca, nole, none, nonio, novello, olmo gentile, oncino, orio canavese, ormea, osasco, osasio, ostana, oulx, ovada, oviglio, ozegna, pagno, palazzo canavese, palazzolo vercellese, pamparato, pareto, paroldo, pavone canavese, pella, perlo, perosa argentina, perosa canavese, pianezza, piasco, piatto, piea, pietra marazzi, pila, piode, piozzo, pisano, pogno, pollone, pombia, ponderano, pont canavese, ponti, ponzone, porte, postua, pozzolo formigaro, prali, prasco, pray, prazzo, premia, priero, priola, quassolo, quinto vercellese, rassa, re, reano, revello, rivalta bormida, rivara, rive, roasio, roatto, robella, rocca canavese, rocca ciglie, rocca grimalda, roccabruna, roddi, romano canavese, ronco canavese, roppolo, rora, rossa, rossana, rosta, roure, ruffia, sagliano micca, sala monferrato, salassa, sale, sali vercellese, sambuco, samone, san cristoforo, san didero, san gillio, san ponso, sanfre, santhia, scopa, serole, settimo vittone, sinio, soglio, solero, somano, sommariva perno, soriso, sostegno, stazzano, strevi, strona, suno, susa, terzo, toceno, tonco, torre bormida, torre canavese, trana, traves, treiso, trino, usseglio, vaglio serra, vaie, valenza, varallo, varallo pombia, varzo, veglio, venaus, verrua savoia, vesime, viale, viarigi, vignolo, vignone, vigone, villanova canavese, villanova monferrato, villanova solaro, villar dora, villar perosa, vinovo, viola, vische, visone, viu, vocca, volpiano, voltaggio, zimone, zumaglia | Piemonte (ISTAT)
+CITTA | accadia, acquaviva delle fonti, adelfia, alberona, alessano, alliste, andrano, anzano di puglia, apricena, ascoli satriano, avetrana, bagnolo del salento, bitritto, cagnano varano, calimera, campi salentina, cannole, caprarica di lecce, carlantino, carmiano, carosino, carovigno, carpignano salentino, casalnuovo monterotaro, casalvecchio di puglia, cassano delle murge, castelluccio dei sauri, castelluccio valmaggiore, castelnuovo della daunia, castri di lecce, castrignano de greci, castrignano del capo, ceglie messapica, celenza valfortore, celle di san vito, cellino san marco, chieuti, collepasso, corigliano d otranto, crispiano, cutrofiano, deliceto, fragagnano, gagliano del capo, gioia del colle, giuggianello, giurdignano, grumo appula, ischitella, latiano, leporano, lequile, leverano, lizzanello, lizzano, margherita di savoia, martignano, mesagne, miggiano, minervino di lecce, minervino murge, mola di bari, monte sant angelo, monteiasi, monteleone di puglia, montemesola, monteparano, monteroni di lecce, montesano salentino, morciano di leuca, motta montecorvino, nociglia, noicattaro, orsara di puglia, ortelle, palagianello, palagiano, palmariggi, palo del colle, parabita, peschici, pietramontecorvino, poggiardo, poggiorsini, presicce acquarica, rignano garganico, roccaforzata, rocchetta sant antonio, rodi garganico, roseto valfortore, ruffano, ruvo di puglia, salice salentino, sammichele di bari, san cesario di lecce, san donato di lecce, san ferdinando di puglia, san giorgio ionico, san marco in lamis, san marco la catola, san marzano di san giuseppe, san michele salentino, san nicandro garganico, san pancrazio salentino, san paolo di civitate, san pietro in lama, san pietro vernotico, san vito dei normanni, sanarica, sannicandro di bari, sannicola, sant agata di puglia, santeramo in colle, serracapriola, sogliano cavour, spongano, squinzano, sternatia, stornara, stornarella, supersano, taurisano, tiggiano, torchiarolo, toritto, torre santa susanna, torremaggiore, trepuzzi, tricase, trinitapoli, vernole, vico del gargano, volturara appula, volturino, zapponeta | Puglia (ISTAT)
+CITTA_AMBIGUA | alezio, aradeo, arnesano, biccari, binetto, bitetto, botrugno, bovino, candela, capurso, carapelle, carpino, casarano, castellana grotte, castellaneta, cavallino, cellamare, cisternino, conversano, copertino, corsano, cursi, diso, erchie, faeto, faggiano, galatone, ginosa, giovinazzo, guagnano, isole tremiti, laterza, lesina, locorotondo, martano, maruggio, matino, mattinata, melissano, melpignano, mottola, muro leccese, neviano, noci, novoli, ordona, oria, orta nova, panni, patu, poggio imperiale, pulsano, racale, rutigliano, salve, san cassiano, san donaci, sava, scorrano, secli, soleto, specchia, spinazzola, statte, surano, surbo, taviano, terlizzi, torricella, triggiano, troia, tuglie, turi, valenzano, veglie, villa castelli, zollino | Puglia (ISTAT)
+CITTA | abbasanta, aglientu, aidomaggiore, ala dei sardi, albagiara, arborea, ardauli, armungia, baradili, baratili san pietro, baressa, barrali, barumini, bauladu, benetutti, berchidda, bessude, bolotana, bonarcado, bonnanaro, bonorva, boroneddu, bortigali, bortigiadas, borutta, bottidda, budduso, buggerru, busachi, calangianus, calasetta, capoterra, cardedu, cargeghe, carloforte, castelsardo, castiadas, cheremule, codrongianos, collinas, cossoine, cuglieri, curcuris, decimomannu, decimoputzu, dolianova, domus de maria, domusnovas, dualchi, escalaplano, escolca, esporlatu, esterzili, florinas, fluminimaggiore, flussio, fordongianus, galtelli, gesturi, ghilarza, gonnesa, gonnoscodina, gonnosfanadiga, gonnosno, gonnostramatza, guamaggiore, guasila, illorai, ittireddu, lanusei, las plassas, loiri porto san paolo, lotzorai, lunamatrona, luogosanto, macomer, magomadas, mamoiada, maracalagonis, marrubiu, masainas, masullas, meana sardo, mogorella, monastir, monteleone rocca doria, montresta, morgongiori, muravera, narbolia, neoneli, noragugume, norbello, nughedu san nicolo, nughedu santa vittoria, nurachi, nuragus, nurallao, nuraminis, ollastra, ollolai, oniferi, orgosolo, orotelli, ortacesus, ortueri, oschiri, pabillonis, palmas arborea, pattada, pauli arbarei, paulilatino, perdasdefogu, perdaxius, perfugas, pimentel, piscinas, ploaghe, portoscuso, pozzomaggiore, putifigari, quartucciu, riola sardo, samassi, samatzai, samugheo, san gavino monreale, san giovanni suergiu, san nicolo d arcidano, san nicolo gerrei, san vero milis, sanluri, sant andrea frius, sant anna arresi, sant antonio di gallura, santa maria coghinas, santadi, santu lussurgiu, sarroch, scano di montiferro, segariu, selegas, semestene, seneghe, sennariolo, sennori, senorbi, serdiana, serramanna, settimo san pietro, siamaggiore, siamanna, siapiccia, simaxis, siurgus donigala, solarussa, soleminis, sorradile, stintino, tadasuni, tempio pausania, terralba, tertenia, teulada, tinnura, torralba, tramatza, tratalias, tresnuraghes, trinita d agultu e vignola, ula tirso, ulassai, urzulei, usellus, ussaramanna, ussassai, valledoria, vallermosa, viddalba, villa san pietro, villa sant antonio, villacidro, villagrande strisaili, villamar, villamassargia, villanova truschedu, villanova tulo, villanovaforru, villanovafranca, villaperuccio, villaputzu, villasalto, villasor, villaspeciosa, villaurbana, zeddiani, zerfaliu | Sardegna (ISTAT)
+CITTA_AMBIGUA | aggius, ales, allai, anela, arbus, ardara, aritzo, arzana, assolo, asuni, atzara, austis, badesi, ballao, banari, bari sardo, baunei, belvi, bidoni, birori, bitti, bono, borore, bosa, budoni, bultei, bulzi, burcei, burgos, cabras, chiaramonti, desulo, donori, elini, erula, fonni, furtei, gadoni, gairo, gavoi, genoni, genuri, gergei, gesico, giave, giba, girasole, golfo aranci, goni, guspini, ilbono, irgoli, isili, ittiri, jerzu, laconi, laerru, lei, loceri, loculi, lode, lodine, lula, luras, mandas, mara, martis, milis, modolo, mogoro, monserrato, monti, mores, muros, narcao, nule, nulvi, nureci, nurri, nuxis, oliena, olmedo, olzai, onani, onifai, orani, orroli, orune, osidda, osilo, osini, ossi, ottana, ovodda, ozieri, padria, padru, pau, pompu, romana, ruinas, sadali, sagama, san basilio, san sperate, san vito, sant antioco, santa giusta, sardara, sarule, sedilo, sedini, senis, serrenti, serri, sestu, setzu, seui, seulo, siddi, silanus, siligo, siliqua, silius, simala, sindia, sini, sinnai, siris, soddi, sorgono, sorso, suelli, suni, talana, telti, tergu, teti, thiesi, tiana, tissi, tonara, torpe, triei, tuili, tula, turri, uras, uri, usini, ussana, uta, villa verde, villanova monteleone | Sardegna (ISTAT)
+CITTA | aci sant antonio, acquedolci, alcara li fusi, alessandria della rocca, aliminusa, altavilla milicia, altofonte, balestrate, barrafranca, baucina, belmonte mezzagno, biancavilla, bisacquino, bolognetta, bompensiere, bompietro, borgetto, buseto palizzolo, calatafimi segesta, caltavuturo, campobello di licata, campobello di mazara, campofelice di fitalia, campofelice di roccella, campofiorito, campofranco, camporotondo etneo, canicattini bagni, capo d orlando, casalvecchio siculo, castel di iudica, castel di lucio, castelbuono, casteldaccia, castell umberto, castellammare del golfo, castellana sicula, castelmola, casteltermini, castelvetrano, castiglione di sicilia, castronovo di sicilia, castroreale, catenanuova, centuripe, cianciana, ciminna, collesano, contessa entellina, custonaci, fiumefreddo di sicilia, fondachelli fantina, forza d agro, francavilla di sicilia, francofonte, frazzano, furci siculo, gagliano castelferrato, gallodoro, geraci siculo, gibellina, godrano, grammichele, gualtieri sicamino, isnello, isola delle femmine, joppolo giancaxio, lampedusa e linosa, leonforte, lercara friddi, letojanni, licodia eubea, linguaglossa, lucca sicula, maletto, maniace, marianopoli, marineo, mascalucia, mazzarra sant andrea, mazzarrone, mezzojuso, militello in val di catania, militello rosmarino, mirabella imbaccari, misiliscemi, misilmeri, moio alcantara, monforte san giorgio, mongiuffi melia, montagnareale, montalbano elicona, montallegro, montelepre, montevago, motta d affermo, motta sant anastasia, niscemi, nissoria, nizza di sicilia, novara di sicilia, pace del mela, palagonia, palazzolo acreide, palma di montechiaro, partanna, piana degli albanesi, piedimonte etneo, pietraperzia, poggioreale, portopalo di capo passero, priolo gargallo, raddusa, raffadali, ragalna, ramacca, ravanusa, realmonte, regalbuto, resuttano, riposto, roccalumera, roccamena, roccapalumba, roccavaldina, roccella valdemone, rosolini, sambuca di sicilia, san biagio platani, san filippo del mela, san giovanni gemini, san giovanni la punta, san giuseppe jato, san gregorio di catania, san marco d alunzio, san mauro castelverde, san michele di ganzaria, san pier niceto, san piero patti, san pietro clarenza, san salvatore di fitalia, sant agata di militello, sant agata li battiati, sant alessio siculo, sant angelo di brolo, sant angelo muxaro, santa caterina villarmosa, santa cristina gela, santa croce camerina, santa domenica vittoria, santa lucia del mela, santa margherita di belice, santa maria di licodia, santa marina salina, santa teresa di riva, santo stefano di camastra, santo stefano quisquina, scaletta zanclea, scillato, serradifalco, siculiana, solarino, sommatino, sperlinga, torregrotta, torrenova, trappeto, trecastagni, tremestieri etneo, valderice, valguarnera caropepe, valledolmo, vallelunga pratameno, valverde, venetico, ventimiglia di sicilia, viagrande, villabate, villafranca sicula, villafranca tirrena, villafrati, villalba, villarosa, zafferana etnea | Sicilia (ISTAT)
+CITTA_AMBIGUA | acate, aci bonaccorsi, aci castello, aci catena, acquaviva platani, adrano, agira, aidone, ali, alia, alimena, antillo, aragona, assoro, basico, bivona, blufi, brolo, bronte, buccheri, burgio, buscemi, butera, caccamo, calamonaci, calascibetta, calatabiano, caltabellotta, camastra, cammarata, camporeale, capaci, capizzi, capri leone, carlentini, caronia, cassaro, castrofilippo, cattolica eraclea, cefala diana, cerami, cerda, cesaro, chiaramonte gulfi, chiusa sclafani, cinisi, comiso, comitini, condro, corleone, delia, erice, falcone, favara, ferla, ficarazzi, ficarra, fiumedinisi, floresta, floridia, furnari, gaggi, galati mamertino, gangi, giardinello, giarratana, gioiosa marea, giuliana, graniti, gratteri, grotte, ispica, itala, lascari, leni, lentini, librizzi, limina, longi, malfa, malvagna, mandanici, mascali, mazzarino, melilli, menfi, meri, milena, milo, mineo, mirto, mistretta, montedoro, montemaggiore belsito, monterosso almo, motta camastra, mussomeli, naro, naso, nicolosi, oliveri, paceco, pachino, pagliara, palazzo adriano, patti, pedara, petralia soprana, petralia sottana, petrosino, pettineo, piazza armerina, piraino, polizzi generosa, pollina, porto empedocle, prizzi, racalmuto, raccuja, randazzo, reitano, ribera, riesi, roccafiorita, rodi milici, rometta, salaparuta, salemi, san cataldo, san cipirello, san cono, san fratello, sant alfio, santa elisabetta, santa flavia, santa ninfa, santa venerina, saponara, savoca, sciara, sclafani bagni, scordia, sinagra, sortino, spadafora, sutera, terrasini, torretta, tortorici, trabia, tripi, troina, tusa, ucria, ustica, valdina, vicari, vita, vizzini | Sicilia (ISTAT)
+CITTA | abbadia san salvatore, abetone cutigliano, agliana, altopascio, anghiari, arcidosso, asciano, badia tedalda, bagni di lucca, barberino tavarnelle, bibbiena, bibbona, bientina, borgo a mozzano, buggiano, buonconvento, calcinaia, calenzano, campagnatico, campiglia marittima, campo nell elba, camporgiano, capalbio, capoliveri, capolona, capraia e limite, capraia isola, caprese michelangelo, careggine, casale marittimo, casola in lunigiana, casole d elsa, castel del piano, castel focognano, castel san niccolo, castelfiorentino, castelfranco di sotto, castelfranco piandisco, castell azzara, castellina in chianti, castellina marittima, castelnuovo berardenga, castelnuovo di garfagnana, castelnuovo di val di cecina, castiglion fibocchi, castiglione d orcia, castiglione di garfagnana, cavriglia, certaldo, chianni, chiesina uzzanese, chitignano, chiusdino, chiusi della verna, cinigiano, civitella in val di chiana, civitella paganico, collesalvetti, coreglia antelminelli, crespina lorenzana, dicomano, fabbriche di vergemoli, fauglia, fiesole, figline e incisa valdarno, filattiera, firenzuola, fivizzano, fosciandora, fosdinovo, fucecchio, gaiole in chianti, gallicano, gavorrano, greve in chianti, guardistallo, impruneta, isola del giglio, lajatico, lamporecchio, larciano, lastra a signa, laterina pergine valdarno, licciana nardi, loro ciuffenna, magliano in toscana, manciano, marciana, marciana marina, marciano della chiana, marliana, massa e cozzile, massa marittima, massarosa, minucciano, molazzana, montaione, montalcino, monte san savino, montecatini val di cecina, montelupo fiorentino, montemignaio, montemurlo, monterchi, monteriggioni, monteroni d arbia, monterotondo marittimo, montescudaio, montespertoli, monteverdi marittimo, monticiano, montieri, montignoso, montopoli in val d arno, mulazzo, orciano pisano, ortignano raggiolo, palazzuolo sul senio, peccioli, pescaglia, piancastagnaio, piazza al serchio, pieve a nievole, pieve fosciana, pieve santo stefano, pitigliano, podenzana, poggio a caiano, pomarance, ponsacco, ponte buggianese, pratovecchio stia, quarrata, radda in chianti, radicofani, radicondoli, rignano sull arno, riparbella, roccalbegna, roccastrada, sambuca pistoiese, san casciano dei bagni, san casciano in val di pesa, san giovanni valdarno, san marcello piteglio, san quirico d orcia, san romano in garfagnana, santa croce sull arno, santa maria a monte, sarteano, sassetta, scansano, scarlino, scarperia e san piero, seggiano, semproniano, seravezza, serravalle pistoiese, sillano giuncugnano, sinalunga, sovicille, stazzema, subbiano, suvereto, terricciola, torrita di siena, trequanda, tresana, vecchiano, vicchio, vicopisano, villa collemandina, villafranca in lunigiana | Toscana (ISTAT)
+CITTA_AMBIGUA | aulla, bagnone, barga, bucine, buti, calci, cantagallo, capannoli, carmignano, castiglion fiorentino, cerreto guidi, cetona, chiusi, comano, londa, lucignano, marradi, montale, murlo, palaia, pelago, pescia, pienza, pontremoli, poppi, porcari, rio, rufina, san godenzo, san miniato, san vincenzo, santa fiora, sestino, signa, sorano, talla, terranuova bracciolini, uzzano, vagli sotto, vaglia, vaiano, vernio, villa basilica, vinci, volterra, zeri | Toscana (ISTAT)
+CITTA | ahrntal, albiano, altavalle, altopiano della vigolana, amblar don, anterivo, avelengo, barbian, barbiano, baselga di pine, bedollo, besenello, bleggio superiore, bocenago, bondone, borgo d anaunia, borgo lares, borgo valsugana, branzoll, brentonico, bresimo, bronzolo, burgstall, calceranica al lago, calliano, campitello di fassa, campo di trens, campo tures, campodenno, canal san bovo, capriana, carisolo, carzano, castel condino, castel ivano, castelbello ciardes, castello molina di fiemme, castelrotto, cavareno, cavedago, cavedine, cavizzana, cembra lisignago, chienes, cinte tesino, civezzano, commezzadura, cornedo all isarco, corvara, croviana, curon venosta, deutschnofen, dimaro folgarida, dobbiaco, enneberg, eppan an der weinstraße, fai della paganella, feldthurns, fie allo sciliar, fierozzo, franzensfeste, frassilongo, freienfeld, gargazon, gargazzone, glorenza, graun im vinschgau, hafling, innichen, jenesien, kaltern an der weinstraße, karneid, kastelbell tschars, kastelruth, klausen, kurtatsch an der weinstraße, kurtinig an der weinstraße, lagundo, lauregno, laurein, lavarone, leifers, lona lases, luserna, madruzzo, malles venosta, marebbe, margreid an der weinstraße, marlengo, marling, massimeno, meltina, mezzana, mezzano, mezzocorona, mezzolombardo, molveno, monguelfo tesido, montan an der weinstraße, moos in passeier, moso in passiria, muhlbach, muhlwald, nago torbole, naturno, naturns, natz schabs, naz sciaves, neumarkt, niederdorf, nogaredo, novaledo, ospedaletto, palu del fersina, panchia, parcines, partschins, pellizzano, pfalzen, pfatten, pfitsch, pieve di bono prezzo, pieve tesino, pinzolo, pomarolo, ponte gardena, porte di rendena, prad am stilfserjoch, prato allo stelvio, predaia, prettau, primiero san martino di castrozza, proveis, racines, rasen antholz, rasun anterselva, ratschings, riffian, rifiano, rio di pusteria, rodeneck, rodengo, ronchi valsugana, ronzo chienis, rovere della luna, ruffre mendola, sagron mis, salurn an der weinstraße, san genesio atesino, san giovanni di fassa, san leonardo in passiria, san lorenzo di sebato, san lorenzo dorsino, san martino in badia, san martino in passiria, san michele all adige, sand in taufers, santa cristina valgardena, sanzeno, sarentino, sarnonico, sarntal, schenna, schlanders, schluderns, schnals, scurelle, segonzano, sella giudicarie, selva dei molini, sen jan, senale san felice, senales, silandro, sluderno, soraga di fassa, spormaggiore, sporminore, st christina in groden, st leonhard in passeier, st martin in passeier, st martin in thurn, stenico, sterzing, strembo, taufers im munstertal, telve di sopra, terenten, terento, terlano, terragnolo, terre d adige, terzolas, tione di trento, toblach, torcegno, trambileno, tramin an der weinstraße, trodena nel parco naturale, truden im naturpark, tscherms, unsere liebe frau im walde st felix, val di vizze, valdaone, valdaora, valfloriana, valle aurina, valle di casies, vallelaghi, vandoies, velturno, vignola falesina, villa lagarina, villabassa, villanders, villandro, ville d anaunia, ville di fiemme, villnoß, vipiteno, vols am schlern, waidbruck, welsberg taisten, welschnofen, wolkenstein in groden, ziano di fiemme | Trentino-Alto Adige (ISTAT)
+CITTA_AMBIGUA | abtei, ala, aldein, aldeno, aldino, algund, altrei, andalo, andrian, andriano, auer, avio, badia, bieno, borgo chiese, braies, caines, caldes, caldonazzo, castello tesino, castelnuovo, cermes, chiusa, cimone, cis, cles, conta, dambel, denno, drena, dro, egna, falzes, fiave, fornace, fortezza, funes, gais, giovo, giustino, glurns, grigno, gsies, imer, isera, kiens, kuens, la valle, laas, laces, laion, lajen, lana, lasa, latsch, lavis, ledro, lusen, luson, male, mals, martell, martello, mazzin, molten, mori, nalles, nals, nomi, nova levante, nova ponente, novella, olang, ora, ossana, peio, pelugo, perca, percha, plaus, postal, prags, predoi, proves, rabbi, renon, ritten, romeno, ronzone, rumo, san candido, san pancrazio, scena, sesto, sexten, sfruz, sover, spiazzo, st lorenzen, st pankraz, st ulrich, stelvio, stilfs, storo, telve, tenna, tenno, terlan, tesero, tesimo, tiers, tirol, tirolo, tisens, ton, tre ville, tubre, ulten, ultimo, vadena, vahrn, vallarsa, verano, vermiglio, vintl, volano, voran, wengen | Trentino-Alto Adige (ISTAT)
+CITTA | acquasparta, allerona, alviano, attigliano, bettona, bevagna, calvi dell umbria, campello sul clitunno, castel giorgio, castel ritaldi, castel viscardo, castiglione del lago, cerreto di spoleto, citerna, citta della pieve, collazzone, costacciaro, ferentillo, ficulle, fossato di vico, fratta todina, giano dell umbria, gualdo tadino, guardea, lisciano niccone, lugnano in teverina, magione, marsciano, massa martana, monte castello di vibio, monte santa maria tiberina, montecastrilli, montefalco, montefranco, montegabbione, monteleone d orvieto, monteleone di spoleto, otricoli, paciano, panicale, parrano, passignano sul trasimeno, penna in teverina, piegaro, pietralunga, poggiodomo, sant anatolia di narco, scheggia e pascelupo, scheggino, sellano, stroncone, torgiano, tuoro sul trasimeno, umbertide, valfabbrica, vallo di nera, valtopina | Umbria (ISTAT)
+CITTA_AMBIGUA | amelia, arrone, avigliano umbro, baschi, cannara, cascia, deruta, fabro, giove, gualdo cattaneo, montecchio, montone, narni, nocera umbra, norcia, orvieto, polino, porano, preci, san gemini, san giustino, san venanzo, sigillo, spello, todi, trevi | Umbria (ISTAT)
+CITTA | antey saint andre, aymavilles, brissogne, brusson, challand saint anselme, challand saint victor, chambave, champdepraz, champorcher, charvensod, chatillon, emarese, etroubles, fontainemore, gressan, gressoney la trinite, gressoney saint jean, issogne, jovencan, lillianes, montjovet, ollomont, pollein, pont saint martin, pontboset, rhemes notre dame, rhemes saint georges, saint christophe, saint oyen, saint rhemy en bosses, torgnon, valgrisenche, valpelline, valsavarenche, valtournenche, verrayes, villeneuve | Valle d'Aosta (ISTAT)
+CITTA_AMBIGUA | allein, arnad, arvier, avise, ayas, bard, bionaz, chamois, cogne, donnas, doues, fenis, gaby, gignod, hone, introd, issime, la magdeleine, la salle, morgex, nus, oyace, perloz, pontey, quart, roisan, saint denis, saint marcel, saint nicolas, saint pierre, sarre, verres | Valle d'Aosta (ISTAT)
+CITTA | adria, affi, albaredo d adige, albettone, alleghe, altavilla vicentina, altivole, angiari, anguillara veneta, arcugnano, ariano nel polesine, arqua polesine, arsiero, arzergrande, asigliano veneto, asolo, badia calavena, badia polesine, bagnoli di sopra, bagnolo di po, barbarano mossano, barbona, bolzano vicentino, borca di cadore, borgo valbelluna, borgoricco, borso del grappa, boschi sant anna, bosco chiesanuova, bovolone, breda di piave, breganze, brendola, brentino belluno, brenzone sul garda, bressanvido, brogliano, brugine, buttapietra, cadoneghe, caerano di san marco, calalzo di cadore, caldiero, caltrano, calvene, camisano vicentino, campagna lupia, campiglia dei berici, campo san martino, campodarsego, campodoro, camposampiero, canale d agordo, candiana, carmignano di brenta, cartigliano, casale di scodosia, casale sul sile, casaleone, casalserugo, castegnero, castel d azzano, castelbaldo, castelcucco, castelgomberto, castelguglielmo, castello di godego, castelmassa, cavaion veronese, cavallino treporti, cavaso del tomba, cazzano di tramigna, cencenighe agordino, ceneselli, cerea, ceregnano, cervarese santa croce, cesiomaggiore, cessalto, chiampo, chiarano, chies d alpago, chiuppano, cibiana di cadore, cimadolmo, cinto caomaggiore, cinto euganeo, cison di valmarino, codogne, cogollo del cengio, colceresa, colle santa lucia, colognola ai colli, comelico superiore, concamarise, concordia sagittaria, conselve, corbola, cordignano, cornedo vicentino, cornuda, correzzola, costa di rovigo, costabissara, costermano sul garda, crespadoro, crocetta del montello, curtarolo, danta di cadore, domegge di cadore, due carrare, dueville, erbezzo, farra di soligo, ferrara di monte baldo, ficarolo, fiesso d artico, fiesso umbertiano, fontanelle, fontaniva, fonzaso, fossalta di piave, fossalta di portogruaro, frassinelle polesine, fratta polesine, gaiarine, gambellara, giacciano con baruchella, giavera del montello, godega di sant urbano, gorgo al monticano, gosaldo, grantorto, grezzana, grisignano di zocco, grumolo delle abbadesse, isola della scala, isola vicentina, istrana, la valle agordina, lastebasse, lavagno, legnaro, lendinara, livinallongo del col di lana, longare, longarone, lonigo, lorenzago di cadore, lozzo atestino, lozzo di cadore, lugo di vicenza, lusiana conco, marano di valpolicella, mareno di piave, marostica, martellago, masera di padova, maserada sul piave, massanzago, meduna di livenza, megliadino san vitale, merlara, mestrino, mezzane di sotto, minerbe, mirano, monastier di treviso, monfumo, monte di malo, montecchia di crosara, montecchio precalcino, monteforte d alpone, montegalda, montegaldella, monteviale, monticello conte otto, montorso vicentino, moriago della battaglia, motta di livenza, mozzecane, musile di piave, mussolente, negrar di valpolicella, nervesa della battaglia, noale, nogara, nogarole rocca, nogarole vicentino, noventa padovana, noventa vicentina, oppeano, orgiano, ormelle, ospedaletto euganeo, ospitale di cadore, papozze, pastrengo, pedavena, pederobba, perarolo di cadore, pernumia, pescantina, pettorazza grimani, piacenza d adige, pianezze, pianiga, piazzola sul brenta, pieve del grappa, pieve di cadore, pieve di soligo, pincara, piombino dese, piove di sacco, piovene rocchette, pojana maggiore, polesella, polverara, ponte di piave, ponte nelle alpi, ponte san nicolo, pontecchio polesine, pontelongo, ponzano veneto, porto tolle, portobuffole, possagno, pove del grappa, povegliano, povegliano veronese, pozzoleone, pozzonovo, pramaggiore, preganziol, pressana, quarto d altino, quinto di treviso, refrontolo, revine lago, riese pio x, rivamonte agordino, rocca pietore, romano d ezzelino, ronco all adige, roverchiara, roveredo di gua, rovolon, saccolongo, salcedo, salgareda, salizzole, san biagio di callalta, san giorgio delle pertiche, san giorgio in bosco, san giovanni ilarione, san gregorio nelle alpi, san martino di lupari, san martino di venezze, san mauro di saline, san michele al tagliamento, san nicolo di comelico, san pietro di cadore, san pietro di feletto, san pietro di morubio, san pietro in cariano, san pietro in gu, san pietro mussolino, san pietro viminario, san polo di piave, san stino di livenza, san tomaso agordino, san vito di cadore, san vito di leguzzano, san zeno di montagna, san zenone degli ezzelini, sanguinetto, sant ambrogio di valpolicella, sant angelo di piove di sacco, sant anna d alfaedo, santa caterina d este, santa giustina in colle, santa lucia di piave, santa maria di sala, santo stefano di cadore, santorso, saonara, sarcedo, sarmede, segusino, selva di cadore, selva di progno, selvazzano dentro, seren del grappa, sernaglia della battaglia, setteville, solagna, solesino, sommacampagna, sona, sospirolo, sossano, soverzene, sovizzo, sovramonte, spresiano, stanghella, stienta, susegana, taglio di po, taibon agordino, teglio veneto, terrassa padovana, terrazzo, tezze sul brenta, tombolo, tonezza del cimone, torre di mosto, torrebelvicino, torreglia, torri del benaco, torri di quartesolo, trebaseleghe, trecenta, tregnago, trevenzuolo, trevignano, tribano, trissino, val di zoldo, val liona, valbrenta, valdastico, valdobbiadene, valeggio sul mincio, vallada agordina, valle di cadore, valli del pasubio, vedelago, veggiano, veronella, vescovana, vestenanova, vigasio, vigo di cadore, vigodarzere, vigonovo, vigonza, villa del conte, villa estense, villadose, villafranca padovana, villaga, villamarzana, villanova del ghebbo, villanova di camposampiero, villanova marchesana, villaverla, villorba, vodo cadore, volpago del montello, voltago agordino, zenson di piave, zermeghedo, zevio, zimella, zoppe di cadore, zovencedo, zugliano | Veneto (ISTAT)
+CITTA_AMBIGUA | agna, agordo, agugliaro, alonte, alpago, altissimo, annone veneto, arcade, arcole, arqua petrarca, arre, arsie, baone, belfiore, bergantino, bevilacqua, boara pisani, bonavigo, borgo veneto, bosaro, bovolenta, caldogno, calto, campolongo maggiore, camponogara, canaro, canda, cappella maggiore, caprino veronese, carbonera, carre, cartura, casier, cassola, castagnaro, castelnovo bariano, cavarzere, ceggia, cerro veronese, codevigo, colle umberto, cologna veneta, cona, creazzo, crespino, dolce, dolo, enego, eraclea, erbe, este, fara vicentino, follina, fonte, fosso, foza, fregona, fumane, gaiba, galliera veneta, gallio, gavello, gazzo, gazzo veronese, granze, gruaro, guarda veneta, illasi, isola rizza, laghi, lamon, limana, loreggia, loreo, loria, lusia, malo, mansue, marano vicentino, maser, masi, melara, meolo, miane, montagnana, montebello vicentino, morgano, nanto, nove, occhiobello, orsago, paese, palu, pedemonte, ponso, porto viro, posina, quinto vicentino, resana, rivoli veronese, roana, ronca, roncade, rosa, rosolina, rossano veneto, rotzo, rovere veronese, rubano, salara, salzano, san bellino, san bonifacio, san fior, san vendemiano, sandrigo, sant elena, sant urbano, santa giustina, sarego, schiavon, scorze, sedico, silea, soave, sorga, stra, tambre, tarzo, teolo, urbana, vazzola, vidor, villa bartolomea, vo, zane, zero branco | Veneto (ISTAT)
+# --- grandi città europee (nome locale, anche con dieresi sciolta, italiano, inglese) ---
+CITTA | paris, parigi | FR
+CITTA | marseille, marsiglia | FR
+CITTA | lyon, lione | FR
+CITTA | toulouse, tolosa | FR
+CITTA | bordeaux | FR
+CITTA | lille | FR
+CITTA | nantes | FR
+CITTA | strasbourg, strasburgo | FR
+CITTA | montpellier | FR
+CITTA | grenoble | FR
+CITTA | rennes | FR
+CITTA | annecy | FR
+CITTA | chambery | FR
+CITTA | cannes | FR
+CITTA | antibes | FR
+CITTA | aix en provence | FR
+CITTA | avignon, avignone | FR
+CITTA | chamonix | FR
+CITTA | menton, mentone | FR
+CITTA | le havre | FR
+CITTA | reims | FR
+CITTA | dijon | FR
+CITTA | ajaccio | FR
+CITTA | bastia | FR
+CITTA | porto vecchio | FR
+CITTA | monte carlo, montecarlo | MC
+CITTA | berlin, berlino | DE
+CITTA | munchen, muenchen, munich, monaco di baviera | DE
+CITTA | hamburg, amburgo | DE
+CITTA | koln, koeln, cologne | DE
+CITTA_AMBIGUA | colonia | DE
+CITTA | frankfurt am main, frankfurt a m, frankfurt, francoforte | DE
+CITTA | stuttgart, stoccarda | DE
+CITTA | dusseldorf, duesseldorf | DE
+CITTA | leipzig, lipsia | DE
+CITTA | dresden, dresda | DE
+CITTA | hannover | DE
+CITTA | nurnberg, nuernberg, norimberga | DE
+CITTA | bremen, brema | DE
+CITTA | dortmund | DE
+CITTA_AMBIGUA | essen | DE
+CITTA | duisburg | DE
+CITTA | bochum | DE
+CITTA | bonn | DE
+CITTA | mannheim | DE
+CITTA | karlsruhe | DE
+CITTA | augsburg | DE
+CITTA | freiburg, friburgo | DE
+CITTA | heidelberg | DE
+CITTA | wiesbaden | DE
+CITTA | munster, muenster | DE
+CITTA | ulm | DE
+CITTA | regensburg | DE
+CITTA | rosenheim | DE
+CITTA | garmisch partenkirchen | DE
+CITTA | konstanz | DE
+CITTA | wien | AT
+CITTA_AMBIGUA | vienna | AT
+CITTA | salzburg, salisburgo | AT
+CITTA | innsbruck | AT
+CITTA | graz | AT
+CITTA | linz | AT
+CITTA | klagenfurt | AT
+CITTA | villach | AT
+CITTA | bregenz | AT
+CITTA | dornbirn | AT
+CITTA | kufstein | AT
+CITTA | lienz | AT
+CITTA | kitzbuhel, kitzbuehel | AT
+CITTA | brennero, brenner | AT
+CITTA | zurich, zuerich, zurigo | CH
+CITTA | geneve, ginevra | CH
+CITTA_AMBIGUA | geneva, genf | CH
+CITTA | basel, basilea | CH
+CITTA_AMBIGUA | bale | CH
+CITTA | bern, berna, berne | CH
+CITTA | lausanne, losanna | CH
+CITTA | lugano | CH
+CITTA | bellinzona | CH
+CITTA | locarno | CH
+CITTA | ascona | CH
+CITTA | chiasso | CH
+CITTA | mendrisio | CH
+CITTA_AMBIGUA | paradiso | CH
+CITTA | luzern, lucerna | CH
+CITTA | st gallen, san gallo | CH
+CITTA | winterthur | CH
+CITTA | chur, coira | CH
+CITTA | st moritz, sankt moritz | CH
+CITTA | davos | CH
+CITTA | zermatt | CH
+CITTA | interlaken | CH
+CITTA | montreux | CH
+CITTA | neuchatel | CH
+CITTA | fribourg | CH
+CITTA_AMBIGUA | sion | CH
+CITTA_AMBIGUA | zug | CH
+CITTA | biel bienne, biel | CH
+CITTA | schaffhausen | CH
+CITTA_AMBIGUA | brig | CH
+CITTA | martigny | CH
+CITTA | vaduz | LI
+CITTA | madrid | ES
+CITTA | barcelona | ES
+CITTA_AMBIGUA | barcellona | ES
+CITTA_AMBIGUA | valencia | ES
+CITTA | sevilla, siviglia | ES
+CITTA | malaga | ES
+CITTA | zaragoza, saragozza | ES
+CITTA | bilbao | ES
+CITTA | palma de mallorca, palma di maiorca | ES
+CITTA_AMBIGUA | palma | ES
+CITTA | ibiza, eivissa | ES
+CITTA | mahon | ES
+CITTA | las palmas | ES
+CITTA | santa cruz de tenerife, tenerife, adeje | ES
+CITTA_AMBIGUA | arona tenerife | ES
+CITTA | granada | ES
+CITTA | cordoba | ES
+CITTA | alicante | ES
+CITTA | murcia | ES
+CITTA | san sebastian, donostia | ES
+CITTA_AMBIGUA | santander | ES
+CITTA | vigo | ES
+CITTA | a coruna, la coruna | ES
+CITTA | santiago de compostela | ES
+CITTA | tarragona | ES
+CITTA | girona | ES
+CITTA | marbella | ES
+CITTA | salamanca | ES
+CITTA | toledo | ES
+CITTA | valladolid | ES
+CITTA | lanzarote, arrecife | ES
+CITTA | fuerteventura | ES
+CITTA | lisboa, lisbona, lisbon | PT
+CITTA | oporto | PT
+CITTA | coimbra | PT
+CITTA_AMBIGUA | braga | PT
+CITTA | funchal | PT
+CITTA | albufeira | PT
+CITTA | ponta delgada | PT
+CITTA | bruxelles, brussels, brussel | BE
+CITTA | antwerpen, anversa, antwerp | BE
+CITTA_AMBIGUA | gand | BE
+CITTA | brugge, bruges | BE
+CITTA | liege, liegi | BE
+CITTA | charleroi | BE
+CITTA | leuven, lovanio | BE
+CITTA | amsterdam | NL
+CITTA | rotterdam | NL
+CITTA | den haag, s gravenhage, l aja | NL
+CITTA | utrecht | NL
+CITTA | eindhoven | NL
+CITTA | maastricht | NL
+CITTA | groningen | NL
+CITTA | schiphol | NL
+CITTA | haarlem | NL
+CITTA | delft | NL
+CITTA | luxembourg, lussemburgo | LU
+CITTA | london, londra | GB
+CITTA | manchester | GB
+CITTA | birmingham | GB
+CITTA | liverpool | GB
+CITTA | edinburgh, edimburgo | GB
+CITTA | glasgow | GB
+CITTA | bristol | GB
+CITTA | leeds | GB
+CITTA_AMBIGUA | oxford | GB
+CITTA_AMBIGUA | cambridge | GB
+CITTA | brighton | GB
+CITTA | cardiff | GB
+CITTA | belfast | GB
+CITTA | newcastle upon tyne, newcastle | GB
+CITTA_AMBIGUA | york | GB
+CITTA | stansted | GB
+CITTA | gatwick | GB
+CITTA | heathrow | GB
+CITTA | dublin, dublino | IE
+CITTA_AMBIGUA | cork | IE
+CITTA | galway | IE
+CITTA | limerick | IE
+CITTA | shannon | IE
+CITTA | kobenhavn, københavn, copenhagen, copenaghen | DK
+CITTA | aarhus | DK
+CITTA | billund | DK
+CITTA | odense | DK
+CITTA | stockholm, stoccolma | SE
+CITTA | goteborg, gothenburg | SE
+CITTA | malmo | SE
+CITTA | uppsala | SE
+CITTA | arlanda | SE
+CITTA | oslo | NO
+CITTA_AMBIGUA | bergen | NO
+CITTA | trondheim | NO
+CITTA | stavanger | NO
+CITTA | tromso, tromsø | NO
+CITTA | bodo, bodø | NO
+CITTA | svolvaer, svolvær | NO
+CITTA | gardermoen | NO
+CITTA | helsinki | FI
+CITTA | tampere | FI
+CITTA | turku | FI
+CITTA | rovaniemi | FI
+CITTA | vantaa | FI
+CITTA | espoo | FI
+CITTA | reykjavik | IS
+CITTA | keflavik | IS
+CITTA | akureyri | IS
+CITTA_AMBIGUA | vik i myrdal | IS
+CITTA | kopavogur | IS
+CITTA | tallinn | EE
+CITTA | tartu | EE
+CITTA | riga | LV
+CITTA | jurmala | LV
+CITTA | vilnius | LT
+CITTA | kaunas | LT
+CITTA | warszawa, warsaw, varsavia | PL
+CITTA | krakow, cracovia | PL
+CITTA | wroclaw, breslavia | PL
+CITTA | gdansk, danzica | PL
+CITTA | poznan | PL
+CITTA | lodz, łodz | PL
+CITTA | katowice | PL
+CITTA | zakopane | PL
+CITTA | praha, prague, praga | CZ
+CITTA | brno | CZ
+CITTA | ostrava | CZ
+CITTA | cesky krumlov | CZ
+CITTA | plzen | CZ
+CITTA | karlovy vary | CZ
+CITTA | bratislava | SK
+CITTA | kosice | SK
+CITTA | budapest | HU
+CITTA | debrecen | HU
+CITTA | szeged | HU
+CITTA | siofok | HU
+CITTA | ljubljana, lubiana | SI
+CITTA | koper, capodistria | SI
+CITTA | piran, pirano | SI
+CITTA | portoroz, portorose | SI
+CITTA | maribor | SI
+CITTA_AMBIGUA | bled | SI
+CITTA | nova gorica | SI
+CITTA | izola | SI
+CITTA | zagreb, zagabria | HR
+CITTA | spalato | HR
+CITTA | dubrovnik | HR
+CITTA | rijeka | HR
+CITTA | pula hr | HR
+CITTA | rovinj, rovigno | HR
+CITTA | porec, parenzo | HR
+CITTA | zadar, zara hr | HR
+CITTA | sibenik | HR
+CITTA | opatija | HR
+CITTA_AMBIGUA | abbazia | HR
+CITTA | umag | HR
+CITTA_AMBIGUA | umago | HR
+CITTA | hvar | HR
+CITTA | krk | HR
+CITTA | beograd, belgrado, belgrade | RS
+CITTA | novi sad | RS
+CITTA | sarajevo | BA
+CITTA | mostar | BA
+CITTA | banja luka | BA
+CITTA | podgorica | ME
+CITTA | budva | ME
+CITTA | kotor | ME
+CITTA | tivat | ME
+CITTA | skopje | MK
+CITTA | ohrid | MK
+CITTA | tirana, tirane | AL
+CITTA | durres, durazzo | AL
+CITTA | vlore, valona | AL
+CITTA | sarande, saranda | AL
+CITTA | prishtina, pristina | XK
+CITTA_AMBIGUA | sofia | BG
+CITTA | varna | BG
+CITTA | burgas | BG
+CITTA | plovdiv | BG
+CITTA | bansko | BG
+CITTA | bucuresti, bucharest, bucarest | RO
+CITTA | cluj napoca, cluj | RO
+CITTA | timisoara | RO
+CITTA | iasi | RO
+CITTA_AMBIGUA | constanta | RO
+CITTA | brasov | RO
+CITTA | sibiu | RO
+CITTA | athina, athens, atene | GR
+CITTA | thessaloniki, salonicco | GR
+CITTA | heraklion, iraklio | GR
+CITTA_AMBIGUA | candia | GR
+CITTA | chania | GR
+CITTA | thira, santorini | GR
+CITTA | mykonos | GR
+CITTA | rodos, rhodes | GR
+CITTA_AMBIGUA | rodi | GR
+CITTA | kerkyra | GR
+CITTA | pireas, piraeus, pireo | GR
+CITTA | patrasso | GR
+CITTA_AMBIGUA | patra | GR
+CITTA_AMBIGUA | kos | GR
+CITTA | nicosia | CY
+CITTA | limassol | CY
+CITTA | larnaca | CY
+CITTA_AMBIGUA | paphos | CY
+CITTA | valletta | MT
+CITTA | sliema | MT
+CITTA | st julians, san giljan | MT
+CITTA | msida | MT
+CITTA | bugibba | MT
+CITTA | luqa | MT
+CITTA | istanbul | TR
+CITTA | ankara | TR
+CITTA | izmir, smirne | TR
+CITTA | antalya | TR
+CITTA | bodrum | TR
+CITTA | kyiv, kiev | UA
+CITTA | lviv, leopoli | UA
+CITTA | odesa, odessa | UA
+CITTA | chisinau | MD
+CITTA | citta di san marino, borgo maggiore, serravalle sm, dogana sm | SM
+CITTA | new york | US
+CITTA | san francisco | US
+CITTA | los angeles | US
+CITTA | mountain view | US
+CITTA | cupertino | US
+CITTA | palo alto | US
+CITTA | san jose | US
+CITTA | menlo park | US
+CITTA | seattle | US
+CITTA_AMBIGUA | austin | US
+CITTA | chicago | US
+CITTA | miami | US
+CITTA_AMBIGUA | boston | US
+CITTA | las vegas | US
+CITTA_AMBIGUA | washington | US
+CITTA | wilmington | US
+CITTA | san mateo | US
+CITTA | singapore | altro
+CITTA | hong kong | altro
+CITTA | tokyo | altro
+CITTA | dubai | altro
+CITTA | shanghai | altro
+CITTA | shenzhen | altro
+CITTA | bangkok | altro
+CITTA | toronto | altro
+CITTA | montreal | altro
+CITTA | vancouver | altro
+CITTA | sydney | altro
+CITTA | sharm el sheikh | altro
+CITTA | hurghada | altro
+CITTA | marrakech | altro
+CITTA | tel aviv | altro
+CITTA_AMBIGUA | nice, nizza, split, porto, corfu, fiume | FR/HR/PT/GR
+# =====================================================================
+# 11. NOMI PROPRI: servono solo nei bonifici e nei pagamenti tra persone, per separare il nome dalla causale ("VALENTI MARCO affitto gennaio") e per
+#     scrivere allo stesso modo "ROSSI MARIO" e "Mario Rossi".
+# =====================================================================
+NOME | abramo, achille, ada, adalberto, adele, adelaide, adelina, adolfo, adriana, adriano, agata, agnese, agostina, agostino, aida, alba, alberta, alberto, albino, alda, aldo, alessandra, alessandro, alessia, alessio, alex, alfonsina, alfonso, alfredo, alice, alida, alina, allegra, alma, altea, alvaro, amalia, ambra, ambrogio, amedeo, amelia, amerigo, amos, anastasia, andrea, angela, angelica, angelina, angelo, anita, anna, annabella, annalisa, annamaria, annarita, annibale, annunziata, antonella, antonello, antonia, antonietta, antonina, antonino, antonio, arianna, armando, arnaldo, aronne, arturo, asia, assunta, attilio, augusta, augusto, aurelia, aurelio, aurora, azzurra | nomi propri italiani: servono solo nei bonifici e nei pagamenti tra persone
+NOME | barbara, bartolomeo, battista, beatrice, benedetta, benedetto, beniamino, benito, bernardo, bettina, bianca, biagio, brando, brigida, bruna, bruno, camilla, camillo, carla, carlo, carlotta, carmela, carmelo, carmen, carmine, carolina, caterina, catia, cecilia, celeste, celestino, cesare, cesira, chantal, chiara, cinzia, ciro, clara, clarissa, claudia, claudio, clelia, clemente, clementina, clotilde, concetta, consuelo, corinna, corrado, cosimo, cosma, costantino, costanza, cristian, cristiana, cristiano, cristina, cristoforo, dalila, damiano, daniela, daniele, danilo, dario, davide, debora, deborah, delia, demetrio, denis, denise, desiree, diana, diego, dina, dino, domenica, domenico, donata, donatella, donatello, donato, dora, doriana, doriano | nomi propri
+NOME | edda, edoardo, edvige, egidio, elda, elena, eleonora, elettra, elia, eliana, eliano, elio, elisa, elisabetta, elsa, elvira, emanuela, emanuele, emilia, emiliana, emiliano, emilio, emma, enrica, enrico, enza, enzo, ercole, erica, erika, ermanno, ermes, ernesta, ernesto, ester, ettore, eugenia, eugenio, eva, evelina, ezio, fabia, fabiana, fabiano, fabio, fabiola, fabrizia, fabrizio, faustina, fausto, federica, federico, felice, ferdinando, ferruccio, filippa, filippo, filomena, fiorella, fiorenza, fiorenzo, flavia, flavio, fortunata, fortunato, fosca, franca, francesca, francesco, franco, fulvia, fulvio, gabriela, gabriele, gabriella, gaetana, gaetano, gaia, gaspare, gastone, gemma, gennaro, geremia, gerardo, germana, germano, gessica, giacinto, giacoma, giacomo, giada, giampaolo, giampiero, gian, giancarla, giancarlo, gianfranca, gianfranco, gianluca, gianluigi, gianmarco, gianmaria, gianna, gianni, gianpaolo, gianpiero, gilberto, gina, ginevra, gino, gioacchino, gioele, gioia, giona, giordana, giordano, giorgia, giorgio, giosue, giovanna, giovanni, girolamo, gisella, giuditta, giulia, giuliana, giuliano, giulietta, giulio, giuseppa, giuseppe, giuseppina, giustina, giustino, glauco, gloria, goffredo, grazia, graziana, graziano, graziella, greta, gregorio, gualtiero, guglielmo, guido, gustavo | nomi propri
+NOME | ida, ignazio, igor, ilaria, ilario, ilenia, immacolata, ines, iolanda, irene, iris, irma, isa, isabella, isacco, isidoro, isotta, italo, ivan, ivana, ivano, ivo, jacopo, jennifer, jessica, jolanda, katia, lara, laura, lavinia, lazzaro, lea, leandro, lella, leo, leonardo, leone, leopoldo, letizia, lia, liana, licia, lidia, liliana, lina, linda, lino, lisa, livia, livio, lodovico, loredana, lorella, lorena, lorenza, lorenzo, loretta, loris, luana, luca, lucia, luciana, luciano, lucio, lucrezia, ludovica, ludovico, luigi, luigia, luigina, luisa, luisella, maddalena, maicol, maila, manfredi, manuel, manuela, mara, marcella, marcello, marco, margherita, maria, marialuisa, mariangela, marianna, mariano, mariateresa, mariella, marilena, marina, marino, mario, marisa, marta, martina, martino, marzia, marzio, massimiliano, massimo, matilde, matteo, mattia, maura, maurizia, maurizio, mauro, melania, melissa, michela, michelangelo, michele, micol, milena, milo, mimmo, mirco, mirella, miriam, mirko, moira, monia, monica, morena, moreno, morgana, moira | nomi propri
+NOME | nadia, natale, natalia, natalina, natascia, nazareno, nella, nello, nicla, nicola, nicole, nicoletta, nicolo, nina, nino, noa, noemi, nora, norma, nunzia, nunzio, olga, olimpia, olivia, omar, onofrio, orazio, oreste, orietta, orlando, ornella, orsola, oscar, osvaldo, ottavia, ottavio, pamela, paola, paolo, pasquale, pasqualina, patrizia, patrizio, pier, piera, pierangelo, piercarlo, pierfrancesco, pierluigi, piero, pierpaolo, pietro, pina, pino, primo, priscilla, quintino, quirino, rachele, raffaela, raffaele, raffaella, raimondo, raul, rebecca, remo, renata, renato, renzo, riccarda, riccardo, rita, roberta, roberto, rocco, rodolfo, romana, romano, romeo, romina, romolo, ronny, rosa, rosalba, rosalia, rosanna, rosario, rosaria, rosella, rosetta, rosina, rosita, rossana, rossella, ruben, ruggero, sabina, sabrina, salvatore, samantha, samuel, samuela, samuele, sandra, sandro, sara, saverio, sebastiano, secondo, selene, serafina, serafino, serena, sergio, settimio, severino, sharon, silvana, silvano, silvia, silvio, simona, simone, simonetta, sofia, sonia, stefania, stefano, stella, susanna, sveva, tamara, tania, tatiana, tea, tecla, teodoro, teresa, teresina, thomas, tiberio, tina, tiziana, tiziano, tobia, tommaso, tonia, tonino, tosca, tullio, ubaldo, ugo, umberto, valentina, valentino, valeria, valeriano, valerio, vanda, vanessa, vania, vera, veronica, vincenza, vincenzo, viola, violetta, virginia, virginio, vita, vito, vittoria, vittorio, viviana, viviano, walter, wanda, wilma, xenia, yuri, zaira, zeno, zoe | nomi propri
+NOME | adam, ahmed, aicha, ali, amina, ana, anastasiia, andreea, andrei, andrew, angel, anton, antoine, arben, bogdan, catalina, charlotte, christian, christine, claire, constantin, cristian, daniel, david, dmitri, dorina, eduard, elizabeth, emily, emma, erik, fatima, florin, francois, gabriel, george, georgiana, hans, hassan, helena, ibrahim, ioana, ion, irina, james, jan, jana, jean, john, jonas, jose, juan, julia, julian, karim, karin, khadija, kevin, lena, liam, louis, lucas, lukas, malik, marc, marcel, marek, margaret, mariam, marie, mark, markus, martin, mary, max, mehdi, michael, mihai, mohamed, mohammed, muhammad, mustafa, natalie, nicolas, oksana, oleksandr, olena, oliver, omar, patrick, paul, pedro, peter, philipp, pierre, robert, said, samir, samira, sarah, sebastian, sofiia, sophie, stefan, steven, svetlana, thomas, tim, tom, tomas, victor, viktoriia, vladimir, wei, william, xin, yan, youssef, yuliia, yusuf, zhang | nomi propri diffusi in Italia o all'estero

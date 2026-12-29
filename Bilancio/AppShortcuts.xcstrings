@@ -1,0 +1,52 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "Aggiorna ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Update ${applicationName}",
+              "Refresh my ${applicationName} transactions"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Aggiorna ${applicationName}",
+              "Aggiorna i movimenti di ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Fotografa uno scontrino con ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Scan a receipt with ${applicationName}",
+              "Photograph a receipt with ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Fotografa uno scontrino con ${applicationName}",
+              "Scansiona uno scontrino con ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

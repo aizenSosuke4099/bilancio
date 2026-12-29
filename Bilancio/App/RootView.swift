@@ -1,31 +1,56 @@
 import SwiftUI
+import SwiftData
 
 struct RootView: View {
     @State private var fileDaImportare: FileDaImportare?
     /// Scheda iniziale: 0 di default; per i test si può avviare con l'argomento `-tab N`.
     @State private var scheda = UserDefaults.standard.integer(forKey: "tab")
+    @State private var percorso: [Destinazione] = []
+    /// Vedi `Collegamento.perso`.
+    @State private var loginPerso = false
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         TabView(selection: $scheda) {
-            Tab("Anno", systemImage: "chart.bar.xaxis", value: 0) { AnnoView() }
-            Tab("Mese", systemImage: "calendar", value: 1) { MeseView() }
+            Tab("Panoramica", systemImage: "house", value: 0) { NavigationStack(path: $percorso) { PanoramicaView().destinazioni() } }
+            Tab("Spese", systemImage: "chart.bar.xaxis", value: 1) { SpeseView() }
             Tab("Scansiona", systemImage: "doc.viewfinder", value: 2) { ScansioneView() }
-            Tab("Investimenti", systemImage: "chart.line.uptrend.xyaxis", value: 3) { InvestimentiView() }
+            Tab("Investimenti", systemImage: "chart.line.uptrend.xyaxis", value: 3) { NavigationStack { InvestimentiView().destinazioni() } }
             Tab("Altro", systemImage: "ellipsis.circle", value: 4) { AltroView() }
         }
-        // "Apri con Bilancio" da File/Mail/banca: CSV o PDF dell'estratto conto
+        .environment(\.scheda, $scheda)
+        .valoriLeggibili()
+        // il tasto Azione può aver aperto l'app: ScansioneView apre la fotocamera
+        .onChange(of: RichiestaFoto.unica.inAttesa, initial: true) { _, chiesta in if chiesta { scheda = 2 } }
+        // i selettori di data usano lo stesso fuso dei conti
+        .environment(\.timeZone, fusoConti)
+        .environment(\.calendar, calendario)
+        // "Apri con Bilancio" da File/Mail/banca: CSV o PDF dell'estratto conto, o lo scontrino digitale di un supermercato
         .onOpenURL { url in
-            // bilancio://callback?code=…: ritorno dal login della banca (lo raccoglie CollegaBancaView)
-            if url.scheme == "bilancio" {
-                // qualunque app può aprire bilancio://: si passa solo il callback, che poi viene controllato con lo state
-                if url.host() == "callback" { NotificationCenter.default.post(name: .ritornoBanca, object: url) }
-            } else {
-                fileDaImportare = FileDaImportare(url: url)
+            if url.isFileURL {
+                Task {
+                    if let scontrino = await CodaScontrini.apri(url, in: context) { (scheda, percorso) = (0, [scontrino]) } else { fileDaImportare = FileDaImportare(url: url) }
+                }
+            } else if url.host() == "callback" {
+                // bilancio://callback?code=…: ritorno dal login della banca (lo raccoglie CollegaBancaView). Qualunque app può aprire
+                // bilancio://, anche scritto maiuscolo: si passa solo il callback, che poi viene controllato con lo state
+                if Collegamento.perso(url) { loginPerso = true } else { NotificationCenter.default.post(name: .ritornoBanca, object: url) }
             }
         }
         .sheet(item: $fileDaImportare) { f in
             NavigationStack { ImportaEstrattoView(fileURL: f.url) }
         }
+        .alert("La banca non è collegata", isPresented: $loginPerso) {
+            Button("Riprova") { (scheda, percorso) = (0, [.banche]) }
+            Button("Annulla", role: .cancel) {}
+        } message: { Text("Mentre eri nella pagina della banca iOS ha chiuso Bilancio, e il collegamento è rimasto a metà. Va rifatto.") }
+        #if DEBUG
+        .task {
+            guard UserDefaults.standard.string(forKey: "apri") != nil else { return }
+            try? await Task.sleep(for: .seconds(2))   // i dati di esempio si caricano all'avvio
+            if let d = Destinazione.daArgomento(in: context) { percorso = [d] }
+        }
+        #endif
     }
 }
 
@@ -39,24 +64,42 @@ struct AltroView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Analisi") {
-                    NavigationLink { InflazioneView() } label: { Label("Inflazione dei prodotti", systemImage: "chart.line.uptrend.xyaxis") }
-                    NavigationLink { ArchivioView() } label: { Label("Archivio scontrini", systemImage: "archivebox") }
-                }
                 Section("Soldi") {
-                    NavigationLink { ContiView() } label: { Label("Conti e contanti", systemImage: "building.columns") }
-                    NavigationLink { RicorrentiView() } label: { Label("Pagamenti ricorrenti", systemImage: "repeat") }
-                    NavigationLink { BancheView() } label: { Label("Banche collegate", systemImage: "link") }
-                    NavigationLink { ImportaEstrattoView() } label: { Label("Importa estratto conto", systemImage: "square.and.arrow.down") }
+                    voce("Conti e contanti", "building.columns", .conti)
+                    voce("Patrimonio", "chart.pie", .patrimonio)
+                    voce("Pagamenti fissi", "repeat", .ricorrenti)
+                    voce("Obiettivi", "target", .obiettivi)
+                    voce("Spese divise", "person.2", .speseDivise)
+                }
+                Section("Movimenti") {
+                    voce("Tutti i movimenti", "list.bullet", .movimenti(FiltroMovimenti(titolo: String(localized: "Tutti i movimenti"), da: .distantPast, a: .distantFuture)))
+                    voce("Da riconoscere", "questionmark.circle", .daRiconoscere)
+                }
+                Section("Analisi") {
+                    voce("Previsione del mese", "calendar", .previsione)
+                    voce("Consigli", "lightbulb", .consigli)
+                    voce("Inflazione", "chart.line.uptrend.xyaxis", .inflazione)
+                    voce("Archivio scontrini", "archivebox", .archivio)
+                    voce("730", "doc.text", .fisco(Fisco.annoDaPreparare()))
+                }
+                Section("Dati") {
+                    voce("Banche collegate", "link", .banche)
+                    voce("Importa estratto conto", "square.and.arrow.down", .importa)
+                    voce("Automazioni", "wand.and.stars", .automazioni)
+                    voce("Sicurezza e copie", "lock.shield", .backup)
                 }
                 Section("Impostazioni") {
-                    NavigationLink { CategorieView() } label: { Label("Categorie e budget", systemImage: "tag") }
-                    NavigationLink { BackupView() } label: { Label("Backup", systemImage: "externaldrive") }
-                    NavigationLink { ImpostazioniView() } label: { Label("Impostazioni", systemImage: "gearshape") }
-                    NavigationLink { AggiornaAppView() } label: { Label("Aggiorna app", systemImage: "arrow.down.circle") }
+                    voce("Categorie e budget", "tag", .budget)
+                    voce("Impostazioni", "gearshape", .impostazioni)
                 }
             }
             .navigationTitle("Altro")
+            .navigationBarTitleDisplayMode(.inline)
+            .destinazioni()
         }
+    }
+
+    private func voce(_ nome: LocalizedStringKey, _ icona: String, _ d: Destinazione) -> some View {
+        NavigationLink(value: d) { Label(nome, systemImage: icona) }
     }
 }

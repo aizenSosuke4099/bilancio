@@ -14,14 +14,30 @@ import SwiftData
     var valuta: String = "EUR"
     /// Saldo di partenza inserito a mano (per i conti non collegati e i contanti).
     var saldoIniziale: Double = 0
+    /// Giorno a cui si riferisce `saldoIniziale`: contano solo i movimenti successivi. nil = tutti.
+    var saldoInizialeData: Date?
     /// Ultimo saldo letto dalla banca collegata: se presente, vince sul calcolo.
     var saldoBanca: Double?
     var saldoBancaData: Date?
     /// Tasso annuo in % (conti remunerati / deposito).
     var tassoAnnuo: Double?
-    /// Identificativo del conto su Enable Banking.
+    /// Identificativo del conto su Enable Banking: cambia a ogni nuovo consenso.
     var ebAccountUid: String?
+    /// Impronta stabile del conto su Enable Banking: resta uguale tra un consenso e l'altro.
+    var ebImpronta: String?
+    /// Tutte le impronte con cui Enable Banking può indicare lo stesso conto (la principale può cambiare se la banca cambia nome).
+    var ebImpronte: [String] = []
+    /// Ultima lettura riuscita di questo conto: un conto che dà errore non ferma gli altri.
+    var ultimaSync: Date?
+    /// Nome dell'intestatario dato dalla banca: riconosce i bonifici a se stessi. Resta sul telefono.
+    var intestatario: String?
+    /// Per il quadro W: paese dell'intermediario, se trattiene lui le imposte italiane ("si", "no", "" = non si sa), quota di possesso.
+    var paese: String = "IT"
+    var sostitutoImposta: String = ""
+    var quota: Double = 1
     var iban: String?
+    /// Come Wallet e le notifiche chiamano questa carta: collega i pagamenti registrati dai Comandi rapidi.
+    var nomiWallet: [String] = []
     var coloreHex: String = "#2563EB"
     var ordine: Int = 0
     var archiviato: Bool = false
@@ -29,6 +45,8 @@ import SwiftData
     @Relationship(deleteRule: .nullify, inverse: \Movimento.conto) var movimenti: [Movimento] = []
     @Relationship(deleteRule: .nullify, inverse: \Ricorrenza.conto) var ricorrenze: [Ricorrenza] = []
     @Relationship(deleteRule: .nullify, inverse: \ProfiloImport.conto) var profiliImport: [ProfiloImport] = []
+    @Relationship(deleteRule: .nullify, inverse: \Obiettivo.conto) var obiettivi: [Obiettivo] = []
+    @Relationship(deleteRule: .cascade, inverse: \Importazione.conto) var importazioni: [Importazione] = []
 
     init(nome: String, tipo: TipoConto, istituto: String = "", saldoIniziale: Double = 0, coloreHex: String = "#2563EB", ordine: Int = 0) {
         self.nome = nome
@@ -46,6 +64,8 @@ import SwiftData
 }
 
 @Model final class Movimento {
+    #Index<Movimento>([\.data], [\.idEsterno], [\.statoRaw], [\.chiave])
+
     var data: Date = Date()
     /// Con segno: < 0 uscita, > 0 entrata.
     var importo: Double = 0
@@ -66,10 +86,42 @@ import SwiftData
     /// true quando `importo` è stato ricalcolato col cambio BCE del giorno del movimento (non quello di oggi).
     var cambioStorico: Bool = false
 
+    /// Dettaglio della categoria ("Bar e caffè"): nome italiano della `Tassonomia` o scritto dall'utente. "" = nessuno.
+    var sottocategoria: String = ""
+    /// Identità dell'esercente ricavata dalla descrizione della banca (`Classificatore.chiave`): non cambia se si corregge il titolo.
+    var chiave: String = ""
+    /// Chi l'ha classificato (`FonteClassificazione`). "" = inserito a mano o da scontrino.
+    var fonteRaw: String = ""
+    /// Dati della banca che servono a riclassificare: codice merceologico, IBAN della controparte, codice dell'operazione.
+    var mcc: String?
+    var ibanControparte: String?
+    var codiceOperazione: String?
+    /// La transazione com'è arrivata dalla banca (JSON): riconosce lo stesso movimento quando la banca ne cambia il riferimento,
+    /// anche se l'utente ha corretto data o importo, e permette di riclassificarlo meglio in futuro.
+    var datiBanca: Data?
+    /// Estratto da cui è nato o che l'ha completato (`Importazione.codice`; più d'uno, divisi da uno spazio, se la riga è in più file): serve ad annullare
+    /// un'importazione sbagliata.
+    var importazione: String = ""
+    /// Uguale sulle due metà di uno spostamento (giroconto, prelievo, saldo della carta): correggendo una si corregge l'altra.
+    var coppia: String = ""
+    /// Spesa divisa: quanto devono ridare gli altri, in euro (positivo).
+    var quotaAltri: Double?
+    /// Somma dei `rimborsi` collegati (la tiene aggiornata `Rimborsi`): evita di caricarli per ogni totale.
+    var rimborsato: Double = 0
+    /// 730: "" = da guardare (l'app propone dalla sottocategoria), "no" = non c'entra, altrimenti la voce ("sanitarie", "trasporti").
+    var voceFiscale: String = ""
+    /// Quota che vale per il 730 se non è tutto l'importo (solo i farmaci di uno scontrino, tolti i rimborsi).
+    var importoFiscale: Double?
+    /// Per chi è la spesa ("" = per sé): alcuni limiti valgono per persona.
+    var personaFiscale: String = ""
+
     var conto: Conto?
     var categoria: Categoria?
     var ricorrenza: Ricorrenza?
     @Relationship(deleteRule: .nullify, inverse: \Scontrino.movimento) var scontrino: Scontrino?
+    /// Entrata che rimborsa una spesa divisa: diventa un giroconto, così non conta come guadagno.
+    var rimborsoDi: Movimento?
+    @Relationship(deleteRule: .nullify, inverse: \Movimento.rimborsoDi) var rimborsi: [Movimento] = []
     /// Operazioni di investimento generate da questo movimento (es. PAC ripartito sugli ETF): si cancellano con lui.
     @Relationship(deleteRule: .cascade, inverse: \Operazione.movimento) var operazioni: [Operazione] = []
 
@@ -97,16 +149,28 @@ import SwiftData
         set { origineRaw = newValue.rawValue }
     }
     var daConfermare: Bool { stato == .daConfermare }
+    var fonte: FonteClassificazione? {
+        get { FonteClassificazione(rawValue: fonteRaw) }
+        set { fonteRaw = newValue?.rawValue ?? "" }
+    }
+    /// Nessuno l'ha riconosciuto: la categoria viene solo dal segno. Conta già nei totali, ma conviene guardarlo.
+    var daRiconoscere: Bool { fonte == .segno && (tipo == .spesa || tipo == .entrata) }
+    /// Quanto pesa nei totali: di una spesa divisa conta solo la parte propria.
+    var impatto: Double { importo + max(quotaAltri ?? 0, rimborsato) }
 }
 
 @Model final class Categoria {
     var nome: String = ""
+    /// Nome italiano iniziale ("Spesa alimentare"): riconosce la categoria anche se l'utente la rinomina. "" = creata da lui.
+    var chiave: String = ""
     /// Nome di un SF Symbol.
     var icona: String = "tag"
     var coloreHex: String = "#8E8E93"
     /// "spesa" o "entrata".
     var tipoRaw: String = TipoMovimento.spesa.rawValue
     var budgetMensile: Double?
+    /// Il budget lo propone l'app dalla spesa abituale e lo aggiorna ogni mese, finché l'utente non ne scrive uno suo.
+    var budgetAutomatico: Bool = true
     /// Spese detraibili nel 730 (salute, istruzione…).
     var detraibile: Bool = false
     var ordine: Int = 0
@@ -144,6 +208,12 @@ import SwiftData
     @Attribute(.externalStorage) var immagine: Data?
     var testoOCR: String = ""
     var creatoIl: Date = Date()
+    /// "" = a posto, "daLeggere" = foto salvata e non ancora letta, "daControllare" = letta ma con un dubbio.
+    var statoRaw: String = ""
+    /// Valuta degli importi: quella del conto con cui è stato pagato.
+    var valuta: String = "EUR"
+    /// "Scontrino parlante": riporta il codice fiscale, quindi vale per il 730.
+    var conCodiceFiscale: Bool = false
 
     @Relationship(deleteRule: .cascade, inverse: \RigaScontrino.scontrino) var righe: [RigaScontrino] = []
     var movimento: Movimento?
@@ -165,6 +235,10 @@ import SwiftData
     /// Totale riga, già scontato.
     var totale: Double = 0
     var ordine: Int = 0
+    /// Reparto ("Frutta e verdura"), come `Movimento.sottocategoria`.
+    var sottocategoria: String = ""
+    /// Dicitura fiscale di farmacia: "farmaco", "dispositivo", "ticket", "parafarmaco" (l'ultimo non è detraibile). "" = nessuna.
+    var tipoFiscale: String = ""
 
     var scontrino: Scontrino?
     var categoria: Categoria?
@@ -188,6 +262,7 @@ import SwiftData
     var unita: String = "pz"
     /// Quantità per confezione nell'unità (es. 0.5 per 500 g in kg). nil = sconosciuta.
     var formato: Double?
+    var sottocategoria: String = ""
     var categoria: Categoria?
 
     @Relationship(deleteRule: .nullify, inverse: \RigaScontrino.prodotto) var righe: [RigaScontrino] = []
@@ -209,6 +284,9 @@ import SwiftData
     var nomeProdotto: String?
     /// Nome pulito del negozio/controparte.
     var titolo: String?
+    var sottocategoria: String = ""
+    /// true se l'ha proposta Apple Intelligence: vale finché l'utente non corregge.
+    var proposta: Bool = false
     var utilizzi: Int = 0
     var aggiornataIl: Date = Date()
 
@@ -232,6 +310,17 @@ import SwiftData
     var attiva: Bool = true
     /// Primo giorno dell'ultimo mese per cui è stato proposto il movimento.
     var ultimaGenerazione: Date?
+    /// Trovata dall'app nei movimenti: la aggiorna (e la mette in pausa) da sola.
+    var automatica: Bool = false
+    /// Eliminata dall'utente tra quelle trovate dall'app: resta solo per non riproporla, non si mostra e non conta.
+    var ignorata: Bool = false
+    /// L'importo cambia ogni volta (bollette): `importo` è quello tipico.
+    var importoVariabile: Bool = false
+    /// Giorno dell'ultimo rincaro già notificato: qui e non in UserDefaults, che si legge anche a telefono bloccato.
+    var rincaroNotificato: Date?
+    /// `Classificatore.chiave` dell'esercente: i movimenti con la stessa chiave le appartengono.
+    var chiave: String = ""
+    var sottocategoria: String = ""
     var conto: Conto?
     var categoria: Categoria?
 
@@ -249,8 +338,8 @@ import SwiftData
         get { TipoMovimento(rawValue: tipoRaw) ?? .spesa }
         set { tipoRaw = newValue.rawValue }
     }
-    /// Costo (o entrata) su base annua, sempre positivo.
-    var importoAnnuo: Double { abs(importo) * 12 / Double(max(ogniMesi, 1)) }
+    /// Costo (o entrata) su base annua, sempre positivo e in euro (`importo` è nella valuta del conto).
+    var importoAnnuo: Double { abs(Contabilita.inEuro(importo, valuta: conto?.valuta ?? "EUR")) * 12 / Double(max(ogniMesi, 1)) }
 }
 
 // MARK: - Investimenti
@@ -263,6 +352,8 @@ import SwiftData
     var tipoRaw: String = TipoStrumento.etf.rawValue
     /// broker, fondo pensione, robo-advisor…
     var piattaforma: String = ""
+    var paese: String = "IT"
+    var sostitutoImposta: String = ""
     var valuta: String = "EUR"
     /// Ultimo prezzo nella valuta dello strumento. Per le obbligazioni è in % del nominale.
     var ultimoPrezzo: Double?
@@ -272,7 +363,7 @@ import SwiftData
     /// Obbligazioni: cedola annua in % e scadenza.
     var cedola: Double?
     var scadenza: Date?
-    /// Fondo pensione italiano: versamenti deducibili fino a 5.164,57 €/anno.
+    /// Fondo pensione italiano: versamenti deducibili fino al limite dell'anno.
     var fondoPensioneItaliano: Bool = false
     var archiviato: Bool = false
     var creatoIl: Date = Date()
@@ -309,6 +400,8 @@ import SwiftData
     /// 1 unità di valuta dello strumento = cambioEUR euro, al momento dell'operazione.
     var cambioEUR: Double = 1
     var nota: String = ""
+    /// Fondi pensione: "" = versamento volontario (deducibile), "bustaPaga" = già dedotto dal datore di lavoro, "tfr" = non deducibile.
+    var natura: String = ""
 
     var strumento: Strumento?
     var movimento: Movimento?
@@ -427,9 +520,67 @@ import SwiftData
     var virgolaDecimale: Bool = true
     /// Se true gli importi positivi sono uscite (alcune carte di credito).
     var invertiSegno: Bool = false
+    /// Ultimo estratto importato: serve a ricordare quando esce il prossimo.
+    var ultimaImportazione: Date?
     var conto: Conto?
 
     init(nome: String) {
         self.nome = nome
     }
+}
+
+/// Un estratto importato: dice quale periodo del conto è coperto, quale mese manca e permette di annullare.
+@Model final class Importazione {
+    /// Lo stesso scritto in `Movimento.importazione`.
+    var codice: String = UUID().uuidString
+    var nomeFile: String = ""
+    /// Periodo dell'estratto: quello stampato, altrimenti dalla prima all'ultima riga.
+    var dal: Date = Date()
+    var al: Date = Date()
+    var righe: Int = 0
+    /// Nella valuta del conto: somma delle righe e saldo finale stampato (nil se non c'è o non si legge).
+    var totale: Double = 0
+    var saldoFinale: Double?
+    var data: Date = Date()
+    var conto: Conto?
+
+    init(nomeFile: String, dal: Date, al: Date, righe: Int, totale: Double, saldoFinale: Double? = nil, conto: Conto?) {
+        self.nomeFile = nomeFile
+        self.dal = dal
+        self.al = al
+        self.righe = righe
+        self.totale = totale
+        self.saldoFinale = saldoFinale
+        self.conto = conto
+    }
+}
+
+/// Obiettivo di risparmio. Il progresso è il saldo del conto dedicato, oppure ciò che si risparmia da quando è stato creato.
+@Model final class Obiettivo {
+    var nome: String = ""
+    var icona: String = "target"
+    var coloreHex: String = "#0EA5E9"
+    var importo: Double = 0
+    var scadenza: Date?
+    /// Già messo da parte quando l'obiettivo è stato creato (senza conto dedicato).
+    var iniziale: Double = 0
+    var ordine: Int = 0
+    var creatoIl: Date = Date()
+    var raggiuntoIl: Date?
+    var conto: Conto?
+
+    init(nome: String, importo: Double) {
+        self.nome = nome
+        self.importo = importo
+    }
+}
+
+/// Dati del 730 di un anno d'imposta. Il contenuto è JSON (`DatiFiscali`) perché le regole cambiano ogni anno.
+@Model final class Dichiarazione {
+    /// Anno d'imposta (redditi), non quello in cui si presenta il modello.
+    var anno: Int = 0
+    var dati: Data = Data()
+    var aggiornataIl: Date = Date()
+
+    init(anno: Int) { self.anno = anno }
 }

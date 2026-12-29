@@ -4,8 +4,11 @@ import SwiftUI
 /// iOS non permette a un'app di installarsi da sola: la versione nuova si installa dal Mac con installa.sh.
 struct AggiornaAppView: View {
     static let repository = "aizenSosuke4099/bilancio"
-    /// Commit da cui è stata compilata l'app (vuoto se compilata da Xcode senza installa.sh).
-    static let commitInstallato = (Bundle.main.object(forInfoDictionaryKey: "BilancioCommit") as? String) ?? ""
+    /// Commit da cui è stata compilata l'app (vuoto se compilata da Xcode senza installa.sh). installa.sh aggiunge "-modificata" se nel
+    /// progetto c'erano modifiche non ancora in un commit.
+    private static let versione = ((Bundle.main.object(forInfoDictionaryKey: "BilancioCommit") as? String) ?? "").split(separator: "-").map(String.init)
+    static var commitInstallato: String { versione.first ?? "" }
+    private static var modificata: Bool { versione.count > 1 }
 
     private enum Stato {
         case controllo
@@ -25,21 +28,22 @@ struct AggiornaAppView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Versione installata", value: Self.commitInstallato.isEmpty ? String(localized: "sconosciuta") : String(Self.commitInstallato.prefix(7)))
+                LabeledContent("Versione installata", value: Self.commitInstallato.isEmpty ? String(localized: "sconosciuta")
+                    : Self.modificata ? String(localized: "\(String(Self.commitInstallato.prefix(7))), con modifiche") : String(Self.commitInstallato.prefix(7)))
                 switch stato {
                 case .controllo:
-                    HStack { ProgressView(); Text("Controllo su GitHub…").foregroundStyle(.secondary) }
+                    HStack { ProgressView(); Text("Controllo su GitHub…").foregroundStyle(Tinta.secondario) }
                 case .aggiornata:
                     Label("Hai l'ultima versione.", systemImage: "checkmark.circle.fill").foregroundStyle(Tinta.entrate)
                 case .novita(let n):
                     Label(n.count == 1 ? String(localized: "C'è 1 aggiornamento.") : String(localized: "Ci sono \(n.count) aggiornamenti."),
-                          systemImage: "arrow.down.circle.fill").foregroundStyle(.blue)
+                          systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                 case .sconosciuta(let ultima):
                     Text("Questa installazione non sa da quale versione è stata compilata: reinstalla con installa.sh per poterla confrontare.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tinta.secondario)
                     if let ultima { riga(ultima) }
                 case .errore(let e):
-                    Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
+                    Label(e, systemImage: "wifi.exclamationmark").foregroundStyle(Tinta.secondario)
                 }
             }
 
@@ -48,17 +52,18 @@ struct AggiornaAppView: View {
             }
 
             Section {
-                Text("Collega l'iPhone al Mac e lancia installa.sh dalla cartella del progetto: scarica da GitHub la versione nuova e la installa. I dati restano sul telefono.")
+                Text("Collega l'iPhone al Mac e lancia installa.sh dalla cartella del progetto: ti mostra le novità, chiede e le installa. I dati restano sul telefono.")
                 Link(destination: URL(string: "https://github.com/\(Self.repository)")!) {
                     Label("Apri il progetto su GitHub", systemImage: "safari")
                 }
             } header: {
                 Text("Come si installa")
             } footer: {
-                Text("iOS non permette a un'app installata con un Apple ID gratuito di aggiornarsi da sola.")
+                Text("iOS non permette a un'app installata con un Apple ID gratuito di aggiornarsi da sola.").foregroundStyle(Tinta.secondario)
             }
         }
-        .navigationTitle("Aggiorna app")
+        .navigationTitle("Versione")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await controlla() }
         .task { await controlla() }
     }
@@ -66,7 +71,7 @@ struct AggiornaAppView: View {
     private func riga(_ n: Novita) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(n.messaggio)
-            if let d = n.data { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary) }
+            if let d = n.data { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(Tinta.secondario) }
         }
     }
 
@@ -112,7 +117,7 @@ struct AggiornaAppView: View {
     private func scarica(_ indirizzo: String) async throws -> Data {
         var richiesta = URLRequest(url: URL(string: indirizzo)!)
         richiesta.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        let (dati, risposta) = try await URLSession.shared.data(for: richiesta)
+        let (dati, risposta) = try await URLSession.senzaTracce.data(for: richiesta)
         guard (risposta as? HTTPURLResponse)?.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
