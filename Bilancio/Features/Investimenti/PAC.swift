@@ -17,8 +17,10 @@ enum PAC {
             daRifare = false
             if context.hasChanges { try? context.save() }   // le ricerche per relazione leggono ciò che è salvato
             genera(in: context)
+            creaProdotti(in: context)
             assegna(in: context)
             if context.hasChanges { try? context.save() }
+            await Prezzi.trovaListini(in: context)
             await completa(in: context)
         }
     }
@@ -87,7 +89,7 @@ enum PAC {
         let r = Riferimenti(context)
         // l'utente ha detto che non era un investimento: le quote comprate con quel movimento non esistono
         let tipo = TipoMovimento.investimento.rawValue
-        for op in (try? context.fetch(FetchDescriptor<Operazione>(predicate: #Predicate { $0.movimento != nil && $0.movimento?.tipoRaw != tipo }))) ?? [] { context.delete(op) }
+        for op in (try? context.fetch(FetchDescriptor<Operazione>(predicate: #Predicate { $0.movimento != nil && $0.movimento?.tipoRaw != tipo }))) ?? [] where !op.tipo.provento { context.delete(op) }
         riconosci(r, in: context)
         var ultimeVolte: [String: [Parte]?] = [:]
         for m in senzaOperazioni(in: context) where m.esiste {
@@ -96,6 +98,25 @@ enum PAC {
             registra(m, parti, in: context)
             ultimeVolte[controparte(m)] = nil   // il prossimo della stessa controparte segue questo
         }
+    }
+
+    private static let chiaveCreati = "investimenti.creati"
+
+    /// Un fondo pensione o una gestione hanno un prodotto solo: nasce col primo versamento, e i prossimi ci vanno da soli. Una volta sola: se l'utente lo
+    /// elimina, o ne ha già uno con quel nome, non torna.
+    static func creaProdotti(in context: ModelContext) {
+        let ci = ((try? context.fetch(FetchDescriptor<Strumento>())) ?? []).map { Nome($0.piattaforma) }
+        var creati = Set(UserDefaults.standard.stringArray(forKey: chiaveCreati) ?? [])
+        for m in senzaOperazioni(in: context) where m.importo < 0 {
+            let nome = Nome(m)
+            guard let v = ArchivioEsercenti.prodotto(nominatoIn: LetturaMovimento(DatiMovimento(m)).testo), let tipo = v.prodotto, !ci.contains(where: { $0.èIn(nome) }), creati.insert(v.nome).inserted else { continue }
+            let s = Strumento(nome: v.nome, isin: "", tipo: tipo, piattaforma: v.nome, valuta: m.conto?.valuta ?? "EUR")
+            s.fondoPensioneItaliano = v.sottocategoria == "pensione"
+            if tipo == .fondoPensione, !s.fondoPensioneItaliano { s.paese = "CH" }
+            context.insert(s)
+        }
+        UserDefaults.standard.set(creati.sorted(), forKey: chiaveCreati)
+        if context.hasChanges { try? context.save() }
     }
 
     /// Un bonifico alla piattaforma di uno strumento è un investimento anche se sembrava una spesa o la ricarica di un altro conto
@@ -168,7 +189,7 @@ enum PAC {
     }
 
     /// Era già successo quando hai scritto la «Situazione iniziale» dello strumento: c'è già dentro.
-    private static func compreso(_ m: Movimento, in s: Strumento) -> Bool {
+    static func compreso(_ m: Movimento, in s: Strumento) -> Bool {
         guard let inizio = Portafoglio.situazioneIniziale(s) else { return false }
         return calendario.startOfDay(for: m.data) <= calendario.startOfDay(for: inizio.data)
     }
@@ -198,6 +219,15 @@ enum PAC {
             let cambio = m.valutaOriginale == s.valuta ? m.importo / (m.importoOriginale ?? m.importo) : Portafoglio.cambio(s.valuta)
             operazione(s, abs(m.importo) * quota / cambio, cambio: cambio)
         }
+    }
+
+    /// La piattaforma è chiusa e i soldi sono rientrati: erano solo passati di là. Vale anche per gli altri movimenti con lo stesso nome.
+    static func chiudi(_ movimenti: [Movimento], in context: ModelContext) {
+        for m in movimenti {
+            (m.tipo, m.categoria, m.sottocategoria, m.fonte) = (.giroconto, nil, "", .regola)
+            Classificatore.impara(chiave: m.chiave, tipo: .giroconto, categoria: nil, sottocategoria: "", titolo: m.titolo, in: context)
+        }
+        try? context.save()
     }
 
     /// Scelta dell'utente: vale per questi movimenti e, da lì in poi, per i prossimi della stessa controparte.
@@ -481,6 +511,28 @@ extension PAC {
         precondition(senza.operazioni.first?.inAttesaDelPrezzo == true)
         Portafoglio.riallinea(senza, a: 4, in: ctx)
         precondition(senza.operazioni.count == 1 && Portafoglio.quote(senza) == 4 && senza.operazioni[0].prezzo == 25 && Portafoglio.versatoEUR(senza) == 100)
+        // un fondo pensione nasce col primo versamento, e i prossimi ci vanno da soli; eliminato dall'utente non torna. In un broker no: lì ci sono tanti strumenti
+        nuovo()
+        UserDefaults.standard.removeObject(forKey: chiaveCreati)
+        defer { UserDefaults.standard.removeObject(forKey: chiaveCreati) }
+        let stipendio = conto("Corrente"), svizzero = conto("Franchi", valuta: "CHF")
+        banca(g(2027, 1, 18), -50, "SecondaPensione", stipendio, "ORDINE PERMANENTE DI BONIFICO Bonifico da Voi disposto a favore di: Amundi SGR S.p.A - SecondaPensione ABC123")
+        banca(g(2027, 1, 20), -300, "finpension", svizzero, "To Finpension Vorsorgestiftung")
+        banca(g(2027, 1, 21), -80, "Scalable Capital", stipendio, "SDD Scalable Capital Bank GmbH")
+        func nati() -> [Strumento] { ((try? ctx.fetch(FetchDescriptor<Strumento>(sortBy: [SortDescriptor(\.nome)]))) ?? []) }
+        try! ctx.save()
+        creaProdotti(in: ctx)
+        passa(g(2027, 1, 31))
+        precondition(Set(nati().map(\.nome)) == ["SecondaPensione", "finpension"] && nati().allSatisfy { $0.tipo == .fondoPensione && $0.valoreManuale }, "\(nati().map(\.nome))")
+        let seconda = nati().first { $0.nome == "SecondaPensione" }!, terzo = nati().first { $0.nome == "finpension" }!
+        precondition(seconda.fondoPensioneItaliano && !terzo.fondoPensioneItaliano && terzo.valuta == "CHF" && Portafoglio.versatoEUR(seconda.operazioni) == 50 && daAssegnare(in: ctx).map(\.titolo) == ["Scalable Capital"], "\(daAssegnare(in: ctx).map(\.titolo))")
+        banca(g(2027, 2, 18), -50, "SecondaPensione", stipendio, "Bonifico da Voi disposto a favore di: Amundi SGR S.p.A - SecondaPensione ABC123")
+        passa(g(2027, 2, 28))
+        precondition(Portafoglio.versatoEUR(seconda.operazioni) == 100)
+        ctx.delete(terzo)
+        try! ctx.save()
+        creaProdotti(in: ctx)
+        precondition(nati().count == 1, "eliminato, non torna")
         print("PAC.autoverifica OK")
     }
 }

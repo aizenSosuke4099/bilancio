@@ -72,7 +72,7 @@ nonisolated enum BackupAperto {
     struct RicorrenzaJ: Codable {
         var id, nome: String, importo: Double, tipo: String, giorno, ogniMesi: Int, attiva: Bool
         var ultimaGenerazione: Date?, conto: String?, categoria: String?
-        var automatica: Bool?, ignorata: Bool?, importoVariabile: Bool?, chiave: String?, sottocategoria: String?, rincaroNotificato: Date?
+        var automatica: Bool?, ignorata: Bool?, importoVariabile: Bool?, chiave: String?, sottocategoria: String?, rincaroNotificato: Date?, saltata: Date?
     }
     struct ScontrinoJ: Codable {
         var id, negozio, indirizzo, partitaIva: String, data: Date, totale: Double
@@ -206,7 +206,7 @@ nonisolated enum BackupAperto {
                                                     ogniMesi: $0.ogniMesi, attiva: $0.attiva, ultimaGenerazione: $0.ultimaGenerazione,
                                                     conto: rif($0.conto), categoria: rif($0.categoria), automatica: $0.automatica, ignorata: $0.ignorata,
                                                     importoVariabile: $0.importoVariabile, chiave: $0.chiave, sottocategoria: $0.sottocategoria,
-                                                    rincaroNotificato: $0.rincaroNotificato) }
+                                                    rincaroNotificato: $0.rincaroNotificato, saltata: $0.saltata) }
         a.scontrini = try scontrini.map { s in
             // Il telefono si sta bloccando: tra dieci secondi le foto non si aprono più, e Core Data non dà un errore, chiude l'app
             try Task.checkCancellation()
@@ -338,7 +338,7 @@ nonisolated enum BackupAperto {
         for j in a.ricorrenze {
             let r = Ricorrenza(nome: j.nome, importo: j.importo, tipo: .spesa, giorno: j.giorno, ogniMesi: j.ogniMesi)
             r.tipoRaw = j.tipo; r.attiva = j.attiva; r.ultimaGenerazione = j.ultimaGenerazione
-            r.automatica = j.automatica ?? false; r.ignorata = j.ignorata ?? false; r.importoVariabile = j.importoVariabile ?? false; r.rincaroNotificato = j.rincaroNotificato
+            r.automatica = j.automatica ?? false; r.ignorata = j.ignorata ?? false; r.importoVariabile = j.importoVariabile ?? false; r.rincaroNotificato = j.rincaroNotificato; r.saltata = j.saltata
             r.chiave = j.chiave ?? ""; r.sottocategoria = j.sottocategoria ?? ""
             ctx.insert(r); r.conto = j.conto.flatMap { conti[$0] }; r.categoria = j.categoria.flatMap { categorie[$0] }
             ricorrenze[j.id] = r

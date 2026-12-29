@@ -119,6 +119,7 @@ Le regole che valgono ovunque:
 | Movimenti, conti, scontrini, investimenti | iPhone, cartella privata dell'app | illeggibili a telefono bloccato |
 | Foto degli scontrini | file accanto al database | stessa protezione |
 | Copie sul telefono | dentro l'app (*Sicurezza e copie › Copie sul telefono*) | una alla settimana, le ultime 4, più quelle fatte prima di sostituire i dati; non si vedono nell'app File |
+| File condivisi con Bilancio e non ancora aperti | Portachiavi dell'iPhone, in un gruppo a parte | spariscono appena li apri, importati o no |
 | Copia cifrata | la cartella di iCloud Drive che hai scelto | una al giorno: le ultime 8 e la prima di ogni mese per un anno |
 | Codice di recupero delle copie | **gestore di password** e Portachiavi dell'iPhone | senza, quelle copie non si aprono |
 | Chiave privata Enable Banking (`.pem`) | Portachiavi dell'iPhone + **gestore di password** | senza, l'app non legge le banche; non si riscarica |
@@ -228,6 +229,12 @@ Safari, sulla pagina "Torno a Bilancio…" tocca **Apri Bilancio**. Se intanto i
 rifatto. Se l'app non capisce da sola quale conto è quale, lo chiede. Arrivano **tutti i movimenti che la banca concede**; per quelli vecchi
 alcune banche chiedono una seconda conferma. Se chiudi l'app a metà riprende da dove era.
 
+Se la banca ti dice di scaricare la sua app, che hai già, è perché il browser predefinito dell'iPhone non è Safari e non sa passarle il
+collegamento: chiudi la pagina e scegli **Riprova con Safari**.
+
+Certe banche mandano solo data e importo di ogni movimento (Trade Republic). Che cosa sono lo dice il loro estratto: importalo, e i movimenti già
+arrivati si completano.
+
 ### Rinnovare un collegamento
 
 Accanto a ogni banca c'è scritto tra quanti giorni scade. Tocca **Rinnova il collegamento** (compare nell'ultima settimana; prima sta nei tre
@@ -263,7 +270,8 @@ le **banche svizzere**, perché la Svizzera non è nella PSD2. Per quelle ci son
 
 Per le carte e i conti che non si collegano: una volta al mese, quando esce l'estratto. L'app te lo ricorda.
 
-1. Nell'app della carta apri l'estratto del mese in PDF, poi **Condividi › Bilancio**. Oppure *Altro › Importa estratto conto* e scegli il file:
+1. Nell'app della carta apri l'estratto del mese in PDF, poi **Condividi › Bilancio** (se non è tra le prime icone, è sotto *Altro*). Il file aspetta
+   lì: apri Bilancio e te lo mostra. Oppure *Altro › Importa estratto conto*, o **Importa un estratto** dalla pagina del conto, e scegli il file:
    PDF, CSV o testo (un Excel va salvato come CSV). Se il PDF ha una password l'app la chiede, e non la conserva.
 2. L'app riconosce la carta e fa la **controprova**: saldo di partenza più movimenti deve dare il saldo finale stampato, anche nei CSV che lo
    scrivono. Se torna basta un tocco su **Importa N movimenti**. La prima volta crea lei la carta o il conto, nella valuta scritta nel file;
@@ -395,6 +403,8 @@ Altri automatismi:
 
 ## Previsione, budget, obiettivi, consigli, spese divise
 
+- **Pagamenti fissi**: li trova l'app. Se uno manca lo dice; **Questo mese no** toglie l'avviso, e aspetta quello dopo. Se manca due mesi di fila lo
+  considera finito, e se riparte lo riattiva da sola.
 - **Previsione del mese**: ciò che hai già speso, più ciò che una carta senza estratto non ha ancora mostrato, più i pagamenti fissi in arrivo, più
   la spesa di tutti i giorni stimata dai mesi passati. Dice anche quanto può sbagliare, il giorno con meno soldi sui conti e se rischi di andare
   sotto zero. In un anno simulato l'errore medio sulla spesa finale è stato il 7% il giorno 5 e il 9% il 15 (con la semplice media dei mesi prima
@@ -434,6 +444,12 @@ Risponde a due domande diverse, e non le mescola.
 - **I versamenti si registrano da soli** dagli addebiti della banca: dall'ISIN nella descrizione, dal **piano di accumulo** su quella piattaforma
   (che divide la cifra tra gli strumenti), o come l'ultima volta. Se non è chiaro resta **da assegnare** e un avviso lo apre. Le quote si calcolano
   al prezzo di quel giorno, e si riallineano dal dettaglio.
+- **Il file del broker** dice anche che cosa hai comprato: CSV o PDF di Trade Republic, CSV di Scalable Capital e Trading 212, o una tabella con data,
+  tipo, ISIN, quote e importo. Si importa come un estratto conto. Gli strumenti nascono da soli con quote, prezzo e commissioni vere; quelli che hai
+  venduto del tutto vanno in archivio, col guadagno o la perdita. Reimportarlo ogni tanto aggiunge solo ciò che manca.
+- **Un fondo pensione o una gestione** hanno un prodotto solo: lo strumento nasce col primo versamento, e i prossimi ci vanno da soli.
+- **Una piattaforma chiusa**: in *Da assegnare* scegli **Non c'è più, i soldi sono tornati**, e quei soldi escono dagli investimenti senza diventare
+  una spesa.
 - **Guadagno e rendimento**: valore di oggi più dividendi e cedole, meno il versato netto; il rendimento è su tutto ciò che hai investito, quindi
   resta sensato anche dopo una vendita.
 - **Situazione iniziale**: riassume ciò che possiedi quando aggiungi uno strumento, senza farlo sembrare un guadagno.
@@ -614,6 +630,7 @@ Bilancio/
   Archivio/       esercenti, mestieri, codici merceologici, operazioni della banca, comuni, regole del 730
   Features/       una cartella per parte dell'app
   *.xcstrings     traduzioni (la chiave è il testo italiano)
+Condividi/        «Bilancio» nel foglio di condivisione: passa il file all'app, che lo mostra appena si apre
 docs/callback/    pagina ponte (GitHub Pages)
 strumenti/        prove, fotografie delle schermate, traduzioni, rinnovo della firma
 installa.sh       compila e installa sull'iPhone
@@ -630,6 +647,8 @@ strumenti/verifica.sh -estratti <file>… [-righe]        # legge estratti veri;
 strumenti/verifica.sh -pagamenti 1-10                   # dieci anni di pagamenti inventati, controllati giorno per giorno
 strumenti/verifica.sh -vita <cartella>                  # una vita simulata passo per passo, con banca e orologio finti
 strumenti/verifica.sh -classificatore <cartella>        # quanti movimenti di un elenco riconosce
+strumenti/verifica.sh -dati <copia dei dati> [file…]    # che cosa cambierebbe nei dati veri col codice di adesso, e importando quei file
+strumenti/verifica.sh -solo broker                      # una prova sola, mentre ci si lavora
 strumenti/fotografa.sh <cartella> tab0,previsione,fisco # fotografa le schermate (SCURO=1, CARATTERE=grande, LINGUA=en, VUOTO=1,
                                                         # GIORNO=2027-01-01 finge un giorno, ROTTO=scaduta,copia rompe i dati di prova)
 strumenti/rinnovo-prova.sh                              # il rinnovo della firma, con un telefono finto

@@ -62,7 +62,7 @@ struct InflazioneView: View {
     private func primi<T>(_ n: Int, di tutti: [T]) -> [T] { parte == nil ? Array(tutti.prefix(n)) : tutti }
 
     @ViewBuilder private func tutti(_ nome: LocalizedStringKey, _ parte: Parte, _ quanti: Int, oltre n: Int) -> some View {
-        if self.parte == nil, quanti > n { NavigationLink { InflazioneView(parte: parte, r: r) } label: { LabeledContent(nome, value: quanti.formatted()) } }
+        if self.parte == nil, quanti > n { Apri { InflazioneView(parte: parte, r: r) } label: { LabeledContent(nome, value: quanti.formatted()) } }
     }
 
     // MARK: Da cosa dipende
@@ -70,7 +70,7 @@ struct InflazioneView: View {
     @ViewBuilder private func voci(_ r: RiepilogoInflazione) -> some View {
         Section {
             ForEach(primi(4, di: r.voci)) { v in
-                NavigationLink { VoceInflazioneView(voce: v, r: r) } label: {
+                Apri { VoceInflazioneView(voce: v, r: r) } label: {
                     RigaInflazione(categoria: categoria(v.categoria), nome: v.nome,
                                    dettaglio: String(localized: "Prezzi \(v.variazione.segno), \(v.quota.parte) della spesa"), valore: r.euroAlMese(v.contributo).euroConSegno,
                                    nota: abs(v.contributo) < 0.0005 ? nil : String(localized: "\(v.contributo.punti) punti"),
@@ -98,7 +98,7 @@ struct InflazioneView: View {
         let ricomprati = r.storie.filter { !$0.variazioni(da: .distantPast, a: .distantFuture).isEmpty }.count
         Section {
             if let c = r.scontrini {
-                NavigationLink { CarrelloView(r: r) } label: {
+                Apri { CarrelloView(r: r) } label: {
                     RigaInflazione(simbolo: "cart", nome: String(localized: "Il tuo carrello"), dettaglio: c.descrizione, valore: c.tu.segno,
                                    nota: c.istat.map { String(localized: "Italia \($0.segno)") })
                 }
@@ -109,7 +109,7 @@ struct InflazioneView: View {
                     .font(.subheadline).foregroundStyle(Tinta.secondario)
             }
             if r.scontrini == nil, !r.storie.isEmpty {
-                NavigationLink { CarrelloView(r: r) } label: { LabeledContent("Tutti i prodotti", value: r.storie.count.formatted()) }
+                Apri { CarrelloView(r: r) } label: { LabeledContent("Tutti i prodotti", value: r.storie.count.formatted()) }
             }
         } header: { Text("Dai tuoi scontrini") }
     }
@@ -152,7 +152,7 @@ struct InflazioneView: View {
     }
 
     @ViewBuilder private func collegamentoProdotto(_ id: PersistentIdentifier, @ViewBuilder _ riga: () -> some View) -> some View {
-        if let s = r?.storie.first(where: { $0.id == id }) { NavigationLink { DettaglioProdottoInflazione(storia: s) } label: { riga() } } else { riga() }
+        if let s = r?.storie.first(where: { $0.id == id }) { Apri { DettaglioProdottoInflazione(storia: s) } label: { riga() } } else { riga() }
     }
 }
 

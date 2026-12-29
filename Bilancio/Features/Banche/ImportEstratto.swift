@@ -12,6 +12,10 @@ struct EstrattoLetto {
     var colonne: ParserEstratto.Mappatura?
     /// Righe del file con una data o un importo che non si leggono.
     var nonLette = 0
+    /// Righe di un broker che spostano titoli e non soldi (un frazionamento, un trasferimento da un'altra banca): le quote vanno controllate.
+    var senzaSoldi = 0
+    /// Un broker conta anche i decimi di centesimo: ciò che si perde arrotondando ogni riga.
+    var resto = 0.0
 
     /// L'ultimo giorno coperto: quello stampato, altrimenti quello dell'ultima riga.
     var al: Date { estratto.al ?? estratto.righe.map(\.data).max() ?? Date() }
@@ -69,6 +73,7 @@ enum ImportEstratto {
     /// una tabella, e si chiede: come testo perderebbe gli importi senza decimali, e i segni sarebbero tirati a indovinare.
     static func leggi(testo: String, nomeFile: String, in context: ModelContext) -> (letto: EstrattoLetto, tabella: [[String]], colonne: ParserEstratto.Mappatura) {
         let separatore = ParserEstratto.separatore(di: testo), tabella = ParserEstratto.righeCSV(testo, separatore: separatore)
+        if let broker = FileBroker.leggi(tabella, nomeFile: nomeFile) { return (broker, [], .init()) }
         var colonne = ParserEstratto.proponiMappatura(righe: tabella, separatore: separatore), letto = leggi(tabella, colonne: colonne, nomeFile: nomeFile)
         // lo stesso formato è già stato importato: vale come l'utente aveva sistemato le colonne
         let formato = letto.firma.prefix { $0 != ":" } + ":"
@@ -106,11 +111,13 @@ enum ImportEstratto {
     }
 
     /// Il conto di questo estratto. `sicuro`: riconosciuto senza dubbi. Se non c'è, una bozza non ancora salvata col nome dell'emittente.
-    static func conto(per e: EstrattoLetto, in context: ModelContext) -> (conto: Conto, sicuro: Bool) {
+    /// `partenza`: il conto dalla cui pagina si importa. Vale se il file non dice chiaramente che è di un altro.
+    static func conto(per e: EstrattoLetto, da partenza: Conto? = nil, in context: ModelContext) -> (conto: Conto, sicuro: Bool) {
         let conti = ((try? context.fetch(FetchDescriptor<Conto>(sortBy: [SortDescriptor(\.ordine)]))) ?? []).filter { !$0.archiviato && $0.tipo != .contanti }
         let profili = (try? context.fetch(FetchDescriptor<ProfiloImport>())) ?? []
         let profilo = profili.first { $0.firmaIntestazione == e.firma }, annullato = profilo != nil && profilo?.conto == nil
         if let c = profilo?.conto, !c.archiviato { return (c, true) }
+        if e.estratto.broker, let c = conti.first(where: { Classificatore.chiave($0.nome + " " + $0.istituto).contains(Classificatore.chiave(e.estratto.emittente)) }) { return (c, true) }
         func finisce(_ c: Conto, _ cifre: String) -> Bool { !cifre.isEmpty && c.iban.map(Classificatore.ibanPulito)?.hasSuffix(cifre) == true }
         if let c = conti.first(where: { finisce($0, e.estratto.iban ?? e.estratto.cifre) }) { return (c, true) }
         // la stessa carta, o lo stesso numero di conto, in un file di un altro formato: la banca l'ha cambiato, o prima era un PDF
@@ -121,17 +128,19 @@ enum ImportEstratto {
 
         let emittente = Classificatore.chiave(e.estratto.emittente)
         let sue = emittente.isEmpty ? [] : conti.filter { $0.tipo == .carta && Classificatore.chiave($0.nome + " " + $0.istituto).contains(emittente) }
+        if let c = partenza, sue.contains(where: { $0 === c }) { return (c, true) }
         // una carta creata a mano e mai usata per un estratto; quelle che ne hanno già uno hanno altre cifre
         if let c = sue.first(where: { c in !profili.contains { $0.conto === c } }) { return (c, !annullato) }
-        if let w = daWallet { return (w.conto, false) }
         let nuovo = bozza(e, ordine: (conti.map(\.ordine).max() ?? 0) + 1)
+        if let c = partenza { return (c, emittente.isEmpty && c.valuta == nuovo.valuta) }
+        if let w = daWallet { return (w.conto, false) }
         if !sue.isEmpty { nuovo.nome += " " + cifre }
         return (nuovo, false)
     }
 
     /// Un conto nuovo, non ancora salvato, come lo dice l'estratto.
     static func bozza(_ e: EstrattoLetto, ordine: Int) -> Conto {
-        let emittente = e.estratto.emittente, carta = !emittente.isEmpty || e.estratto.carta || e.colonne?.invertiSegno == true
+        let emittente = e.estratto.emittente, carta = !e.estratto.broker && (!emittente.isEmpty || e.estratto.carta || e.colonne?.invertiSegno == true)
         let c = Conto(nome: !emittente.isEmpty ? emittente : carta ? String(localized: "Carta") : String(localized: "Conto"), tipo: carta ? .carta : .corrente, istituto: emittente, ordine: ordine)
         let righe = Dictionary(grouping: e.estratto.righe.compactMap(\.valuta)) { $0 }   // di un file con più valute, quella di più righe
         c.valuta = righe.max { ($0.value.count, $1.key) < ($1.value.count, $0.key) }?.key ?? e.estratto.valutaProbabile
@@ -151,8 +160,8 @@ enum ImportEstratto {
     /// Cosa sa l'app di una riga. Le carte lasciano un vuoto largo tra il negozio e la città.
     static func dati(_ r: ParserEstratto.Riga, carta: Bool) -> DatiMovimento {
         let parti = r.descrizione.components(separatedBy: "  ").filter { !$0.isEmpty }
-        return DatiMovimento(descrizione: r.descrizione.split(separator: " ").joined(separator: " "), importo: r.importo, controparte: carta && parti.count > 1 ? parti[0] : nil,
-                             mestiere: r.dettaglio.isEmpty ? nil : r.dettaglio)
+        return DatiMovimento(descrizione: r.descrizione.split(separator: " ").joined(separator: " "), importo: r.importo, controparte: r.controparte ?? (carta && parti.count > 1 ? parti[0] : nil),
+                             mcc: r.mcc, iban: r.iban, codiceOperazione: r.codice, mestiere: r.dettaglio.isEmpty ? nil : r.dettaglio)
     }
 
     /// I due file raccontano gli stessi giorni. Due estratti di fila si toccano per un giorno o due: ne devono avere in comune almeno metà del più
@@ -188,7 +197,7 @@ enum ImportEstratto {
             var eliminati = Eliminati.di(conto)
             // L'estratto di una carta ha solo movimenti che nessun altro ha: due acquisti uguali a cavallo di due mesi sono due. Se invece quei
             // giorni erano già coperti (lo stesso estratto, il CSV dell'ultima settimana) le righe vanno riconosciute
-            if e.estratto.emittente.isEmpty || conto.importazioni.contains(where: { !$0.aZero && stessiGiorni($0, e.dal, e.al, saldo: e.estratto.saldoFinale) }) {
+            if e.estratto.emittente.isEmpty || e.estratto.broker || conto.importazioni.contains(where: { !$0.aZero && stessiGiorni($0, e.dal, e.al, saldo: e.estratto.saldoFinale) }) {
                 // conta da quale estratto vengono, non dove l'utente li ha spostati poi
                 let spostati = Set(conto.importazioni.flatMap { movimenti(di: $0.codice, in: context) }.filter { $0.conto !== conto })
                 let daFile = (conto.movimenti + spostati).filter { ($0.idEsterno ?? "").hasPrefix("file:") }
@@ -214,7 +223,9 @@ enum ImportEstratto {
                 for i in righe.indices where stati[i] == .nuova {
                     guard let j = banca.firstIndex(where: { $0.impronta.centesimi == impronte[i].centesimi && abs($0.impronta.giorno - impronte[i].giorno) == distanza
                         && (Abbinamento.registrato(righe[i].data, $0.impronta.data) || Abbinamento.registrato($0.impronta.data, righe[i].data)) }) else { continue }
-                    if let m = banca.remove(at: j).m { assegna(i, m) } else { stati[i] = .eliminata }
+                    guard let m = banca.remove(at: j).m else { stati[i] = .eliminata; continue }
+                    // di quel movimento la banca aveva detto solo data e importo: il file dice che cos'era
+                    if m.muto, righe[i].descrizione.contains(where: \.isLetter) { stati[i] = .completa(m); usati.insert(m.persistentModelID) } else { assegna(i, m) }
                 }
             }
         }
@@ -238,7 +249,7 @@ enum ImportEstratto {
                 (v.stato, v.movimento) = (stati[i], trovati[i])
                 return v
             }
-            return Voce(id: i, originale: r, riga: r, suggerimento: Classificatore.suggerisci(d, con: schedario, su: conto), stato: stati[i], scelta: precedenti.indices.contains(i) ? precedenti[i].scelta : nil, movimento: trovati[i])
+            return Voce(id: i, originale: r, riga: r, suggerimento: r.titoli.map { FileBroker.suggerimento($0, con: schedario) } ?? Classificatore.suggerisci(d, con: schedario, su: conto), stato: stati[i], scelta: precedenti.indices.contains(i) ? precedenti[i].scelta : nil, movimento: trovati[i])
         }
     }
 
@@ -304,7 +315,10 @@ enum ImportEstratto {
     static func importa(_ e: EstrattoLetto, _ viste: [Voce], su conto: Conto, in context: ModelContext) -> Importazione {
         // mentre l'anteprima era aperta possono essere arrivati la banca o uno scontrino: si riguarda che cosa c'è già
         let voci = voci(e, su: conto, precedenti: viste, in: context)
-        if conto.modelContext == nil { context.insert(conto) }
+        if conto.modelContext == nil {
+            context.insert(conto)
+            if e.estratto.broker { conto.saldoIniziale = e.resto.centesimi }
+        }
         let incluse = voci.filter(\.inclusa), contate = voci.filter { $0.scelta != false }
         let i = Importazione(nomeFile: e.nomeFile, dal: e.dal, al: e.al, righe: incluse.count, totale: contate.reduce(0) { $0 + $1.riga.importo }.centesimi, saldoFinale: e.estratto.saldoFinale, conto: nil)
         context.insert(i)
@@ -329,7 +343,7 @@ enum ImportEstratto {
         for v in incluse {
             let d = dati(v.riga, carta: carta), id = libero(identificativo(v.originale))
             var s = v.suggerimento
-            if v.corretta {
+            if v.corretta, v.originale.titoli == nil {
                 // imparare solo ciò che l'app avrebbe sbagliato con la riga giusta: aver corretto un segno o una data non è una regola
                 let suo = Classificatore.suggerisci(d, con: schedario, su: conto)
                 if s.tipo != suo.tipo || s.categoria !== suo.categoria || s.sottocategoria != suo.sottocategoria || s.titolo != suo.titolo {
@@ -338,8 +352,15 @@ enum ImportEstratto {
                         schedario.ricorda(Classificatore.regola(chiave: suo.chiave, ambito: .descrizioneBanca, in: context))
                     }
                     s.fonte = .utente
-                }
+                } else { s.fonte = suo.fonte }   // corretta insieme a un'altra dello stesso negozio: la regola c'è già
                 s.chiave = suo.chiave
+            }
+            func titoli(_ m: Movimento) { if let t = v.originale.titoli { FileBroker.registra(t, di: m, piattaforma: e.estratto.emittente, in: context) } }
+            if case .completa(let m) = v.stato, m.esiste, m.muto {
+                Abbinamento.spiega(m, d, s, con: schedario, in: context)
+                m.importazione = i.codice
+                titoli(m)
+                continue
             }
             if case .completa(let m) = v.stato, m.esiste {
                 let unica = e.estratto.righe.count { $0.importo == v.riga.importo } == 1 || Abbinamento.giorni(da: m.data, a: v.riga.data) == 0
@@ -349,10 +370,13 @@ enum ImportEstratto {
                 if v.corretta, m.scontrino == nil { (m.tipo, m.categoria, m.sottocategoria, m.titolo, m.fonte) = (s.tipo, s.categoria, s.sottocategoria, s.titolo, s.fonte) }
                 continue
             }
-            Sincronizzazione.creaMovimento(d, data: v.riga.data, idEsterno: id, conto: conto, origine: .estratto, suggerimento: s, con: schedario, in: context).importazione = i.codice
+            let m = Sincronizzazione.creaMovimento(d, data: v.riga.data, idEsterno: id, conto: conto, origine: .estratto, suggerimento: s, con: schedario, in: context)
+            m.importazione = i.codice
+            titoli(m)
         }
 
         for m in voci.filter({ !$0.inclusa }).compactMap(\.movimento) where !m.importazione.isEmpty { m.importazione += " " + i.codice }
+        if e.estratto.broker { FileBroker.archiviaVenduti(e.estratto.righe, piattaforma: e.estratto.emittente, in: context) }
 
         let p = profilo(e.firma, in: context) ?? {
             let nuovo = ProfiloImport(nome: e.nomeFile)
@@ -386,6 +410,7 @@ enum ImportEstratto {
         for m in movimenti(di: codice, in: context) {
             m.importazione = m.importazione.split(separator: " ").filter { $0 != codice }.joined(separator: " ")
             // resta se ce l'ha un altro file, o se intanto l'ha confermato la banca: quello di un mese fa non lo rimanderebbe più
+            if m.importazione.isEmpty, Abbinamento.dimentica(m, in: context) { continue }   // di nuovo solo data e importo, come l'aveva mandato la banca
             guard m.importazione.isEmpty, (m.idEsterno ?? "").hasPrefix("file:") else { continue }
             guard (m.idEsterno ?? "").hasSuffix(completata) else { Contabilita.elimina(m, ricorda: false, in: context); continue }
             let corretta = giorno(di: m) == nil
@@ -396,6 +421,7 @@ enum ImportEstratto {
         }
         i.conto = nil
         context.delete(i)
+        if conto.map(Portafoglio.èBroker) == true { try? context.save(); FileBroker.togliVuoti(in: context) }
         guard let conto else { try? context.save(); return }
         if saldo != nil, conto.saldoInizialeData == al.fineGiorno {
             // quello dell'estratto prima, o quello scritto a mano, o la somma dei movimenti: il debito con cui cominciava questo può essere di un'altra carta
@@ -598,7 +624,14 @@ extension ImportEstratto {
             precondition(b.movimenti.count == 1 && addebito.tipo == .spesa && b.totali.spese == 33.2 && Contabilita.saldo(carta) == 0 && !conto(per: gennaio, in: b.ctx).sicuro, b.elenco)
             // un'altra carta dello stesso emittente non si confonde con questa
             porta(gennaio, b)
-            precondition(conto(per: estratto(g(1, 1), g(1, 21), da: 0, [], cifre: "22002"), in: b.ctx).conto.nome == "Nexi 22002")
+            let altra = estratto(g(1, 1), g(1, 21), da: 0, [], cifre: "22002")
+            precondition(conto(per: altra, in: b.ctx).conto.nome == "Nexi 22002")
+            // aperto dalla pagina di un conto è il suo, salvo che il file dica un altro emittente
+            let sparsi = csv([Riga(data: g(6, 1), descrizione: "BAR SPORT", importo: -3)])
+            precondition(conto(per: altra, da: carta, in: b.ctx) == (carta, true) && conto(per: altra, da: corrente, in: b.ctx) == (corrente, false))
+            precondition(conto(per: sparsi, da: corrente, in: b.ctx) == (corrente, true) && conto(per: gennaio, da: corrente, in: b.ctx) == (carta, true))
+            let oro = b.conto("Nexi Oro", .carta)
+            precondition(conto(per: altra, da: corrente, in: b.ctx) == (oro, true) && conto(per: altra, da: carta, in: b.ctx) == (carta, true))
         }
         do {   // il file dell'ultima settimana e poi quello del mese: annullato uno, le righe che ha anche l'altro restano
             let b = BancoDiProva(), carta = b.conto("Nexi", .carta)
@@ -736,6 +769,13 @@ extension ImportEstratto {
             v[3].corretta = true
             importa(e, v, su: carta, in: b.ctx)
             precondition(regole() == ["zeltra"] && b.movimenti.filter { $0.titolo == "Zeltra Fiori" }.count == 2 && b.movimenti.first { $0.importo == -20 }?.fonte == .utente, "\(regole()) \(b.elenco)")
+            // la riga corretta insieme a un'altra segue la regola; riletta, il paese scritto a parte nel file non finisce nel nome
+            var gemelle = voci(csv([Riga(data: g(3, 1), descrizione: "VERTIGO BLU  BORGOFINTO", importo: -6), Riga(data: g(3, 1), descrizione: "VERTIGO BLU  BORGOFINTO", importo: -7)]), su: carta, in: b.ctx)
+            (gemelle[0].suggerimento.categoria, gemelle[0].corretta) = (Classificatore.categoria(nome: "Regali", in: b.ctx), true)
+            estendi(gemelle[0], a: &gemelle)
+            importa(csv([gemelle[0].originale, gemelle[1].originale]), gemelle, su: carta, in: b.ctx)
+            let loro = b.movimenti.filter { $0.titolo == "Vertigo Blu" }
+            precondition(loro.count == 2 && loro.allSatisfy { !$0.daRiconoscere && Classificatore.suggerisci(DatiMovimento($0), con: Schedario(b.ctx), su: carta).chiave == "vertigoblu" }, b.elenco)
             // un'entrata è sempre positiva; la stessa riga scritta due volte si toglie e i saldi tornano
             var stipendio = v[0]
             imposta(.entrata, in: &stipendio)

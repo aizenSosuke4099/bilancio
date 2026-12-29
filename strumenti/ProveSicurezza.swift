@@ -681,7 +681,8 @@ enum ProveSicurezza {
     private static func azzeramento() async throws {
         let memoria = UserDefaults.standard, casella = URL.libraryDirectory.appending(path: "Casella"), inbox = URL.documentsDirectory.appending(path: "Inbox")
         let cartelle = [URL.applicationSupportDirectory, Backup.cartellaBackup, casella, inbox, .cachesDirectory]
-        defer { for c in cartelle { try? fm.removeItem(at: c) } }
+        Arrivi.finto = ["1-A|0|1|estratto.pdf": Data("x".utf8)]
+        defer { Arrivi.finto = nil; for c in cartelle { try? fm.removeItem(at: c) } }
         for c in cartelle { try fm.createDirectory(at: c, withIntermediateDirectories: true) }
         let copie: [URL]
         do {
@@ -707,6 +708,7 @@ enum ProveSicurezza {
         for c in cartelle { let r = try fm.contentsOfDirectory(atPath: c.path); esigi(r == (c == Backup.cartellaBackup ? [copie[1].lastPathComponent] : []), "\(c.lastPathComponent): \(r)") }
         esigi(memoria.object(forKey: "banche.idEliminati") == nil && memoria.object(forKey: "banche.errore.x") == nil && memoria.object(forKey: "budget.mese") == nil)
         esigi(memoria.object(forKey: "bloccoFaceID") as? Bool == false && memoria.string(forKey: "copia.nomeCartella") != nil && memoria.object(forKey: "copia.ultima") == nil)
+        esigi(Arrivi.finto?.isEmpty == true, "un estratto condiviso resta dopo aver ricominciato da zero")
         try esigi(conta(Persistenza.cartella) == 0, "si riparte da un database vuoto")
         // e dalla copia tenuta si torna indietro
         try Backup.prepara(CopiaApribile.locale(copie[1]).archivio()) { _ in nil }

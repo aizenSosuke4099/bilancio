@@ -32,7 +32,7 @@ struct ArchivioView: View {
             } else if !gruppi.isEmpty {
                 Section {
                     ForEach(gruppi) { g in
-                        NavigationLink { NegozioArchivioView(negozio: g.id, ricerca: ricerca) } label: { RigaNegozioArchivio(gruppo: g) }
+                        Apri { NegozioArchivioView(negozio: g.id, ricerca: ricerca) } label: { RigaNegozioArchivio(gruppo: g) }
                     }
                 } header: { if let primo = scontrini.last { Text("Dal \(primo.data.formatted(Date.stile.day().month(.wide).year()))") } }
             }

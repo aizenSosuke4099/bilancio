@@ -323,8 +323,14 @@ enum Portafoglio {
     }
     static func cambioDel(_ valuta: String) -> Date? { UserDefaults.standard.object(forKey: "cambioDel.\(valuta)") as? Date }
 
+    /// Un conto dove i soldi aspettano di essere investiti.
+    static func èBroker(_ c: Conto) -> Bool {
+        let nome = Classificatore.chiave(c.nome + " " + c.istituto)
+        return c.tipo != .carta && piattaformeNote.contains { nome.contains(Classificatore.chiave($0)) }
+    }
+
     /// Piattaforme proposte quando si aggiunge uno strumento.
-    static let piattaformeNote = ["BG Saxo", "Degiro", "Directa", "eToro", "Fineco", "Interactive Brokers", "Moneyfarm", "Scalable Capital", "Trade Republic", "XTB"]
+    static let piattaformeNote = ["BG Saxo", "Degiro", "Directa", "eToro", "Fineco", "Interactive Brokers", "Moneyfarm", "Scalable Capital", "Trade Republic", "Trading 212", "XTB"]
 }
 
 #if DEBUG

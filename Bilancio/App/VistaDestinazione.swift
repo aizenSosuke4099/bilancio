@@ -8,6 +8,16 @@ extension View {
     }
 }
 
+/// Come `NavigationLink { pagina } label: { … }`, ma per valore. Dentro una pagina aperta nell'altro modo un `NavigationLink(value:)` apre la sua sotto
+/// quella che si sta guardando, e sembra che il tocco non faccia niente (iOS 27). Serve `destinazioni()` sullo stesso `NavigationStack`.
+struct Apri<P: View, E: View>: View {
+    private let pagina: () -> P, etichetta: E
+
+    init(@ViewBuilder _ pagina: @escaping () -> P, @ViewBuilder label: () -> E) { (self.pagina, etichetta) = (pagina, label()) }
+
+    var body: some View { NavigationLink(value: Destinazione.pagina(Pagina { AnyView(pagina()) })) { etichetta } }
+}
+
 /// La schermata di ogni `Destinazione`.
 struct VistaDestinazione: View {
     let destinazione: Destinazione
@@ -27,7 +37,9 @@ struct VistaDestinazione: View {
         case .consigli: ConsigliView()
         case .ricorrenti: RicorrentiView()
         case .ricorrenza(let id): conOggetto(id) { (r: Ricorrenza) in DettaglioRicorrenzaView(ricorrenza: r) }
+        case .pagina(let p): p.vista()
         case .conti: ContiView()
+        case .conto(let id): conOggetto(id) { (c: Conto) in ContoView(conto: c) }
         case .banche: BancheView()
         case .importa: ImportaEstrattoView()
         case .automazioni: AutomazioniView()

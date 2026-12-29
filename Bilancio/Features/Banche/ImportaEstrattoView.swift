@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 struct ImportaEstrattoView: View {
     /// Aperto con «Apri con Bilancio»: qui la pagina è un foglio.
     var fileURL: URL? = nil
+    /// Aperto dalla pagina di un conto: l'estratto è il suo.
+    var partenza: Conto? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -86,7 +88,7 @@ struct ImportaEstrattoView: View {
                 Scheda(titolo: "Da dove arriva") {
                     Text("Nell'app della carta o della banca apri l'estratto del mese in PDF, poi Condividi › Bilancio. Se l'hai già salvato, sceglilo qui.")
                         .font(.subheadline)
-                    Text("Vanno bene anche i CSV e gli Excel salvati come CSV.").font(.caption).foregroundStyle(Tinta.secondario)
+                    Text("Vanno bene anche i CSV e gli Excel salvati come CSV. Di Trade Republic, Scalable Capital e Trading 212 leggo pure i titoli: cosa hai comprato, quante quote, a che prezzo.").font(.caption).foregroundStyle(Tinta.secondario)
                 }
                 Button {
                     scegliFile = true
@@ -179,6 +181,11 @@ struct ImportaEstrattoView: View {
     }
 
     private func leggi(_ documento: PDFDocument, _ url: URL) async {
+        if let broker = FileBroker.leggi(documento, nomeFile: letto.nomeFile) {
+            pdf = nil
+            letto = broker
+            return mostra(url)
+        }
         let testo = (0..<documento.pageCount).compactMap { documento.page(at: $0).map(ParserEstratto.righeVisive) }.joined(separator: "\n")
         pdf = nil
         letto.estratto = ParserEstratto.leggi(testo)
@@ -204,7 +211,7 @@ struct ImportaEstrattoView: View {
         if let url { FileDaFuori.eliminaCopia(url) }
         letto.ferma()
         if letto.firma.isEmpty { letto.firma = ImportEstratto.firma(letto.estratto) }
-        let c = ImportEstratto.conto(per: letto, in: context)
+        let c = ImportEstratto.conto(per: letto, da: partenza, in: context)
         (conto, sicuro, voci) = (c.conto, c.sicuro, [])
         bozza = c.conto.modelContext == nil ? c.conto : nil
         ricalcola()
@@ -322,6 +329,9 @@ struct ImportaEstrattoView: View {
         }
         if letto.nonLette > 0 {
             Label(letto.nonLette == 1 ? "Una riga del file non si legge: controlla le colonne." : "\(letto.nonLette) righe del file non si leggono: controlla le colonne.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Tinta.avviso)
+        }
+        if letto.senzaSoldi > 0 {
+            Label(letto.senzaSoldi == 1 ? "Una riga sposta titoli e non soldi: dopo, controlla le quote." : "\(letto.senzaSoldi) righe spostano titoli e non soldi: dopo, controlla le quote.", systemImage: "square.stack.3d.up").foregroundStyle(Tinta.secondario)
         }
         if ImportEstratto.mancaIlPrecedente(letto, su: conto) { Label("Prima di questo manca un estratto.", systemImage: "calendar.badge.exclamationmark").foregroundStyle(Tinta.avviso) }
     }
@@ -580,6 +590,7 @@ fileprivate struct RigaVoce: View {
         case .eliminata: String(localized: "eliminato da te")
         case .altraValuta: String(localized: "in \(voce.riga.valuta ?? "")")
         }
+        if let t = voce.riga.titoli { return [voce.riga.data.giornoMese, t.operazione.etichetta, t.quote > 0 ? String(localized: "\(t.quote.quote) quote") : nil, stato].compactMap { $0 }.joined(separator: " · ") }
         return [voce.riga.data.giornoMese, sotto.isEmpty ? voce.suggerimento.categoria?.nome ?? voce.suggerimento.tipo.etichetta : Tassonomia.mostra(sotto), stato].compactMap { $0 }.joined(separator: " · ")
     }
 }

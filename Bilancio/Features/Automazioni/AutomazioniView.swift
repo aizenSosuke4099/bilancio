@@ -56,7 +56,7 @@ struct AutomazioniView: View {
     }
 
     private func riga(_ a: Automazione) -> some View {
-        NavigationLink { GuidaAutomazione(automazione: a) } label: { RigaAutomazione(automazione: a, stato: stati[a] ?? StatoAutomazione(a)) }
+        Apri { GuidaAutomazione(automazione: a) } label: { RigaAutomazione(automazione: a, stato: stati[a] ?? StatoAutomazione(a)) }
     }
 
     /// Un tocco, una volta per carta.

@@ -63,7 +63,7 @@ struct SpeseDiviseView: View {
     @ViewBuilder private func sezione(_ titolo: LocalizedStringKey, _ spese: [Movimento]) -> some View {
         if !spese.isEmpty {
             Section(titolo) {
-                ForEach(spese) { s in NavigationLink { DettaglioSpesaDivisaView(spesa: s) } label: { RigaSpesaDivisa(spesa: s) } }
+                ForEach(spese) { s in Apri { DettaglioSpesaDivisaView(spesa: s) } label: { RigaSpesaDivisa(spesa: s) } }
             }
         }
     }

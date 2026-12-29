@@ -36,7 +36,12 @@ struct DaAssegnareView: View {
                         }
                         Divider()
                         Button("Nuovo strumento", systemImage: "plus") { foglio = .strumento(g.titolo) }
+                        if Portafoglio.piattaformeNote.contains(g.titolo) { Button("Importa il suo file", systemImage: "square.and.arrow.down") { daCorreggere = .importa } }
                         if strumenti.count > 1 { Button("Più strumenti insieme", systemImage: "square.stack.3d.up") { foglio = .piano(g.titolo) } }
+                        Button("Non c'è più, i soldi sono tornati", systemImage: "arrow.down.left.circle") {
+                            PAC.chiudi(g.movimenti, in: context)
+                            gruppi = PAC.daAssegnare(in: context)
+                        }
                         Button("Non è un investimento", systemImage: "arrow.uturn.backward") { daCorreggere = g.movimenti.last.map { .movimento($0.persistentModelID) } }
                     } label: {
                         HStack {

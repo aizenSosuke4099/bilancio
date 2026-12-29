@@ -12,6 +12,7 @@ struct DatiMovimento {
     var codiceOperazione: String? = nil
     /// Tipo di esercente stampato sull'estratto di alcune carte ("Supermercato").
     var mestiere: String? = nil
+    var data: Date? = nil
     /// La transazione com'è arrivata dalla banca (JSON), da conservare con il movimento.
     var originale: Data? = nil
 }
@@ -20,9 +21,17 @@ extension DatiMovimento {
     /// Da un movimento già salvato, per classificarlo di nuovo.
     init(_ m: Movimento) {
         let t = m.datiBanca.flatMap { try? EnableBanking.Transazione($0) }
-        self.init(descrizione: m.descrizioneOriginale, importo: Abbinamento.nelConto(m), controparte: t?.controparte, mcc: m.mcc, iban: m.ibanControparte,
-                  codiceOperazione: m.codiceOperazione)
+        // l'estratto di una carta diceva dove finisce il negozio e comincia la città: salvato resta solo il nome
+        let negozio = m.origine == .estratto && m.conto?.tipo == .carta && !m.titolo.isEmpty && Classificatore.normalizza(m.descrizioneOriginale).hasPrefix(Classificatore.normalizza(m.titolo) + " ")
+        self.init(descrizione: m.descrizioneOriginale, importo: Abbinamento.nelConto(m), controparte: t?.controparte ?? (negozio ? m.titolo : nil), mcc: m.mcc ?? Self.mcc(in: m.descrizioneOriginale), iban: m.ibanControparte,
+                  codiceOperazione: m.codiceOperazione, data: m.data)
     }
+
+    /// Solo data e importo.
+    var muto: Bool { controparte == nil && codiceOperazione == nil && !descrizione.contains(where: \.isLetter) }
+
+    /// C'è chi scrive il codice merceologico in fondo al testo ("PFM:MCC:<5499>"), e non nel suo campo.
+    static func mcc(in testo: String) -> String? { testo.firstMatch(of: #/MCC:\s?<?(\d{4})\b/#).map { String($0.output.1) } }
 }
 
 /// Legge la descrizione di un movimento e ne ricava il nome pulito della controparte.
@@ -73,10 +82,10 @@ struct LetturaMovimento {
     private static func corto(_ s: String, _ n: Int) -> String { String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
     init(_ d: DatiMovimento) {
-        let descrizione = Self.corto(d.descrizione, 400), controparte = d.controparte.map { Self.corto($0, 200) }
+        let descrizione = Self.corto(d.descrizione, 400), controparte = d.controparte.map { Rumore.separaCifre(Self.corto($0, 200)) }
         let normale = Classificatore.normalizza(descrizione), codice = (d.codiceOperazione ?? "").uppercased()
         var pezzo = Rumore.estrai(Rumore.senzaDebitore(descrizione, normale: normale), uscita: d.importo < 0)
-        if ["pag del", "storno del", "pagamento pos carta", "pagamento internet carta"].contains(where: normale.hasPrefix) { pezzo.testo = Rumore.ricuci(pezzo.testo) }
+        if ["pag del", "storno del", "pagamento pos carta", "pagamento con carta carta", "pagamento internet carta"].contains(where: normale.hasPrefix) { pezzo.testo = Rumore.ricuci(pezzo.testo) }
         campo = "\(pezzo.formato)" + (descrizione.utf8.contains(UInt8(ascii: "*")) && descrizione.contains(#/[A-Za-z]\s*\*+\s*[A-Za-z]{2}/#) ? "*" : "")
         testo = Rumore.compatta(Classificatore.normalizza(Rumore.senzaCodici(descrizione)))
         func parti(_ s: String) -> [String] { Rumore.compatta(Classificatore.normalizza(s)) }
@@ -168,7 +177,7 @@ enum Rumore {
     private static let prefissi = Frasi(lista("PREFISSO").filter { !prefissiSoloConAsterisco.contains($0) })
     private static let asterisco: NSRegularExpression? = {
         let p = lista("PREFISSO").sorted { $0.count > $1.count }.map { NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: " ", with: "[ ._]*") }
-        return try? NSRegularExpression(pattern: "^\\s*(?:" + p.joined(separator: "|") + ")[ _]*\\*+\\s*(?=.*[A-Za-z]{3})", options: .caseInsensitive)
+        return try? NSRegularExpression(pattern: "^\\s*(?:" + p.joined(separator: "|") + ")[ _-]*\\*+\\s*(?=.*[A-Za-z]{3})", options: .caseInsensitive)
     }()
 
     private static func togli(_ e: NSRegularExpression, da s: String, con r: String = " ", soloPrima: Bool = false) -> String {
@@ -196,7 +205,7 @@ enum Rumore {
         return (nome, citta, -1)
     }
 
-    private static func separaCifre(_ s: String) -> String { togli(cifreAttaccate, da: s) }
+    static func separaCifre(_ s: String) -> String { togli(cifreAttaccate, da: s) }
 
     /// Dove il testo è a colonne due o più spazi separano il nome dalla città: "LA PIADINERIA  MILANO". L'intermediario non è un nome ("PAYPAL  ROSSI").
     private static func primaColonna(_ s: String, _ citta: Citta) -> (testo: String, citta: Citta) {
@@ -249,6 +258,9 @@ enum Rumore {
             && (fine.count < 4 || !(ArchivioEsercenti.conosce(fine) || è(città: fine) || sospese.contains(fine) || nomiPropri.contains(fine)))
     }
 
+    /// Solo parole della banca ("Bonifico istantaneo da voi disposto"): chi riceve non c'è.
+    static func soloServizio(_ t: [String]) -> Bool { !t.isEmpty && servizio.senza(t).isEmpty }
+
     /// "ATB SPA BERGAMO" → "atb bergamo".
     static func senzaForme(_ t: [String]) -> [String] { formeForti.senza(t) }
     /// Una forma societaria nel testo: chi manda o riceve non è una persona.
@@ -269,7 +281,7 @@ enum Rumore {
 
     /// "FARM ACIA" → "FARMACIA": una banca va a capo a colonna fissa e spezza le parole. Si uniscono solo se insieme ne fanno una nota.
     static func ricuci(_ s: String) -> String {
-        func nota(_ p: String) -> Bool { let p = Classificatore.normalizza(p); return ArchivioEsercenti.conosce(p) || generiche.contains(p) || è(città: p) }
+        func nota(_ p: String) -> Bool { let p = Classificatore.normalizza(p); return ArchivioEsercenti.conosce(p) || generiche.contains(p) || è(città: p) || (p.count > 7 && cominciaUnaCitta(p)) }
         return s.split(separator: " ").map(String.init).reduce(into: [String]()) { r, p in
             if let u = r.last, u.count + p.count > 4, nota(u + p), !nota(u) || !nota(p) { r[r.count - 1] = u + p } else { r.append(p) }
         }.joined(separator: " ")

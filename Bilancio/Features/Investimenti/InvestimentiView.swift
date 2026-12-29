@@ -10,6 +10,7 @@ struct InvestimentiView: View {
     @Query(filter: #Predicate<Strumento> { $0.archiviato }, sort: \Strumento.nome) private var archiviati: [Strumento]
     @State private var riepilogo: RiepilogoInvestimenti?
     @State private var foglio: Foglio?
+    @State private var importa = false
 
     private enum Vista: String { case strumenti, piattaforme, tipi }
     private enum Foglio: Identifiable {
@@ -30,8 +31,10 @@ struct InvestimentiView: View {
             Menu("Aggiungi", systemImage: "plus") {
                 Button("Strumento", systemImage: "chart.line.uptrend.xyaxis") { foglio = .strumento }
                 Button("Piano di accumulo", systemImage: "calendar") { foglio = .piano(nil) }
+                Button("File del broker", systemImage: "square.and.arrow.down") { importa = true }
             }
         }
+        .navigationDestination(isPresented: $importa) { ImportaEstrattoView() }
         .refreshable {
             await Prezzi.aggiornaTutto(in: context)
             await PAC.generaSeServe(in: context)
@@ -48,7 +51,7 @@ struct InvestimentiView: View {
 
     private func contenuto(_ r: RiepilogoInvestimenti) -> some View {
         VStack(spacing: 12) {
-            NavigationLink { SpiegazioneInvestimentiView(riepilogo: r) } label: {
+            Apri { SpiegazioneInvestimentiView(riepilogo: r) } label: {
                 TestataInvestimenti(titolo: Text("Oggi valgono"), valore: r.valore, guadagno: r.guadagno, versato: r.versato, investito: r.investito, apre: true)
             }
             .buttonStyle(.plain)
@@ -76,13 +79,13 @@ struct InvestimentiView: View {
         if !fermi.isEmpty || !r.daAssegnare.isEmpty {
             SchedaRighe {
                 if !fermi.isEmpty {
-                    NavigationLink {
+                    Apri {
                         if fermi.count == 1 { DettaglioStrumentoView(strumento: fermi[0]) } else { GruppoInvestimentiView(titolo: String(localized: "Prezzi fermi"), strumenti: fermi) }
                     } label: { RigaCollegamentoInvestimenti(icona: "clock.badge.exclamationmark", tinta: Tinta.avviso, testo: Text(Portafoglio.testoFermi(fermi))) }
                 }
                 if !fermi.isEmpty && !r.daAssegnare.isEmpty { Divider().padding(.leading, 34) }
                 if !r.daAssegnare.isEmpty {
-                    NavigationLink { DaAssegnareView() } label: {
+                    Apri { DaAssegnareView() } label: {
                         RigaCollegamentoInvestimenti(icona: "tray.and.arrow.down", tinta: Tinta.avviso, testo: Text(Portafoglio.testoDaAssegnare(r.daAssegnare)))
                     }
                 }
@@ -103,7 +106,7 @@ struct InvestimentiView: View {
                 if vista == .strumenti { ElencoStrumentiInvestimenti(voci: r.voci) } else {
                     let gruppi = r.gruppi { vista == .tipi ? $0.tipo : $0.piattaforma }, totale = gruppi.reduce(0) { $0 + $1.valore }
                     ForEach(gruppi) { g in
-                        NavigationLink { GruppoInvestimentiView(titolo: g.nome, strumenti: g.voci.map(\.strumento)) } label: {
+                        Apri { GruppoInvestimentiView(titolo: g.nome, strumenti: g.voci.map(\.strumento)) } label: {
                             RigaBarraInvestimenti(nome: g.nome, valore: g.valore, massimo: gruppi[0].valore, dettaglio: totale > 0 ? (g.valore / totale).percento : "")
                         }
                     }
@@ -117,10 +120,10 @@ struct InvestimentiView: View {
         SchedaRighe {
             let mensile = piani.filter(\.attivo).reduce(0) { $0 + $1.importoMensile }
             let riga = RigaCollegamentoInvestimenti(icona: "calendar", testo: Text("Piani di accumulo"), valore: mensile > 0 ? String(localized: "\(mensile.euroTondo) al mese") : nil)
-            if piani.count > 1 { NavigationLink { PianiPACView() } label: { riga } } else { Button { foglio = .piano(piani.first) } label: { riga } }
+            if piani.count > 1 { Apri { PianiPACView() } label: { riga } } else { Button { foglio = .piano(piani.first) } label: { riga } }
             if !archiviati.isEmpty {
                 Divider().padding(.leading, 34)
-                NavigationLink { GruppoInvestimentiView(titolo: String(localized: "Archiviati"), strumenti: archiviati) } label: {
+                Apri { GruppoInvestimentiView(titolo: String(localized: "Archiviati"), strumenti: archiviati) } label: {
                     RigaCollegamentoInvestimenti(icona: "archivebox", testo: Text("Archiviati"), valore: archiviati.count.formatted())
                 }
             }
@@ -134,6 +137,7 @@ struct InvestimentiView: View {
             Text("Aggiungi ciò che possiedi: quote e versato li trovi nell'app della piattaforma. Da quel momento ogni versamento che esce dal conto si registra da solo.").foregroundStyle(Tinta.secondario)
         } actions: {
             Button("Aggiungi uno strumento") { foglio = .strumento }.tastoPrincipale()
+            Button("Importa il file del broker") { importa = true }
         }
         .containerRelativeFrame(.vertical) { altezza, _ in altezza * 0.85 }
     }
@@ -145,7 +149,7 @@ struct ElencoStrumentiInvestimenti: View {
 
     var body: some View {
         ForEach(voci) { v in
-            NavigationLink { DettaglioStrumentoView(strumento: v.strumento) } label: {
+            Apri { DettaglioStrumentoView(strumento: v.strumento) } label: {
                 RigaBarraInvestimenti(nome: v.nome, nota: v.nota, fermo: v.fermo, valore: v.valore, massimo: voci[0].valore, dettaglio: v.rendimento.percentoConSegno, guadagno: v.guadagno)
             }
         }
@@ -203,7 +207,7 @@ struct SpiegazioneInvestimentiView: View {
             }
             Section("Guadagno per strumento") {
                 ForEach(r.voci.sorted { $0.guadagno > $1.guadagno }) { v in
-                    NavigationLink { DettaglioStrumentoView(strumento: v.strumento) } label: { riga(Text(v.nome), conSegno(v.guadagno), guadagno: v.guadagno) }
+                    Apri { DettaglioStrumentoView(strumento: v.strumento) } label: { riga(Text(v.nome), conSegno(v.guadagno), guadagno: v.guadagno) }
                 }
             }
         }

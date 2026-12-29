@@ -89,6 +89,30 @@ enum Prezzi {
         return CalcoliInvestimenti.ordinaPerEuro(trovati)
     }
 
+    /// Gli strumenti nati da un file hanno solo l'ISIN: si cerca il listino nella loro valuta, una volta al giorno finché non c'è. Se Yahoo non li ha, vale il
+    /// prezzo dell'ultimo acquisto, o quello scritto a mano.
+    static func trovaListini(in context: ModelContext) async {
+        let chiave = "investimenti.listini", oggi = calendario.startOfDay(for: Date())
+        var cercati = UserDefaults.standard.dictionary(forKey: chiave) as? [String: Date] ?? [:]
+        let senza = ((try? context.fetch(FetchDescriptor<Strumento>(predicate: #Predicate { !$0.archiviato && !$0.valoreManuale && $0.isin != "" }))) ?? [])
+            .filter { ($0.ticker ?? "").isEmpty && cercati[$0.isin] != oggi && CalcoliInvestimenti.isinValido($0.isin) }
+        guard !senza.isEmpty else { return }
+        for s in senza {
+            let isin = s.isin, listini = await cerca(isin: isin)
+            cercati[isin] = oggi
+            for l in listini.prefix(4) {
+                guard let q = await quotazione(l.simbolo) else { continue }
+                guard s.esiste, (s.ticker ?? "").isEmpty else { break }
+                guard q.valuta == s.valuta else { continue }
+                (s.ticker, s.ultimoPrezzo, s.ultimoPrezzoData) = (l.simbolo, q.prezzo, q.data ?? Date())
+                if ["ETF", "Fund"].contains(l.tipo), s.tipo == .azione { s.tipo = .etf } else if l.tipo == "Equity", s.tipo == .etf { s.tipo = .azione }
+                break
+            }
+        }
+        UserDefaults.standard.set(cercati, forKey: chiave)
+        try? context.save()
+    }
+
     /// Chiusure giornaliere da `da` (e dai 10 giorni prima: la borsa può essere chiusa) ad `a`.
     static func chiusureGiornaliere(_ ticker: String, da: Date, a: Date) async -> [Chiusura] {
         let giorno = calendario.startOfDay(for: da)

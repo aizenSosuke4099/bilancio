@@ -34,11 +34,12 @@ enum Azzeramento {
         guard let r = (try? Data(contentsOf: richiesta)).flatMap({ try? JSONDecoder().decode(Richiesta.self, from: $0) }) else { return }
         let fm = FileManager.default
         func contenuto(_ cartella: URL) -> [URL] { (try? fm.contentsOfDirectory(at: cartella, includingPropertiesForKeys: nil)) ?? [] }
-        // Library/Casella: i pagamenti Apple Pay non ancora letti
+        // Library/Casella: i pagamenti Apple Pay non ancora letti.
         for (cartella, tranne) in [(URL.applicationSupportDirectory, richiesta.lastPathComponent), (Backup.cartellaBackup, r.copiaDaTenere),
                                    (URL.documentsDirectory.appending(path: "Inbox"), nil), (URL.libraryDirectory.appending(path: "Casella"), nil)] {
             for f in contenuto(cartella) where f.lastPathComponent != tranne { try fm.removeItem(at: f) }
         }
+        try Arrivi.svuota()   // gli estratti condivisi e non ancora aperti
         for f in contenuto(.cachesDirectory) { try? fm.removeItem(at: f) }   // alcune sono di iOS e non si lasciano togliere
         // restano la lingua scelta per l'app, il blocco, il fuso dei conti e la cartella delle copie
         let memoria = UserDefaults.standard

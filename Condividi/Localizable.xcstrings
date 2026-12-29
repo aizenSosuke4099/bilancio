@@ -1,0 +1,76 @@
+{
+  "sourceLanguage": "it",
+  "strings": {
+    "%lld file ricevuti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld files received"
+          }
+        }
+      }
+    },
+    "Apri Bilancio: te lo mostro subito, e decidi tu se importarlo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Bilancio: I'll show it right away, and you decide whether to import it."
+          }
+        }
+      }
+    },
+    "Fatto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "File ricevuto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File received"
+          }
+        }
+      }
+    },
+    "Non riesco a prendere il file": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I can't get the file"
+          }
+        }
+      }
+    },
+    "Salvalo in File, poi in Bilancio apri Altro › Importa estratto conto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save it to Files, then in Bilancio open More › Import statement."
+          }
+        }
+      }
+    },
+    "Tocca per vederlo e importarlo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to see it and import it."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

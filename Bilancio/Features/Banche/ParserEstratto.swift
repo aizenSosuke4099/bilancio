@@ -16,6 +16,9 @@ enum ParserEstratto {
         var dettaglio = ""
         /// Se il file ha una colonna con la valuta. nil = quella del conto.
         var valuta: String?
+        /// Dal file di un broker (`FileBroker`): lo strumento comprato o venduto, chi manda o riceve, il codice dell'operazione e quello del negozio.
+        var titoli: FileBroker.Titoli?
+        var controparte: String?, iban: String?, codice: String?, mcc: String?
     }
 
     /// Ciò che dice un estratto: movimenti, periodo, saldi stampati, di quale carta o conto.
@@ -31,6 +34,8 @@ enum ParserEstratto {
         var valutaProbabile: String { valuta ?? (["CH", "LI"].contains { iban?.hasPrefix($0) == true } ? "CHF" : "EUR") }
         /// In testa c'è scritto che è una carta di credito.
         var carta = false
+        /// È l'elenco dei movimenti di un broker, che è `emittente`: un conto con i suoi strumenti, non una carta.
+        var broker = false
         /// Giorni coperti, se sono scritti.
         var dal: Date?, al: Date?
         /// Come nell'app: il debito di una carta è negativo.

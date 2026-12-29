@@ -16,6 +16,8 @@ struct Avviso: Identifiable, Hashable {
     let icona: String
     let testo: String
     let destinazione: Destinazione?
+    /// Il pagamento fisso che manca: si può dire che questo mese non c'è (`Ricorrenti.salta`).
+    var saltabile: PersistentIdentifier? = nil
 }
 
 enum Avvisi {

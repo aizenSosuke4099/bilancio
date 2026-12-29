@@ -22,10 +22,10 @@ struct ImpostazioniView: View {
                 Text("Si cambiano nelle impostazioni di iOS. La voce Lingua compare lì se l'iPhone ha almeno due lingue.").foregroundStyle(Tinta.secondario)
             }
             Section {
-                NavigationLink { AggiornaAppView() } label: { voce("Versione", "arrow.down.circle", versione) }
+                Apri { AggiornaAppView() } label: { voce("Versione", "arrow.down.circle", versione) }
             }
             Section {
-                NavigationLink { RicominciaView() } label: { Label("Ricomincia da zero…", systemImage: "arrow.triangle.2.circlepath") }
+                Apri { RicominciaView() } label: { Label("Ricomincia da zero…", systemImage: "arrow.triangle.2.circlepath") }
             } footer: {
                 Text("Per chi ha provato l'app e ora comincia sul serio.").foregroundStyle(Tinta.secondario)
             }

@@ -20,14 +20,14 @@ struct ContiView: View {
             }
             Section("Contanti") {
                 ForEach(attivi.filter { $0.tipo == .contanti }) { c in
-                    NavigationLink { ContoView(conto: c) } label: { RigaConto(conto: c) }
+                    NavigationLink(value: Destinazione.conto(c.persistentModelID)) { RigaConto(conto: c) }
                 }
                 Button("Conta i contanti", systemImage: "hand.raised") { contaContanti = true }
                 Button("Aggiungi contanti", systemImage: "plus.circle") { aggiungiContanti = true }
             }
             Section("Conti e carte") {
                 ForEach(attivi.filter { $0.tipo != .contanti }) { c in
-                    NavigationLink { ContoView(conto: c) } label: { RigaConto(conto: c) }
+                    NavigationLink(value: Destinazione.conto(c.persistentModelID)) { RigaConto(conto: c) }
                 }
                 Button("Nuovo conto", systemImage: "plus") { nuovo = true }
                 NavigationLink(value: Destinazione.banche) { Label("Banche collegate", systemImage: "link") }
@@ -41,7 +41,7 @@ struct ContiView: View {
             if !archiviati.isEmpty {
                 Section("Archiviati") {
                     ForEach(archiviati) { c in
-                        NavigationLink { ContoView(conto: c) } label: { RigaConto(conto: c).opacity(0.5) }
+                        NavigationLink(value: Destinazione.conto(c.persistentModelID)) { RigaConto(conto: c).opacity(0.5) }
                     }
                 }
             }
@@ -151,6 +151,10 @@ struct ContoView: View {
                 }
             }
             if let c = connessioni.first(where: { conto.ebAccountUid.map($0.accountUids.contains) ?? false }) { banca(c) }
+            else if conto.tipo != .contanti { Section { importa } }
+            if movimenti.contains(where: { $0.muto && $0.daRiconoscere }) {
+                Section { importa } footer: { Text("Di questo conto \(conto.istituto.isEmpty ? conto.nome : conto.istituto) mi manda solo data e importo. Che cosa sono i movimenti lo leggo nel suo estratto: quelli che ci sono già non si ripetono.").foregroundStyle(Tinta.secondario) }
+            }
             Section("Ultimi movimenti") {
                 if movimenti.isEmpty { Text("Nessun movimento").foregroundStyle(Tinta.secondario) }
                 ForEach(movimenti) { m in
@@ -246,8 +250,12 @@ struct ContoView: View {
                     } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle()).accessibilityLabel("Altre azioni") }.padding(.trailing, -11)
                 }
             }
-            NavigationLink(value: Destinazione.importa) { Label("Importa un estratto", systemImage: "doc.badge.plus") }
+            if conto.ebAccountUid != nil { importa }
         }
+    }
+
+    private var importa: some View {
+        Apri { ImportaEstrattoView(partenza: conto) } label: { Label("Importa un estratto", systemImage: "doc.badge.plus") }
     }
 }
 

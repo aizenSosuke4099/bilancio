@@ -13,7 +13,7 @@ struct GruppoFiscaleView: View {
                 TestaElenco { conto(g, p) }
                 if [VoceSpeciale.affitto, VoceSpeciale.mutuo, "universitaNonStatale"].contains(voce) {
                     Section {
-                        NavigationLink { VistaInterna(stato: stato, pagina: .situazione) } label: { Text(voce == VoceSpeciale.affitto ? "Dati del contratto" : voce == VoceSpeciale.mutuo ? "Interessi e anno del contratto" : "Area e zona del corso") }
+                        Apri { VistaInterna(stato: stato, pagina: .situazione) } label: { Text(voce == VoceSpeciale.affitto ? "Dati del contratto" : voce == VoceSpeciale.mutuo ? "Interessi e anno del contratto" : "Area e zona del corso") }
                     }
                 }
                 if voce == "sanitarie", !p.differenze.isEmpty { differenze(p) }
@@ -93,8 +93,8 @@ struct GruppoFiscaleView: View {
             }
             .fixedSize()
         }
-        if let m = s.movimento, m.tipo == .spesa { NavigationLink { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: { etichetta } }
-        else if let d = s.documento { NavigationLink { VistaInterna(stato: stato, pagina: .documento(d.id)) } label: { etichetta } }
+        if let m = s.movimento, m.tipo == .spesa { Apri { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: { etichetta } }
+        else if let d = s.documento { Apri { VistaInterna(stato: stato, pagina: .documento(d.id)) } label: { etichetta } }
         else { NavigationLink(value: Destinazione.investimenti) { etichetta } }
     }
 
@@ -127,7 +127,7 @@ struct GruppoFiscaleView: View {
     }
 
     private func differenza(_ m: Movimento, _ titolo: String, _ testo: String) -> some View {
-        NavigationLink { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: {
+        Apri { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(m.titolo), \((-m.importo).euro)").font(.subheadline).foregroundStyle(Tinta.secondario)
                 Text(titolo).font(.headline)
@@ -182,8 +182,8 @@ struct SpesaFiscaleView: View {
             } footer: { Text(spiegazione).foregroundStyle(Tinta.secondario) }
             if segnato {
                 Section("Documento") {
-                    if let s = movimento.scontrino { NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: { Label("Scontrino \(s.negozio)", systemImage: "receipt") } }
-                    if let documento { NavigationLink { DocumentoTSView(documento: documento) } label: { Label("Nel file del Sistema TS", systemImage: "checkmark.circle") } }
+                    if let s = movimento.scontrino { Apri { ScontrinoDettaglioView(scontrino: s) } label: { Label("Scontrino \(s.negozio)", systemImage: "receipt") } }
+                    if let documento { Apri { DocumentoTSView(documento: documento) } label: { Label("Nel file del Sistema TS", systemImage: "checkmark.circle") } }
                     if documento != nil { nota("In caso di controllo basta il prospetto del Sistema TS, con una tua dichiarazione.") }
                     else if movimento.scontrino == nil {
                         if let d = SpeseFiscali.documento(movimento.voceFiscale) { nota("Serve: \(d).") }
@@ -254,7 +254,7 @@ struct RigaFiscaleMovimento: View {
     let movimento: Movimento
 
     var body: some View {
-        NavigationLink { SpesaFiscaleView(movimento: movimento) } label: {
+        Apri { SpesaFiscaleView(movimento: movimento) } label: {
             LabeledContent {
                 Text(movimento.voceFiscale == VoceSpeciale.no ? String(localized: "No") : !movimento.voceFiscale.isEmpty ? SpeseFiscali.nome(movimento.voceFiscale)
                      : SpeseFiscali.domanda(movimento, familiari: true) != nil ? String(localized: "Da guardare") : String(localized: "No"))

@@ -167,7 +167,7 @@ struct DettaglioStrumentoView: View {
             }
             if voci.count > 5 {
                 Divider()
-                NavigationLink { StoricoStrumentoView(strumento: strumento) } label: { RigaCollegamentoInvestimenti(icona: "list.bullet", testo: Text("Tutto"), valore: voci.count.formatted()) }
+                Apri { StoricoStrumentoView(strumento: strumento) } label: { RigaCollegamentoInvestimenti(icona: "list.bullet", testo: Text("Tutto"), valore: voci.count.formatted()) }
             }
         }
     }
@@ -545,7 +545,7 @@ struct OperazioneEditorView: View {
                 if let op = operazione, op.esiste {
                     if let m = op.movimento {
                         Section {
-                            NavigationLink { VistaDestinazione(destinazione: .movimento(m.persistentModelID)) } label: { LabeledContent(m.titolo, value: m.importo.euro) }
+                            Apri { VistaDestinazione(destinazione: .movimento(m.persistentModelID)) } label: { LabeledContent(m.titolo, value: m.importo.euro) }
                             Menu("Sposta su un altro strumento") {
                                 ForEach(strumenti.filter { $0 !== strumento }) { s in
                                     Button(Portafoglio.nomeBreve(s)) { dismiss(); Task { await PAC.assegna([m], a: s, in: context) } }
@@ -567,6 +567,7 @@ struct OperazioneEditorView: View {
             }
             .menuLeggibili()
             .navigationTitle(operazione == nil ? "Nuova operazione" : "Modifica operazione")
+            .destinazioni()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }

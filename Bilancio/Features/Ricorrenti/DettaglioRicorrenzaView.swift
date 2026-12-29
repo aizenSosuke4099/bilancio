@@ -34,6 +34,7 @@ struct DettaglioRicorrenzaView: View {
                 }
             }
 
+            if r.attiva, Ricorrenti.prossimaData(r) < calendario.startOfDay(for: Date()) { manca }
             if !variazioni.isEmpty { cambi }
             costo
             if !pagamenti.isEmpty { elenco }
@@ -62,6 +63,13 @@ struct DettaglioRicorrenzaView: View {
             pagamenti = r.movimenti.sorted { $0.data > $1.data }
             variazioni = Ricorrenti.variazioni(r)
         }
+    }
+
+    private var manca: some View {
+        Section {
+            Button("Questo mese no", systemImage: "calendar.badge.minus") { Ricorrenti.salta(r, in: context) }
+            Button("È finito", systemImage: "stop.circle") { r.cambiaPausa(in: context) }
+        } footer: { Text("Un mese può saltare: aspetto il prossimo. Se non arriva per due mesi di fila lo considero finito, e se riparte lo riattivo da solo.").foregroundStyle(Tinta.secondario) }
     }
 
     // MARK: Importo e andamento

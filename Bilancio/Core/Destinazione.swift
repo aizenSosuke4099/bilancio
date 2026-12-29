@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import SwiftData
 
 /// Dove porta un tocco: ogni numero, barra, consiglio o avviso apre la sua spiegazione (vedi `VistaDestinazione`).
@@ -6,6 +6,7 @@ enum Destinazione: Hashable {
     case spese(AmbitoSpese)
     case movimenti(FiltroMovimenti)
     case movimento(PersistentIdentifier)
+    case conto(PersistentIdentifier)
     case scontrino(PersistentIdentifier)
     /// Storico dei prezzi di un prodotto.
     case prodotto(PersistentIdentifier)
@@ -24,6 +25,15 @@ enum Destinazione: Hashable {
     case backup, impostazioni
     /// La copia cifrata, dove si accende e si sistema.
     case copia
+    /// Una pagina che si raggiunge solo da quella prima (vedi `Apri`).
+    case pagina(Pagina)
+}
+
+final class Pagina: Hashable {
+    let vista: () -> AnyView
+    init(_ vista: @escaping () -> AnyView) { self.vista = vista }
+    static func == (a: Pagina, b: Pagina) -> Bool { a === b }
+    func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
 }
 
 /// Spese di un periodo [da, a), scendendo da categoria a sottocategoria a singolo esercente. nil = tutte.

@@ -141,9 +141,9 @@ struct PaginaFisco: View {
             raccolto(p)
             if !p.estero.isEmpty { estero(p) }
             Section {
-                NavigationLink { VistaInterna(stato: stato, pagina: .righe) } label: { Label("Rigo per rigo", systemImage: "list.number") }
-                NavigationLink { VistaInterna(stato: stato, pagina: .situazione) } label: { Label("La tua situazione", systemImage: "person.text.rectangle") }
-                NavigationLink { VistaInterna(stato: stato, pagina: .esporta) } label: { Label("Riepilogo da salvare", systemImage: "square.and.arrow.up") }
+                Apri { VistaInterna(stato: stato, pagina: .righe) } label: { Label("Rigo per rigo", systemImage: "list.number") }
+                Apri { VistaInterna(stato: stato, pagina: .situazione) } label: { Label("La tua situazione", systemImage: "person.text.rectangle") }
+                Apri { VistaInterna(stato: stato, pagina: .esporta) } label: { Label("Riepilogo da salvare", systemImage: "square.and.arrow.up") }
             }
             TestaElenco {
                 VStack(alignment: .leading, spacing: 6) {
@@ -173,10 +173,10 @@ struct PaginaFisco: View {
         if !p.gruppi.isEmpty || !p.sottoFranchigia.isEmpty || !p.farmacie.isEmpty {
             Section("Spese raccolte") {
                 ForEach(p.gruppi) { g in
-                    NavigationLink { VistaInterna(stato: stato, pagina: .gruppo(g.voce)) } label: { RigaGruppoFiscale(gruppo: g, prospetto: p) }
+                    Apri { VistaInterna(stato: stato, pagina: .gruppo(g.voce)) } label: { RigaGruppoFiscale(gruppo: g, prospetto: p) }
                 }
                 if !p.farmacie.isEmpty {
-                    NavigationLink { VistaInterna(stato: stato, pagina: .farmacie) } label: {
+                    Apri { VistaInterna(stato: stato, pagina: .farmacie) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "pills").font(.title3).foregroundStyle(Tinta.secondario).frame(width: 30).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
@@ -203,7 +203,7 @@ struct PaginaFisco: View {
         let serve = p.estero.filter { if case .serve = $0.esito { true } else { false } }
         let dubbi = p.estero.filter { [.daChiedere, .nonEscluso].contains($0.esito) }
         return Section {
-            NavigationLink { VistaInterna(stato: stato, pagina: .estero) } label: {
+            Apri { VistaInterna(stato: stato, pagina: .estero) } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "globe").font(.title3).foregroundStyle(.tint).frame(width: 30).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {

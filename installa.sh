@@ -174,16 +174,16 @@ else
 fi
 
 # Con l'Apple ID gratuito Xcode riusa il profilo di firma finché non scade: reinstallare non sposterebbe la scadenza.
-# Si toglie quello di questa app, così Xcode ne crea uno nuovo da 7 giorni.
+# Si toglie quello di questa app e di «Importa in Bilancio», così Xcode ne crea uno nuovo da 7 giorni.
 for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision; do
   [ -f "$f" ] || continue
-  if security cms -D -i "$f" 2>/dev/null | grep -q "\.$APP_ID</string>"; then rm -f "$f"; fi
+  if security cms -D -i "$f" 2>/dev/null | grep -qE "\.$APP_ID(\.condividi)?</string>"; then rm -f "$f"; fi
 done
 
 echo "Compilo per l'iPhone $IPHONE (team $TEAM, app $APP_ID)…"
 if ! xcodebuild -project "$SORGENTI/Bilancio.xcodeproj" -scheme Bilancio -configuration Release \
   -destination "id=$IPHONE" -derivedDataPath "$STATO/build" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-  DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER="$APP_ID" BILANCIO_COMMIT="$COMMIT" CURRENT_PROJECT_VERSION="$NUMERO" \
+  DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic BILANCIO_ID="$APP_ID" BILANCIO_COMMIT="$COMMIT" CURRENT_PROJECT_VERSION="$NUMERO" \
   COMPILER_INDEX_STORE_ENABLE=NO build -quiet > "$STATO/xcodebuild.txt" 2>&1; then
   tail -20 "$STATO/xcodebuild.txt" >&2
   fermati "Compilazione o firma non riuscita. Apri Xcode › Settings › Accounts e controlla l'accesso; i dettagli sono in $STATO/xcodebuild.txt"

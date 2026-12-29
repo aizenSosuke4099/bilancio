@@ -144,6 +144,24 @@ enum Abbinamento {
         if soloWallet { cercaMeta(di: m, banca, con: s, in: context) }   // con Apple Pay si preleva anche: i contanti entrano nel portafoglio
     }
 
+    /// La banca aveva mandato solo data e importo, e un file dice che cos'era quel movimento. L'identificativo resta il suo, così la prossima lettura lo
+    /// riconosce. Ciò che ha scelto l'utente e le metà di un giroconto non cambiano.
+    static func spiega(_ m: Movimento, _ d: DatiMovimento, _ s: Suggerimento, con schedario: Schedario, in context: ModelContext) {
+        (m.descrizioneOriginale, m.mcc, m.ibanControparte, m.codiceOperazione) = (d.descrizione, d.mcc, d.iban.map(Classificatore.ibanPulito), d.codiceOperazione)
+        guard m.fonte != .utente, m.coppia.isEmpty, m.rimborsoDi == nil else { return }
+        (m.tipo, m.categoria, m.sottocategoria, m.titolo, m.chiave, m.fonte) = (s.tipo, s.categoria, s.sottocategoria, s.titolo, s.chiave, s.fonte)
+        cercaMeta(di: m, s, con: schedario, in: context)
+    }
+
+    /// Il contrario di `spiega`, se quel file si annulla. false = la banca aveva detto da sé che cos'era.
+    static func dimentica(_ m: Movimento, in context: ModelContext) -> Bool {
+        guard !m.muto, let t = m.datiBanca.flatMap({ try? EnableBanking.Transazione($0) }), t.descrizione.isEmpty, t.codiceOperazione == nil else { return false }
+        (m.descrizioneOriginale, m.chiave, m.mcc, m.ibanControparte, m.codiceOperazione) = ("", "", nil, nil, nil)
+        for op in Array(m.operazioni) { context.delete(op) }
+        if m.fonte != .utente, m.coppia.isEmpty { Classificatore.riclassifica(m, con: Schedario(context)) }
+        return true
+    }
+
     /// Scontrino e addebito insieme dicono chi c'è dietro una descrizione che non lo dice ("SUMUP *ROSSI MARIO"). È una deduzione: non
     /// tocca le correzioni dell'utente, e se la stessa descrizione porta a due negozi ("POS NEXI") l'app smette di fidarsene. Se nemmeno lo
     /// scontrino dice che negozio è non s'impara niente: «Altro» sembrerebbe una scelta, e uscirebbe da «Da riconoscere». Né se per l'utente non è una spesa:
@@ -664,7 +682,7 @@ final class BancoDiProva {
     @discardableResult
     func arriva(_ data: Date, _ importo: Double, _ descrizione: String, _ conto: Conto, iban: String? = nil, codice: String? = nil, origine: Origine = .banca) -> Movimento {
         contatore += 1
-        var d = DatiMovimento(descrizione: descrizione, importo: importo, iban: iban, codiceOperazione: codice), acquisto: Date?
+        var d = DatiMovimento(descrizione: descrizione, importo: importo, iban: iban, codiceOperazione: codice, data: data), acquisto: Date?
         if origine == .banca {   // con ciò che ha detto la banca, come succede davvero: anche il giorno dell'acquisto, se il testo lo dice
             d.originale = Data(Sincronizzazione.finta(EnableBanking.giornoISO(data), importo, descrizione, codice: codice, valuta: conto.valuta).utf8)
             acquisto = (try? EnableBanking.Transazione(d.originale!))?.giornoAcquisto

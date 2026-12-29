@@ -11,6 +11,8 @@ import glob, json, os, re, sys
 radice = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Bilancio") + "/"
 estratti = {}
 for f in glob.glob(sys.argv[1] + "/**/*.stringsdata", recursive=True):
+    if "/Condividi.build/" in f:   # l'estensione ha il suo catalogo, di sette frasi
+        continue
     for tabella, voci in json.load(open(f)).get("tables", {}).items():
         estratti.setdefault(tabella, set()).update(v["key"] for v in voci)
 if not estratti.get("Localizable"):

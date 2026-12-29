@@ -20,7 +20,7 @@ struct ObiettiviView: View {
                 Section {
                     ForEach(obiettivi) { o in
                         if let p = progressi[o.persistentModelID] {
-                            NavigationLink { DettaglioObiettivoView(obiettivo: o) } label: { RigaObiettivo(obiettivo: o, progresso: p, festeggia: festa.contains(o.persistentModelID)) }
+                            Apri { DettaglioObiettivoView(obiettivo: o) } label: { RigaObiettivo(obiettivo: o, progresso: p, festeggia: festa.contains(o.persistentModelID)) }
                         }
                     }
                     .onMove(perform: sposta)

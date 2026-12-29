@@ -80,7 +80,7 @@ enum TipoConto: String, CaseIterable, Codable, Identifiable {
 }
 
 enum TipoStrumento: String, CaseIterable, Codable, Identifiable {
-    case etf, azione, obbligazione, fondo, fondoPensione, gestione
+    case etf, azione, obbligazione, fondo, fondoPensione, gestione, cripto
     var id: String { rawValue }
     var etichetta: String {
         switch self {
@@ -90,10 +90,11 @@ enum TipoStrumento: String, CaseIterable, Codable, Identifiable {
         case .fondo: String(localized: "Fondo")
         case .fondoPensione: String(localized: "Fondo pensione")
         case .gestione: String(localized: "Gestione (robo-advisor)")
+        case .cripto: String(localized: "Criptovaluta")
         }
     }
-    /// Ha un prezzo di mercato recuperabile dall'ISIN.
-    var quotato: Bool { self == .etf || self == .azione || self == .obbligazione }
+    /// Ha un prezzo di mercato: si trova dall'ISIN, di una criptovaluta dalla sigla ("BTC-EUR").
+    var quotato: Bool { [.etf, .azione, .obbligazione, .cripto].contains(self) }
 }
 
 enum TipoOperazione: String, CaseIterable, Codable, Identifiable {

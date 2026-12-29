@@ -129,6 +129,13 @@ struct PanoramicaView: View {
             ForEach(mostrati) { a in
                 if a.id != mostrati.first?.id { Divider().padding(.leading, 34) }
                 if let d = a.destinazione { NavigationLink(value: d) { riga(a) }.buttonStyle(.plain) } else { riga(a) }
+                if let id = a.saltabile {
+                    Button {
+                        guard let r = context.model(for: id) as? Ricorrenza, r.esiste else { return }
+                        withAnimation { avvisi?.removeAll { $0.id == a.id } }
+                        Ricorrenti.salta(r, in: context)
+                    } label: { Text("Questo mese no").font(.subheadline.weight(.medium)).padding(.leading, 34).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                }
             }
             if !avvisiAperti, facoltativi > 0 {
                 Divider().padding(.leading, 34)

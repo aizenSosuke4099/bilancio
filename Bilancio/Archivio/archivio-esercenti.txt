@@ -12,6 +12,8 @@
 #   Categoria   quelle di tassonomia.md. "giroconto" e "investimento" al posto della categoria: sottocategoria vuota.
 #               "Altro" senza sottocategoria = l'esercente è riconosciuto ma la categoria no.
 #   | carta     (nei giroconti, al posto della sottocategoria) chi emette carte di credito: l'addebito è il saldo mensile di una carta.
+#   | pensione, pensione estera, gestione   (negli investimenti) lì c'è un prodotto solo: un fondo pensione italiano (deducibile), uno di un altro
+#               paese, una gestione patrimoniale. Lo strumento nasce da solo col primo versamento.
 #   | contenitore  (quinto campo) dietro lo stesso nome ci sono acquisti di ogni tipo (marketplace, portafogli, punti di pagamento):
 #               la correzione di un acquisto non vale per gli altri.
 #
@@ -753,7 +755,7 @@ ativa spa, autostrada torino ivrea | ATIVA | Trasporti | Pedaggi
 autostrada torino savona | Autostrada Torino-Savona | Trasporti | Pedaggi
 salt spa, autocamionale della cisa | SALT | Trasporti | Pedaggi
 autovie venete, autostrade alto adriatico | Autostrade Alto Adriatico | Trasporti | Pedaggi
-autostrada brescia verona vicenza padova, autostrada bs pd | Autostrada Brescia-Padova | Trasporti | Pedaggi
+autostrada brescia verona vicenza padova, autostrada bs pd, bspdv | Autostrada Brescia-Padova | Trasporti | Pedaggi
 concessioni autostradali venete, cav spa | CAV Concessioni Autostradali Venete | Trasporti | Pedaggi
 strada dei parchi | Strada dei Parchi | Trasporti | Pedaggi
 autostrada tirrenica | Autostrada Tirrenica | Trasporti | Pedaggi
@@ -3422,9 +3424,9 @@ scalable capital, scalable cap | Scalable Capital | investimento |
 etoro | eToro | investimento |
 xtb | XTB | investimento |
 interactive brokers, ibkr | Interactive Brokers | investimento |
-moneyfarm, mfm investment | Moneyfarm | investimento |
-euclidea sim | Euclidea | investimento |
-gimme5, acomea sgr | Gimme5 | investimento |
+moneyfarm, mfm investment | Moneyfarm | investimento | gestione
+euclidea sim | Euclidea | investimento | gestione
+gimme5, acomea sgr | Gimme5 | investimento | gestione
 fundstore, online sim | Online SIM | investimento |
 freedom24, freedom finance | Freedom24 | investimento |
 plus500 | Plus500 | investimento |
@@ -3435,26 +3437,29 @@ saxo bank, bgsaxo | Saxo | investimento |
 swissquote | Swissquote | investimento |
 lynx broker | LYNX | investimento |
 trading 212, trading212 | Trading 212 | investimento |
+robo portfolio, robo advisor | Robo-advisor | investimento | gestione
 webull | Webull | investimento |
 robinhood | Robinhood | investimento |
 lightyear financial, lightyear europe | Lightyear | investimento |
 smartbroker | Smartbroker | investimento |
 justtrade | justTRADE | investimento |
 bourse direct | Bourse Direct | investimento |
-finpension | finpension | investimento |
-viac vorsorge, ^viac | VIAC | investimento |
-frankly zkb | frankly | investimento |
-selma finance | Selma | investimento |
-true wealth | True Wealth | investimento |
-findependent | findependent | investimento |
-descartes finance | Descartes | investimento |
-nutmeg | Nutmeg | investimento |
-tinaba investimenti | Tinaba | investimento |
+finpension | finpension | investimento | pensione estera
+viac vorsorge, ^viac | VIAC | investimento | pensione estera
+frankly zkb | frankly | investimento | pensione estera
+selma finance | Selma | investimento | gestione
+true wealth | True Wealth | investimento | gestione
+findependent | findependent | investimento | gestione
+descartes finance | Descartes | investimento | gestione
+nutmeg | Nutmeg | investimento | gestione
+tinaba investimenti | Tinaba | investimento | gestione
 # fondi comuni e gestori
-amundi, secondapensione, seconda pensione | Amundi | investimento |
+amundi | Amundi | investimento |
+secondapensione, seconda pensione | SecondaPensione | investimento | pensione
 eurizon | Eurizon | investimento |
 anima sgr, anima investment | Anima | investimento |
-arca fondi, arca previdenza | Arca Fondi | investimento |
+arca fondi | Arca Fondi | investimento |
+arca previdenza | Arca Previdenza | investimento | pensione
 azimut capital, azimut sgr, azimut investments, ^azimut | Azimut | investimento |
 fideuram | Fideuram | investimento |
 mediolanum gestione fondi | Mediolanum Gestione Fondi | investimento |
@@ -3465,46 +3470,48 @@ vanguard | Vanguard | investimento |
 etica sgr | Etica SGR | investimento |
 buoni fruttiferi, buono fruttifero, cassa depositi e prestiti | Buoni fruttiferi postali | investimento |
 # fondi pensione negoziali (elenco 2026: edotto.com sui fondi idonei all'adesione automatica, più Perseo Sirio)
-fondo cometa | Cometa | investimento |
-fonchim | Fonchim | investimento |
-fondenergia | Fondenergia | investimento |
-fondosanita, fondo sanita | FondoSanità | investimento |
-solidarieta veneto | Solidarietà Veneto | investimento |
-previambiente | Previambiente | investimento |
-alifond | Alifond | investimento |
-laborfonds | Laborfonds | investimento |
-fopen | Fopen | investimento |
-pegaso fondo pensione, fondo pegaso | Pegaso | investimento |
-fondo telemaco, telemaco fondo pensione | Telemaco | investimento |
-fondo pensione arco | Arco | investimento |
-foncer | Foncer | investimento |
-fondapi | Fondapi | investimento |
-previmoda | Previmoda | investimento |
-fondo concreto, concreto fondo pensione | Concreto | investimento |
-fon te fondo pensione, fonte fondo pensione, fondo pensione fonte, fondo fon te, fondo fonte | Fon.Te. | investimento |
-fondo byblos, byblos fondo pensione, fondo pensione byblos | Byblos | investimento |
-fondo gomma plastica, gommaplastica | Fondo Gomma Plastica | investimento |
-fondoposte | Fondoposte | investimento |
-fondo espero, fondo scuola espero | Fondo Espero | investimento |
-astri fondo pensione, fondo astri | Astri | investimento |
-agrifondo | Agrifondo | investimento |
-fondaereo | Fondaereo | investimento |
-previdenza cooperativa | Previdenza Cooperativa | investimento |
-mediafond | Mediafond | investimento |
-prevaer | Prevaer | investimento |
-eurofer | Eurofer | investimento |
-fondo prevedi, prevedi fondo pensione | Prevedi | investimento |
-fondo priamo, priamo fondo pensione | Priamo | investimento |
-fondemain | Fondemain | investimento |
-perseo sirio | Perseo Sirio | investimento |
+fondo cometa | Cometa | investimento | pensione
+fonchim | Fonchim | investimento | pensione
+fondenergia | Fondenergia | investimento | pensione
+fondosanita, fondo sanita | FondoSanità | investimento | pensione
+solidarieta veneto | Solidarietà Veneto | investimento | pensione
+previambiente | Previambiente | investimento | pensione
+alifond | Alifond | investimento | pensione
+laborfonds | Laborfonds | investimento | pensione
+fopen | Fopen | investimento | pensione
+pegaso fondo pensione, fondo pegaso | Pegaso | investimento | pensione
+fondo telemaco, telemaco fondo pensione | Telemaco | investimento | pensione
+fondo pensione arco | Arco | investimento | pensione
+foncer | Foncer | investimento | pensione
+fondapi | Fondapi | investimento | pensione
+previmoda | Previmoda | investimento | pensione
+fondo concreto, concreto fondo pensione | Concreto | investimento | pensione
+fon te fondo pensione, fonte fondo pensione, fondo pensione fonte, fondo fon te, fondo fonte | Fon.Te. | investimento | pensione
+fondo byblos, byblos fondo pensione, fondo pensione byblos | Byblos | investimento | pensione
+fondo gomma plastica, gommaplastica | Fondo Gomma Plastica | investimento | pensione
+fondoposte | Fondoposte | investimento | pensione
+fondo espero, fondo scuola espero | Fondo Espero | investimento | pensione
+astri fondo pensione, fondo astri | Astri | investimento | pensione
+agrifondo | Agrifondo | investimento | pensione
+fondaereo | Fondaereo | investimento | pensione
+previdenza cooperativa | Previdenza Cooperativa | investimento | pensione
+mediafond | Mediafond | investimento | pensione
+prevaer | Prevaer | investimento | pensione
+eurofer | Eurofer | investimento | pensione
+fondo prevedi, prevedi fondo pensione | Prevedi | investimento | pensione
+fondo priamo, priamo fondo pensione | Priamo | investimento | pensione
+fondemain | Fondemain | investimento | pensione
+perseo sirio | Perseo Sirio | investimento | pensione
 # fondi pensione aperti e piani individuali
-previgen, generali global previdenza | Generali | investimento |
-allianz previdenza, insieme fondo pensione | Allianz | investimento |
-il mio domani fondo, intesa sanpaolo previdenza | Intesa Sanpaolo | investimento |
-unipolsai previdenza, unipol previdenza | Unipol | investimento |
-azimut previdenza, azimut sustainable future | Azimut | investimento |
-core pension | Core Pension | investimento |
-postaprevidenza, posta previdenza valore | Postaprevidenza Valore | investimento |
+previgen | Previgen | investimento | pensione
+generali global previdenza | Generali Global | investimento | pensione
+allianz previdenza, insieme fondo pensione | Allianz Previdenza | investimento | pensione
+il mio domani fondo, intesa sanpaolo previdenza | Il Mio Domani | investimento | pensione
+unipolsai previdenza, unipol previdenza | Unipol Previdenza | investimento | pensione
+azimut previdenza, azimut sustainable future | Azimut Previdenza | investimento | pensione
+core pension | Core Pension | investimento | pensione
+postaprevidenza, posta previdenza valore | Postaprevidenza Valore | investimento | pensione
+arti mestieri fondo pensione, arti e mestieri fondo pensione, fondo pensione arti mestieri, fondo pensione arti e mestieri | Arti & Mestieri | investimento | pensione
 # cripto
 coinbase | Coinbase | investimento |
 binance, bifinity | Binance | investimento |

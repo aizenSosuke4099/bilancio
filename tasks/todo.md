@@ -70,6 +70,12 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
   `Persistenza` prima di ogni passo.
 - Un doppio tocco arriva due volte: ogni «Salva» che aggiunge qualcosa usa `TastoSalva`.
 - Mentre l'utente è nella pagina della banca iOS può chiudere l'app: quello che serve al ritorno va salvato prima di uscire.
+- `NavigationLink { vista }` e `NavigationLink(value:)` nella stessa pila non vanno d'accordo: dentro una pagina aperta nel primo modo i secondi aprono la
+  loro sotto quella che si vede, e il tocco sembra non fare niente. Si usa sempre `Apri` (o un valore), tranne dove dentro non c'è altro da aprire.
+- «Apri con» compare solo se l'altra app condivide un file: se condivide i dati di un PDF serve l'estensione (`Condividi/`). L'estensione non può aprire
+  l'app: lascia un avviso. Ha un identificativo suo (`$(BILANCIO_ID).condividi`) e un profilo di firma suo, da rinnovare insieme.
+- Con l'Apple ID gratuito `xcodebuild` non crea i gruppi di app (il profilo ne ha un elenco vuoto): estensione e app si passano i file dal Portachiavi,
+  dove il profilo ammette qualunque gruppo. In `Bilancio.entitlements` il primo gruppo deve restare quello dell'app: ciò che si scrive va lì.
 - Con l'Apple ID gratuito: niente CloudKit, notifiche push, SiriKit, Associated Domains. App Intents e BGAppRefresh sì.
 - Non modificare `Bilancio-Info.plist` con PlistBuddy: toglie i commenti e riordina il file.
 
@@ -79,7 +85,13 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 - In Swift "\r\n" è un carattere solo, e una lettera può portarsi dietro migliaia di accenti: i limiti sui testi da fuori si contano in scalari.
 - Yahoo risponde 429 a un User-Agent completo da browser: se ne usa uno generico.
 
+- Trade Republic, collegata, manda solo importo, valuta e data (lo scrive Enable Banking): inutile cercare altri campi. Un'uscita di là può essere un
+  acquisto di titoli come un caffè: non si indovina, si aspetta il suo estratto.
+- Nel PDF di Trade Republic ogni riga della tabella è centrata sulla data, che sta su due o tre righe: `FileBroker` assegna le parole al centro più
+  vicino, e il saldo di ogni riga dice se torna.
+
 **Swift**
+- `\b` nelle espressioni regolari di Swift segue i confini di parola di Unicode: tra "PFM" e ":MCC" non c'è.
 - La versione installata è ottimizzata e libera un oggetto appena non serve più: `ObjectIdentifier` di un modello può tornare diverso, o uguale a
   quello di un altro. Le copie perdevano i legami, e solo lì: prima di installare va lanciata `OTTIMIZZA=1 strumenti/verifica.sh`.
 - `JSONSerialization.data` e Core Data lanciano eccezioni di Objective-C, che `try` non prende: i dati si controllano prima.
@@ -88,6 +100,7 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
   cambiato si compila per iPhone.
 
 **Mac**
+- Il JSON di `devicectl` (Xcode 27.3) ha in testa una nota che ripete i nomi dei campi: chi lo legge salta le chiavi che cominciano con "_".
 - Il progetto non deve stare in una cartella sincronizzata con iCloud: toglie i file dal disco.
 - Il simulatore è pesante e non applica la protezione dei file: si prova con `strumenti/verifica.sh` e `strumenti/fotografa.sh`.
 - Il rinnovo della firma ricompila i sorgenti salvati dall'ultima installazione, mai il progetto: potrebbe essere a metà di una modifica.

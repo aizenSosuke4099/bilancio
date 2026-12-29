@@ -8,6 +8,9 @@ struct RootView: View {
     @State private var percorso: [Destinazione] = []
     /// Vedi `Collegamento.perso`.
     @State private var loginPerso = false
+    /// Quello che si sta guardando, se è arrivato dal foglio di condivisione.
+    @State private var arrivo: URL?
+    @Environment(\.scenePhase) private var fase
     @Environment(\.modelContext) private var context
 
     var body: some View {
@@ -27,17 +30,15 @@ struct RootView: View {
         .environment(\.calendar, calendario)
         // "Apri con Bilancio" da File/Mail/banca: CSV o PDF dell'estratto conto, o lo scontrino digitale di un supermercato
         .onOpenURL { url in
-            if url.isFileURL {
-                Task {
-                    if let scontrino = await CodaScontrini.apri(url, in: context) { (scheda, percorso) = (0, [scontrino]) } else { fileDaImportare = FileDaImportare(url: url) }
-                }
-            } else if url.host() == "callback" {
+            if url.isFileURL { apri(url) } else if url.host() == "callback" {
                 // bilancio://callback?code=…: ritorno dal login della banca (lo raccoglie CollegaBancaView). Qualunque app può aprire
                 // bilancio://, anche scritto maiuscolo: si passa solo il callback, che poi viene controllato con lo state
                 if Collegamento.perso(url) { loginPerso = true } else { NotificationCenter.default.post(name: .ritornoBanca, object: url) }
             }
         }
-        .sheet(item: $fileDaImportare) { f in
+        // e quelli mandati con «Importa in Bilancio»: uno alla volta
+        .onChange(of: fase, initial: true) { if fase == .active { apriArrivi() } }
+        .sheet(item: $fileDaImportare, onDismiss: { apriArrivi() }) { f in
             NavigationStack { ImportaEstrattoView(fileURL: f.url) }
         }
         .alert("La banca non è collegata", isPresented: $loginPerso) {
@@ -51,6 +52,20 @@ struct RootView: View {
             if let d = Destinazione.daArgomento(in: context) { percorso = [d] }
         }
         #endif
+    }
+
+    private func apri(_ url: URL) {
+        Task {
+            if let scontrino = await CodaScontrini.apri(url, in: context) { (scheda, percorso) = (0, [scontrino]) } else { fileDaImportare = FileDaImportare(url: url) }
+        }
+    }
+
+    /// Chiuso il foglio, quel file è stato importato o lasciato perdere: si passa al prossimo.
+    private func apriArrivi() {
+        guard fileDaImportare == nil else { return }
+        if let a = arrivo { Arrivi.elimina(a) }
+        arrivo = Arrivi.prossimo()
+        if let a = arrivo { apri(a) }
     }
 }
 

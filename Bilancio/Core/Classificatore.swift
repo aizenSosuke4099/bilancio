@@ -43,6 +43,7 @@ final class Schedario {
     /// Una descrizione di ogni negozio già visto, per chiave, divisi per come cominciano: due nomi dello stesso negozio cominciano uguali.
     /// Si leggono solo quando ne arriva uno nuovo col nome lungo: tutti insieme, con qualche anno di movimenti, costano mezzo secondo.
     private var negozi: [String: [String: String]] = [:]
+    private var riconosciuti: [String: Movimento]?
 
     init(_ context: ModelContext) {
         self.context = context
@@ -85,6 +86,9 @@ final class Schedario {
         let certo = trovati.count == 1 && (trovati[0].conto.tipo == .carta || (sue.isSubset(of: trovati[0].parole) && Set(tutte).isDisjoint(with: ["credit", "credito"])))
         return (trovati.map(\.conto), certo)
     }
+
+    /// Il marchio è quello di un altro conto dell'app: con un broker, i soldi sono passati di là e non sono ancora investiti.
+    func èUnMioConto(_ m: ArchivioEsercenti.Voce, diversoDa mio: Conto?) -> Bool { nominabili.contains { $0.conto !== mio && $0.marchi.contains { $0.nome == m.nome } } }
 
     func haAltriConti(oltre mio: Conto?) -> Bool { nominabili.contains { $0.conto !== mio } }
 
@@ -134,6 +138,14 @@ final class Schedario {
         }
         guard simili.count == 1 else { negozi[inizio]![k] = descrizione; return (k, nome) }
         return (simili[0].chiave, simili[0].titolo.count > nome.count ? simili[0].titolo : nome)
+    }
+
+    /// Una spesa in quel negozio di cui la banca aveva detto il codice merceologico.
+    func giàRiconosciuto(_ chiave: String) -> Movimento? {
+        let mcc = FonteClassificazione.mcc.rawValue
+        let noti = riconosciuti ?? Dictionary(((try? context.fetch(FetchDescriptor<Movimento>(predicate: #Predicate { $0.fonteRaw == mcc && $0.chiave != "" }))) ?? []).filter { $0.tipo == .spesa }.map { ($0.chiave, $0) }, uniquingKeysWith: { a, _ in a })
+        riconosciuti = noti
+        return noti[chiave].flatMap { $0.esiste ? $0 : nil }
     }
 
     private func leggiCategorie() {
@@ -280,6 +292,10 @@ enum Classificatore {
     static func suggerisci(_ d: DatiMovimento, con s: Schedario, su mio: Conto? = nil) -> Suggerimento {
         let l = LetturaMovimento(d)
         let entra = d.importo > 0
+        // un broker che manda solo data e importo paga gli interessi il primo del mese. Che cosa sono gli altri movimenti lo dice il suo file (`FileBroker`)
+        if entra, d.muto, let mio, Portafoglio.èBroker(mio), let g = d.data, g.giorno == 1, d.importo < max(1, Contabilita.saldo(mio) * 0.005) {
+            return Suggerimento(tipo: .entrata, categoria: s.categoria("Interessi e dividendi"), sottocategoria: "Interessi", titolo: DatiIniziali.localizzato("Interessi"), fonte: .banca)
+        }
         // "RIMBORSO ZARA", "STORNO POS KROMAX": il negozio è quello dell'acquisto, e i soldi riducono quella spesa
         let senzaRimborso = entra ? Array(l.parole.drop { ["rimborso", "storno", "refund", "reso", "riaccredito", "annullamento"].contains($0) }) : l.parole
         let operazione = ArchivioEsercenti.operazione(codice: d.codiceOperazione, nome: l.parole, testo: l.testo, importo: d.importo, decisive: true)
@@ -287,7 +303,9 @@ enum Classificatore {
         let marchio = l.nomeProprio || operazione?.voce?.categoria == "Interessi e dividendi" ? nil
             : ArchivioEsercenti.marchio(nome: senzaRimborso.isEmpty ? l.parole : senzaRimborso, testo: l.base, bonifico: l.bonifico)
         let nome = marchio.flatMap { $0.nome.isEmpty ? nil : $0.nome } ?? l.nome
-        let (suaChiave, titolo) = nome.isEmpty ? (chiave(d.descrizione), d.descrizione.trimmingCharacters(in: .whitespaces))
+        // la banca non dice niente, o di un bonifico solo i suoi codici
+        let muto = l.bonifico ? String(localized: "Bonifico") : d.descrizione.contains(where: \.isLetter) ? d.descrizione.trimmingCharacters(in: .whitespaces) : entra ? String(localized: "Accredito") : String(localized: "Addebito")
+        let (suaChiave, titolo) = nome.isEmpty || (l.bonifico && marchio == nil && Rumore.soloServizio(l.parole)) ? (chiave(d.descrizione), muto)
             : marchio?.nome == nome || l.bonifico || l.app ? (chiave(nome), nome) : s.stessoNegozio(l, d.descrizione)
 
         func esito(_ tipo: TipoMovimento, _ categoria: String?, _ sotto: String, _ fonte: FonteClassificazione, titolo t: String? = nil) -> Suggerimento {
@@ -350,6 +368,7 @@ enum Classificatore {
             if let v = ArchivioEsercenti.operazione(codice: nil, nome: l.parole, testo: l.testo, importo: d.importo, decisive: false)?.voce, v.tipo == .entrata, v.categoria != nil, v.sottocategoria != "Rimborsi da negozi" { return esito(v, .banca) }
             if rimborso || l.app || ArchivioEsercenti.mestiere(nome: [], testo: l.testo) != nil { return esito(.entrata, "Rimborsi", "Rimborsi da persone", .banca) }
         }
+        if let m = marchio, m.tipo == .investimento, s.èUnMioConto(m, diversoDa: mio) { return esito(.giroconto, nil, "", .banca) }
         if entra, marchio?.sottocategoria == "Usato" { return esito(.entrata, "Altre entrate", "Vendite", .archivio) }
         if entra, marchio?.categoria == "Tasse e imposte" { return esito(.entrata, "Rimborsi", "Rimborsi fiscali", .archivio) }
         if let v = marchio, vale(v), v.categoria != "Altro" || !v.sottocategoria.isEmpty {
@@ -373,6 +392,9 @@ enum Classificatore {
         if let o = ArchivioEsercenti.operazione(codice: d.codiceOperazione, nome: l.parole, testo: l.testo, importo: d.importo, decisive: false), let v = o.voce,
            v.categoria != nil || v.tipo == .investimento || (v.tipo == .giroconto && (!o.verifica || trovato(o))) { return esito(v, .banca) }
         if marchio?.categoria == "Altro" { return esito(.spesa, "Altro", "", .archivio) }   // esercente noto, categoria no (rate, prestiti)
+        if !entra, !l.bonifico, !l.app, let gemello = s.giàRiconosciuto(suaChiave) {   // un'altra banca di quel negozio dava il codice merceologico
+            return Suggerimento(tipo: .spesa, categoria: gemello.categoria, sottocategoria: gemello.sottocategoria, titolo: titolo, chiave: suaChiave, fonte: .mcc)
+        }
         return entra && mio?.tipo != .carta ? esito(.entrata, "Altre entrate", "", .segno) : esito(.spesa, "Altro", "", .segno)
     }
 
@@ -387,6 +409,37 @@ enum Classificatore {
         m.chiave = r.chiave
         m.fonte = r.fonte
         return r
+    }
+
+    /// I movimenti che nessuno aveva riconosciuto, riletti quando l'app ne sa di più: c'è un conto nuovo (il pagamento «presso» quella banca era una
+    /// ricarica), o una versione nuova con archivi più completi. Ciò che era riconosciuto, corretto o già collegato ad altro resta com'è.
+    @discardableResult
+    static func rileggiIncerti(in context: ModelContext, versione: String = Bundle.main.infoDictionary?["BilancioCommit"] as? String ?? "") -> Int {
+        let conti = ((try? context.fetch(FetchDescriptor<Conto>())) ?? []).filter { !$0.archiviato }.map { [$0.nome, $0.istituto, $0.iban ?? "", $0.tipoRaw].joined(separator: "|") }.sorted()
+        let firma = ParserEstratto.impronta(([versione] + conti).joined(separator: "\n")), segno = FonteClassificazione.segno.rawValue
+        guard firma != UserDefaults.standard.string(forKey: "rilettura.firma") else { return 0 }
+        let incerti = ((try? context.fetch(FetchDescriptor<Movimento>(predicate: #Predicate { $0.fonteRaw == segno && $0.idEsterno != nil && $0.coppia == "" }, sortBy: [SortDescriptor(\.data)]))) ?? [])
+            .filter { $0.daRiconoscere && $0.scontrino == nil && $0.rimborsoDi == nil && $0.rimborsi.isEmpty && $0.quotaAltri == nil && $0.voceFiscale.isEmpty }
+        var s = Schedario(context), cambiati = 0
+        // al secondo giro i negozi che al primo ha riconosciuto un'altra banca
+        for giro in 1...2 {
+            if giro == 2 { s = Schedario(context) }
+            for m in incerti where m.coppia.isEmpty && m.daRiconoscere {   // può averlo appena preso l'altra metà
+                let prima = [m.tipoRaw, m.titolo, m.categoria?.nome ?? "", m.sottocategoria]
+                Abbinamento.cercaMeta(di: m, riclassifica(m, con: s), con: s, in: context)
+                if prima != [m.tipoRaw, m.titolo, m.categoria?.nome ?? "", m.sottocategoria] { cambiati += 1 }
+            }
+        }
+        // il broker a cui andavano quei soldi adesso è un conto dell'app: non sono investiti finché lui non dice che cosa ha comprato
+        let investimento = TipoMovimento.investimento.rawValue, archivio = FonteClassificazione.archivio.rawValue
+        for m in (try? context.fetch(FetchDescriptor<Movimento>(predicate: #Predicate { $0.tipoRaw == investimento && $0.fonteRaw == archivio && $0.idEsterno != nil && $0.coppia == "" }, sortBy: [SortDescriptor(\.data)]))) ?? []
+        where suggerisci(DatiMovimento(m), con: s, su: m.conto).tipo == .giroconto {
+            for op in Array(m.operazioni) { context.delete(op) }
+            Abbinamento.cercaMeta(di: m, riclassifica(m, con: s), con: s, in: context)
+            cambiati += 1
+        }
+        UserDefaults.standard.set(firma, forKey: "rilettura.firma")
+        return cambiati
     }
 
     /// La prima versione dell'app salvava il testo della banca, un nome grezzo ("Bar Centrale Lodi") e regole legate alle prime parole di quel testo:
@@ -502,6 +555,7 @@ extension Classificatore {
             ("Da Michele Napoli", -1, "Da Michele"),
             // marchi: attaccati, spezzati, tagliati, cortissimi
             ("JUSTEATITALY", -1, "Just Eat"), ("RICARICA TRAMITE INTERNET:VODAFONECARD", -1, "Vodafone"), ("AUTO GRILL 7714 PIACENZA", -1, "Autogrill"), ("CENTRO MEDICO SANTAGOSTIN", -1, "Santagostino"), ("ENI08214 BOLOGNA", -1, "Eni"), ("BNZ-ENI 03714REGGIO EMILIA", -1, "Eni"), ("ENILIVE STATION 5521", -1, "Eni"),
+            ("RYANAIR11 111ABCDE DUBLIN", -1, "Ryanair"), ("EASYJETAB ABCDEFG", -1, "easyJet"), ("PAYMOB-*KROMAX MILANO", -1, "Kromax"),
             ("MD SPA PV 381 SALERNO IT", -1, "MD"), ("MD MOTO DI DONATI", -1, "MD Moto"), ("TIM'S BURGER BOLOGNA", -1, "Tims Burger"), ("CERVECERIA ALHAMBRA GRANADA", -1, "Cerveceria Alhambra"), ("PIADINERIA DA GINO", -1, "Piadineria da Gino"),
         ]
         for (d, v, atteso) in nomi { precondition(leggi(d, v).titolo == atteso, "\(d): «\(leggi(d, v).titolo)» invece di «\(atteso)»") }
@@ -589,14 +643,51 @@ extension Classificatore {
         precondition(sono(leggi("INTERESSI", su: carta), .spesa, "Commissioni bancarie", "Interessi passivi") && sono(leggi("COMMISSIONE PRELIEVO CONTANTE", su: carta), .spesa, "Commissioni bancarie", "Commissioni"))
         precondition(sono(leggi("QUOTA ASSOCIATIVA", su: carta), .spesa, "Commissioni bancarie", "Canone") && sono(leggi("Shop with Points", 15, su: carta), .entrata, "Altre entrate", "Cashback e premi"))
         precondition(sono(leggi("IMPOSTA DI BOLLO", su: carta), .spesa, "Tasse e imposte", "Bolli") && leggi("PAGAMENTO", 200, su: carta).tipo == .giroconto && leggi("ADDEBITO IN C/C SALVO BUON FINE", 200, su: carta).tipo == .giroconto)
+        for pagamento in ["ADDEBITO DIRETTO", "SEPA DIRECT DEBIT OUT"] { precondition(leggi(pagamento, 200, su: carta).tipo == .giroconto, pagamento) }
         // dietro un marketplace c'è di tutto: la correzione di un movimento non vale per gli altri
         let m = b.arriva(BancoDiProva.giorno(2027, 1, 4), -20, "AMAZON.IT LUXEMBOURG", carta, origine: .estratto)
         precondition(correzioneSoloQui(m) && !correzioneSoloQui(b.arriva(BancoDiProva.giorno(2027, 1, 5), -20, "ESSELUNGA MILANO", carta, origine: .estratto)))
         autoverificaVecchi()
+        autoverificaIncerti()
         print("Classificatore.autoverifica OK")
     }
 
     /// Un database della prima versione: categorie senza chiave, movimenti col solo testo della banca, regole legate alle prime parole.
+    /// Testi di banche vere, con nomi e numeri inventati; poi un conto collegato dopo, che spiega le ricariche fatte prima.
+    private static func autoverificaIncerti() {
+        func g(_ d: Int) -> Date { BancoDiProva.giorno(2027, 1, d) }
+        let b = BancoDiProva(), corrente = b.conto("Banca Blu")
+        corrente.intestatario = "ROSSI MARIO"
+        for (testo, importo, titolo, tipo, categoria) in [
+            ("ADDEBITO DIRETTO SDD - SDD CORE: 5AB12345C6DEF PayPal Europe S.a.r.l. et Cie S.C.A", -18.4, "PayPal", TipoMovimento.spesa, "Acquisti vari"),
+            ("BON.DA PayPal Europe S.a.r.l. et Cie S.C.A YY W1234567890123/PAYPAL NR. BONIFICO SEPA: AB0C12345678 RIF. BANCA ORDINANTE: YYW1234567890123 E", 21.6, "Paypal", .entrata, "Altre entrate"),
+            ("BONIFICO ISTANTANEO DA VOI DISPOSTO 3527010412345678 02INTER20270104HSRT1234567890 012345678901234567891199999IT Bonifico da Voi disposto a", -50, "Bonifico", .spesa, "Altro"),
+            ("DISPOSIZIONE DI BONIFICO 3527010412345678 NOTPROVIDED BY01234567890123S1234567RIW Bonifico da Voi disposto a favore di: Mario Rossi Mas", -40, "Mario Rossi", .giroconto, ""),
+            ("INT. E COMP. - COMPETENZE", -4.2, "Commissioni bancarie", .spesa, "Commissioni bancarie"), ("Cash at Via Roma 8", -300, "Prelievo di contanti", .giroconto, ""),
+            ("PAGAMENTO CON CARTA - CARTA*1234 MC DEBIT-10:30-ZELTRA BOR GOMANERO ITA", -4, "Zeltra", .spesa, "Altro"), ("", 5, "Accredito", .entrata, "Altre entrate"),
+            ("PAGAMENTO TRAMITE POS KROMAX VIALE ROMA 1 20/02-17:22 - Carta n.5300 XXXX XXXX XX12ABI : 01234 COD.1234567/000012   PFM:MCC:<5499>", -6.1, "Kromax", .spesa, "Spesa alimentare")
+        ] {
+            let r = suggerisci(DatiMovimento(descrizione: testo, importo: importo, mcc: DatiMovimento.mcc(in: testo)), con: Schedario(b.ctx), su: corrente)
+            precondition(r.titolo == titolo && r.tipo == tipo && (categoria.isEmpty ? r.categoria == nil : DatiIniziali.è(r.categoria, categoria)), "\(testo): \(r.titolo) \(r.tipo) \(r.categoria?.nome ?? "—")")
+        }
+
+        // «presso Revolut» è un negozio finché Revolut non è un conto dell'utente
+        let pagata = b.arriva(g(13), -20, "PAGAMENTO POS EFFETTUATO IL 13/01/2027 ALLE ORE 21:00 MEDIANTE LA CARTA 5300 XXXX XXXX XX12 PRESSO Revolut**1234", corrente)
+        let sua = b.arriva(g(14), -21, "PAGAMENTO POS EFFETTUATO IL 14/01/2027 ALLE ORE 21:00 MEDIANTE LA CARTA 5300 XXXX XXXX XX12 PRESSO Revolut**1234", corrente)
+        (sua.categoria, sua.fonte) = (self.categoria(nome: "Regali", in: b.ctx), .utente)
+        let muta = b.arriva(g(15), -6.1, "PAGAMENTO CON CARTA - CARTA*1234 MC DEBIT-10:30-KROMAX MILANO ITA", corrente)
+        rileggiIncerti(in: b.ctx, versione: "1")
+        precondition(pagata.tipo == .spesa && muta.daRiconoscere, b.elenco)
+        let revolut = b.conto("Revolut", istituto: "Revolut"), arrivata = b.arriva(g(13), 20, "Apple Pay Top-Up by *4471", revolut, codice: "TOPUP")
+        let detta = b.arriva(g(16), -7, "PAGAMENTO TRAMITE POS KROMAX VIALE ROMA 1 16/01-17:22 - Carta n.5300 XXXX XXXX XX12ABI : 01234 COD.1234567/000012   PFM:MCC:<5499>", revolut)
+        try! b.ctx.save()
+        rileggiIncerti(in: b.ctx, versione: "1")
+        precondition(pagata.tipo == .giroconto && !pagata.coppia.isEmpty && pagata.coppia == arrivata.coppia && sua.tipo == .spesa && b.totali.spese.centesimi == 34.1, b.elenco)
+        precondition(DatiIniziali.è(detta.categoria, "Spesa alimentare") && muta.categoria === detta.categoria, b.elenco)
+        precondition(rileggiIncerti(in: b.ctx, versione: "1") == 0)
+        UserDefaults.standard.removeObject(forKey: "rilettura.firma")
+    }
+
     private static func autoverificaVecchi() {
         let b = BancoDiProva(), conto = b.conto("Corrente"), nate = ["Acquisti vari", "Animali domestici"]
         for c in try! b.ctx.fetch(FetchDescriptor<Categoria>()) { if nate.contains(c.chiave) { b.ctx.delete(c) } else { c.chiave = "" } }

@@ -155,6 +155,8 @@ import SwiftData
     }
     /// Nessuno l'ha riconosciuto: la categoria viene solo dal segno. Conta già nei totali, ma conviene guardarlo.
     var daRiconoscere: Bool { fonte == .segno && (tipo == .spesa || tipo == .entrata) }
+    /// La banca ne manda solo data e importo (Trade Republic).
+    var muto: Bool { idEsterno?.hasPrefix("eb:") == true && !descrizioneOriginale.contains(where: \.isLetter) && codiceOperazione == nil }
     /// Quanto pesa nei totali: di una spesa divisa conta solo la parte propria.
     var impatto: Double { importo + max(quotaAltri ?? 0, rimborsato) }
 }
@@ -316,6 +318,8 @@ import SwiftData
     var ignorata: Bool = false
     /// L'importo cambia ogni volta (bollette): `importo` è quello tipico.
     var importoVariabile: Bool = false
+    /// Primo giorno dell'ultimo mese in cui l'utente ha detto che non c'era niente da pagare: si aspetta quello dopo.
+    var saltata: Date?
     /// Giorno dell'ultimo rincaro già notificato: qui e non in UserDefaults, che si legge anche a telefono bloccato.
     var rincaroNotificato: Date?
     /// `Classificatore.chiave` dell'esercente: i movimenti con la stessa chiave le appartengono.

@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UIKit
 import AuthenticationServices
+import SafariServices
 import UniformTypeIdentifiers
 
 /// Banche collegate con Enable Banking: collegamenti, stato di ogni conto, chiave.
@@ -267,6 +268,8 @@ fileprivate struct CollegaBancaView: View {
     @State private var errore: String?
     @State private var scelte: [String: Collegamento.Scelta] = [:]
     @State private var autenticazione = AutenticazioneWeb()
+    /// Login lasciato a metà: chi ha un altro browser predefinito può non riuscire ad aprire l'app della banca.
+    @State private var aMetà: EnableBanking.ASPSP?
 
     var body: some View {
         NavigationStack {
@@ -285,6 +288,10 @@ fileprivate struct CollegaBancaView: View {
             .alert("Collegamento non riuscito", isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })) {
                 Button("OK") { fase = .scelta }
             } message: { Text(errore ?? "") }
+            .alert("La banca ti ha detto di scaricare la sua app?", isPresented: Binding(get: { aMetà != nil }, set: { if !$0 { aMetà = nil } }), presenting: aMetà) { b in
+                Button("Riprova con Safari") { Task { await avvia(b, storico: rinnovata == nil, conSafari: true) } }
+                Button("No", role: .cancel) { chiudi() }
+            } message: { _ in Text("Il browser predefinito dell'iPhone, per esempio Chrome, a volte non riesce ad aprirla. Safari sì.") }
         }
         .interactiveDismissDisabled()
         .task { await caricaBanche() }
@@ -365,14 +372,14 @@ fileprivate struct CollegaBancaView: View {
     }
 
     /// `storico`: anche i movimenti più vecchi di 90 giorni.
-    private func avvia(_ banca: EnableBanking.ASPSP, storico: Bool) async {
+    private func avvia(_ banca: EnableBanking.ASPSP, storico: Bool, conSafari: Bool = false) async {
         fase = .attesa(String(localized: "Apro la pagina di \(banca.name)…"))
         let richiesta = Date().addingTimeInterval(Collegamento.durata(banca)), stato = UUID().uuidString
         do {
             let url = try await EnableBanking.avviaAutorizzazione(banca: banca, validoFino: richiesta, storico: storico, state: stato)
-            switch Collegamento.leggi(try await autenticazione.avvia(url: url, stato: stato), stato: stato, storico: storico) {
+            switch Collegamento.leggi(try await autenticazione.avvia(url: url, stato: stato, conSafari: conSafari), stato: stato, storico: storico) {
             case .annullato: chiudi()
-            case .senzaStorico: await avvia(banca, storico: false)
+            case .senzaStorico: await avvia(banca, storico: false, conSafari: conSafari)
             case .rifiutato(let codice): errore = String(localized: "La banca non ha dato il consenso (\(codice)).")
             case .nonValido: errore = String(localized: "La risposta della banca non è valida. Riprova.")
             case .codice(let codice):
@@ -389,7 +396,7 @@ fileprivate struct CollegaBancaView: View {
                 if proposta.certa { salva(arrivo) } else { fase = .abbinamento(arrivo) }
             }
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
-            chiudi()
+            if conSafari { chiudi() } else { aMetà = banca }
         } catch {
             errore = error.localizedDescription
         }
@@ -428,18 +435,29 @@ private struct LogoBanca: View {
 
 // MARK: - Login di sistema
 
-fileprivate final class AutenticazioneWeb: NSObject, ASWebAuthenticationPresentationContextProviding {
+fileprivate final class AutenticazioneWeb: NSObject, ASWebAuthenticationPresentationContextProviding, SFSafariViewControllerDelegate {
     private var sessione: ASWebAuthenticationSession?
+    private weak var safari: SFSafariViewController?
     private var continuazione: CheckedContinuation<URL, Error>?
     private var statoAtteso: String?
 
     /// La pagina della banca nel browser di sistema, che passa bene alle app delle banche. Si chiude da sola quando la pagina ponte
     /// (`EnableBanking.indirizzoRitorno`) apre bilancio://callback.
-    func avvia(url: URL, stato: String) async throws -> URL {
+    /// `conSafari`: il login di sistema usa il browser predefinito, e Chrome non passa all'app della banca (Trade Republic) il collegamento che la apre.
+    func avvia(url: URL, stato: String, conSafari: Bool) async throws -> URL {
         try await withCheckedThrowingContinuation { c in
             continuazione = c
             statoAtteso = stato
             Collegamento.login = stato
+            if conSafari {
+                let pagina = SFSafariViewController(url: url)
+                pagina.delegate = self
+                safari = pagina
+                var sopra = presentazione.rootViewController
+                while let p = sopra?.presentedViewController, !p.isBeingDismissed { sopra = p }
+                guard let sopra else { return chiudi(nil, nil) }
+                return sopra.present(pagina, animated: true)
+            }
             let s = ASWebAuthenticationSession(url: url, callback: .customScheme("bilancio")) { [weak self] ritorno, errore in
                 self?.chiudi(ritorno, errore)
             }
@@ -459,8 +477,11 @@ fileprivate final class AutenticazioneWeb: NSObject, ASWebAuthenticationPresenta
         s?.cancel()
     }
 
+    func safariViewControllerDidFinish(_ controller: SFSafariViewController) { chiudi(nil, nil) }
+
     /// Una sola risposta per login, da qualunque parte arrivi.
     private func chiudi(_ url: URL?, _ errore: Error?) {
+        safari?.dismiss(animated: true)
         guard let c = continuazione else { return }
         continuazione = nil
         sessione = nil
@@ -468,7 +489,9 @@ fileprivate final class AutenticazioneWeb: NSObject, ASWebAuthenticationPresenta
         if let url { c.resume(returning: url) } else { c.resume(throwing: errore ?? ASWebAuthenticationSessionError(.canceledLogin)) }
     }
 
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { presentazione }
+
+    private var presentazione: UIWindow {
         // il login parte da un tocco dell'utente: una scena attiva c'è sempre
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
         return scene.keyWindow ?? scene.windows.first ?? UIWindow(windowScene: scene)

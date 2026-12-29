@@ -68,19 +68,23 @@ enum Ricorrenti {
         let coperture = Contabilita.coperture(in: context, oggi: oggi)
         var usate: Set<PersistentIdentifier> = []
 
-        let trovate = serie(in: movimenti).map { s in
-            let prossimo = s.prossimo
+        let tutte = serie(in: movimenti), inSerie = Set(tutte.flatMap(\.movimenti).map(\.persistentModelID))
+        let trovate = tutte.map { trovata in
             // la carta da estratto resta indietro: un pagamento che non si può ancora vedere non è un pagamento saltato
-            let visto = max(s.ultimo.conto.flatMap { coperture[$0.persistentModelID]?.al } ?? oggi, oggi.aggiungendo(giorni: -60))
-            let viva = min(visto, oggi) <= prossimo.data.aggiungendo(giorni: max(20, tolleranza(s.ogniMesi)))
+            let visto = min(oggi, max(trovata.ultimo.conto.flatMap { coperture[$0.persistentModelID]?.al } ?? oggi, oggi.aggiungendo(giorni: -60)))
+            let s = attesa(trovata, saltata: nil, visto: visto).viva ? trovata : ripresa(trovata, tra: movimenti, esclusi: inSerie)
+            let viva = attesa(s, saltata: nil, visto: visto).viva
             // prima le serie vive, così una ripresa dopo una pausa ritrova la sua ricorrenza; poi quelle che ne hanno già una, così una
             // nuova dello stesso esercente non gliela prende
-            return (serie: s, prossimo: prossimo, viva: viva, posto: (viva ? 1000 : 0) + s.movimenti.filter { $0.ricorrenza != nil }.count)
+            return (serie: s, visto: visto, posto: (viva ? 1000 : 0) + s.movimenti.filter { $0.ricorrenza != nil }.count)
         }
-        for (serie, prossimo, viva, _) in trovate.sorted(by: { $0.posto > $1.posto }) {
-            guard let r = trova(serie, tra: esistenti.filter { !usate.contains($0.persistentModelID) }) ?? (viva ? nuova(serie, in: context) : nil) else { continue }
+        for (serie, visto, _) in trovate.sorted(by: { $0.posto > $1.posto }) {
+            // per una che non c'era ancora non si concede un mese vuoto: forse era già finita
+            let recente = visto <= serie.prossimo.data.aggiungendo(giorni: max(20, tolleranza(serie.ogniMesi)))
+            guard let r = trova(serie, tra: esistenti.filter { !usate.contains($0.persistentModelID) }) ?? (recente ? nuova(serie, in: context) : nil) else { continue }
             usate.insert(r.persistentModelID)
             if r.ignorata { continue }
+            let prossimo = attesa(serie, saltata: r.saltata, visto: visto), viva = prossimo.viva
             let nuovoPagamento = serie.ultimo.ricorrenza !== r
             r.aggiorna(\.chiave, a: serie.ultimo.chiave)
             for m in serie.movimenti where m.ricorrenza !== r { m.ricorrenza = r }
@@ -110,6 +114,32 @@ enum Ricorrenti {
             if giorniDa(r.movimenti.map(\.data).max() ?? .distantPast, a: oggi) > Double(max(r.ogniMesi, 1)) * 30.4 + 80 { r.attiva = false }
         }
         try? context.save()
+    }
+
+    /// Quando si aspetta il prossimo pagamento, e se la serie è ancora viva. Un mese può saltare, perché l'ha detto l'utente o perché sono passati venti
+    /// giorni e non si è visto: si aspetta quello dopo, e se manca anche lui è finita.
+    private static func attesa(_ s: Serie, saltata: Date?, visto: Date) -> (data: Date, giorno: Int, viva: Bool) {
+        let p = s.prossimo, limite = p.data.aggiungendo(giorni: max(20, tolleranza(s.ogniMesi))), detto = saltata.map { $0 >= p.data.inizioMese } ?? false
+        guard detto || (s.ogniMesi == 1 && visto > limite) else { return (p.data, p.giorno, visto <= limite) }
+        let dopo = data(p.giorno, delMese: p.data.inizioMese.aggiungendo(mesi: s.ogniMesi))
+        return (dopo, p.giorno, visto <= dopo.aggiungendo(giorni: tolleranza(s.ogniMesi)))
+    }
+
+    /// Un contratto finito che riparte: un pagamento solo non fa ancora una serie, ma con lo stesso nome e lo stesso importo è lui.
+    private static func ripresa(_ s: Serie, tra movimenti: [Movimento], esclusi: Set<PersistentIdentifier>) -> Serie {
+        let ultimo = s.ultimo, chiave = ultimo.chiave, importo = s.importo
+        guard let m = movimenti.last(where: { $0.chiave == chiave && $0.data > ultimo.data.aggiungendo(giorni: 35) && $0.tipo == ultimo.tipo && !esclusi.contains($0.persistentModelID)
+            && ($0.importo > 0) == (ultimo.importo > 0) && abs(Abbinamento.nelConto($0) - importo) <= abs(importo) * (s.variabile ? 0.35 : 0.05) }) else { return s }
+        return Serie(movimenti: s.movimenti + [m], ogniMesi: s.ogniMesi, variabile: s.variabile)
+    }
+
+    /// «Questo mese no»: non manca, si aspetta il prossimo. Se era già il secondo di fila, è finito.
+    static func salta(_ r: Ricorrenza, in context: ModelContext, oggi: Date = Date()) {
+        let prevista = prossimaData(r, oggi: oggi), ultimo = r.movimenti.map(\.data).max()
+        r.saltata = prevista.inizioMese
+        r.ultimaGenerazione = prevista.inizioMese
+        if let ultimo, giorniDa(ultimo, a: prevista) > Double(max(r.ogniMesi, 1)) * 30.44 * 1.5 { r.attiva = false }
+        aggiorna(in: context, oggi: oggi)
     }
 
     /// La ricorrenza già salvata di una serie: quella che ha già i suoi pagamenti, altrimenti quella dello stesso esercente con un
@@ -403,7 +433,7 @@ enum Ricorrenti {
         guard r.ultimaGenerazione != nil, prevista.aggiungendo(giorni: pazienza) <= min(visto, oggi), giorniDa(prevista, a: oggi) < 45 else { return nil }
         return Avviso(id: "mancante-\(r.chiave.isEmpty ? r.nome : r.chiave)-\(prevista.breve)", gravita: .daGuardare, icona: "calendar.badge.exclamationmark",
                       testo: r.importo > 0 ? String(localized: "Manca un'entrata: \(r.nome), attesa \(prevista.giornoEsteso).") : String(localized: "Manca un pagamento: \(r.nome), atteso \(prevista.giornoEsteso)."),
-                      destinazione: .ricorrenza(r.persistentModelID))
+                      destinazione: .ricorrenza(r.persistentModelID), saltabile: r.persistentModelID)
     }
 
     /// Stesso esercente, stesso importo, stesso giorno, su un conto collegato. Sotto i 5 € sono due biglietti o due caffè.
@@ -608,7 +638,19 @@ extension Ricorrenti {
         musica.aggiorna(g(2027, 1, 9))
         precondition(musica.ricorrenze.map(\.attiva) == [true], "se arriva un altro pagamento non era stata disdetta")
         musica.aggiorna(g(2027, 3, 1))
-        precondition(!musica.ricorrenze[0].attiva, "non arriva più: in pausa da sola")
+        precondition(musica.ricorrenze[0].attiva && musica.attesi(fino: g(2027, 3, 31), oggi: g(2027, 3, 1)) == "Musica 8/3", "un mese può saltare: si aspetta quello dopo")
+        musica.aggiorna(g(2027, 3, 17))
+        precondition(!musica.ricorrenze[0].attiva, "due mesi di fila: è finita")
+        musica.paga("Musica", -10.99, [g(2027, 6, 8)], "Abbonamenti")
+        musica.aggiorna(g(2027, 6, 9))
+        precondition(musica.ricorrenze.map(\.attiva) == [true] && musica.ricorrenze[0].movimenti.count == 7 && musica.attesi(fino: g(2027, 7, 31), oggi: g(2027, 6, 9)) == "Musica 8/7", "riparte: è lei, dal primo pagamento")
+        // detto dall'utente: il mese sparisce, il prossimo si aspetta; detto due volte di fila è finito
+        precondition(avvisi(in: musica.ctx, oggi: g(2027, 7, 15)).contains { $0.saltabile == musica.ricorrenze[0].persistentModelID })
+        salta(musica.ricorrenze[0], in: musica.ctx, oggi: g(2027, 7, 15))
+        precondition(musica.ricorrenze[0].attiva && avvisi(in: musica.ctx, oggi: g(2027, 7, 15)).isEmpty && musica.attesi(fino: g(2027, 8, 31), oggi: g(2027, 7, 15)) == "Musica 8/8", "\(musica.attesi(fino: g(2027, 8, 31), oggi: g(2027, 7, 15)))")
+        precondition(avvisi(in: musica.ctx, oggi: g(2027, 8, 14)).count == 1, "il mese dopo si ripresenta")
+        salta(musica.ricorrenze[0], in: musica.ctx, oggi: g(2027, 8, 14))
+        precondition(!musica.ricorrenze[0].attiva && avvisi(in: musica.ctx, oggi: g(2027, 8, 14)).isEmpty, "due di fila")
         elimina(musica.ricorrenze[0], in: musica.ctx)
         musica.paga("Musica", -16.95, B.ogniMese(dal: g(2026, 11, 20), 4), "Abbonamenti")
         musica.aggiorna(marzo)

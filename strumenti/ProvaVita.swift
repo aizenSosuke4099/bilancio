@@ -534,6 +534,8 @@ private final class Vita {
         for f in c.pagamenti_fissi where f.stato != "può esserci" {
             let suoi = attive.indices.filter { !insiemi[$0].isDisjoint(with: f.fatti) }.map { attive[$0] }
             if f.stato != "deve esserci" {
+                // un mese può saltare: finito lo è dopo due, e fino ad allora può restare nell'elenco
+                let suoi = suoi.filter { r in Abbinamento.giorni(da: r.movimenti.map(\.data).max() ?? .distantPast, a: Date()) > max(r.ogniMesi, 1) * 31 * 2 + 8 }
                 conta("pagamenti finiti tolti", suoi.isEmpty)
                 if !suoi.isEmpty { nota("pagamento fisso finito e ancora nell'elenco: \(f.nome)") }
                 continue

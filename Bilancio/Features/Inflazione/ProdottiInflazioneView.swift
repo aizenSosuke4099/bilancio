@@ -45,7 +45,7 @@ struct CarrelloView: View {
     }
 
     private func riga(_ s: StoriaPrezzi, dettaglio: String, valore: String, nota: String? = nil) -> some View {
-        NavigationLink { DettaglioProdottoInflazione(storia: s) } label: {
+        Apri { DettaglioProdottoInflazione(storia: s) } label: {
             RigaInflazione(categoria: categorie.first { $0.persistentModelID == s.categoria }, nome: s.nome, dettaglio: dettaglio, valore: valore, nota: nota)
         }
     }
@@ -119,7 +119,7 @@ struct DettaglioProdottoInflazione: View {
             .contentMargins(.top, 0, for: .scrollContent)
             .navigationTitle(storia?.nome ?? nome)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { NavigationLink { ModificaProdottoView(id: prodotto) } label: { Text("Modifica") } }
+            .toolbar { Apri { ModificaProdottoView(id: prodotto) } label: { Text("Modifica") } }
             // tutta la storia, non solo l'ultimo anno; e di nuovo dopo una modifica
             .task {
                 storia = CalcoloInflazione.storia(di: prodotto, in: context)
@@ -158,7 +158,7 @@ struct DettaglioProdottoInflazione: View {
         }
         Section {
             ForEach(storia.acquisti.reversed()) { a in
-                NavigationLink { ScontrinoSalvato(id: a.scontrino) } label: {
+                Apri { ScontrinoSalvato(id: a.scontrino) } label: {
                     RigaInflazione(nome: a.data.formatted(Date.stile.day().month(.abbreviated).year()), dettaglio: [a.negozio, a.escluso?.spiegazione].compactMap { $0 }.joined(separator: ". "),
                                    valore: a.confezione.valuta(a.valuta) + (storia.sfuso ? "/\(storia.unita)" : ""), nota: storia.sfuso ? "\(a.quantita.quote) \(storia.unita)" : (a.quantita == 1 ? nil : "× \(a.quantita.quote)"))
                 }
@@ -205,7 +205,7 @@ struct DettaglioProdottoInflazione: View {
             .accessibilityLabel("Prezzi nel tempo")
             .accessibilityValue(validi.suffix(12).map { "\($0.data.breve), \($0.negozio), \(storia.mostra($0.prezzo))" }.joined(separator: "; "))
             if let scelto {
-                NavigationLink { ScontrinoSalvato(id: scelto.scontrino) } label: {
+                Apri { ScontrinoSalvato(id: scelto.scontrino) } label: {
                     LabeledContent("\(scelto.data.breve), \(scelto.negozio)", value: storia.mostra(scelto.prezzo)).font(.subheadline)
                 }
             }

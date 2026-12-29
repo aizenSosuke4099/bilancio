@@ -64,11 +64,11 @@ struct ValutaView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            if !conti.isEmpty { Section("Conti") { ForEach(conti) { c in NavigationLink { ContoView(conto: c) } label: { RigaConto(conto: c) } } } }
+            if !conti.isEmpty { Section("Conti") { ForEach(conti) { c in NavigationLink(value: Destinazione.conto(c.persistentModelID)) { RigaConto(conto: c) } } } }
             if !strumenti.isEmpty {
                 Section("Investimenti") {
                     ForEach(strumenti, id: \.strumento.persistentModelID) { s in
-                        NavigationLink { DettaglioStrumentoView(strumento: s.strumento) } label: {
+                        Apri { DettaglioStrumentoView(strumento: s.strumento) } label: {
                             LabeledContent(Portafoglio.nomeBreve(s.strumento)) { Text(s.valore.valuta(valuta)).monospacedDigit() }
                         }
                     }

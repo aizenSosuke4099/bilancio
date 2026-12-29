@@ -30,10 +30,10 @@ struct SicurezzaView: View {
                 .accessibilityElement(children: .combine)
             }
             Section {
-                NavigationLink { BloccoView() } label: { riga("Blocco", "faceid", punti[0]) }
-                NavigationLink { CopiaView() } label: { riga("Copia cifrata", "lock.icloud", punti[1]) }
-                NavigationLink { BackupView() } label: { riga("Copie sul telefono", "externaldrive", punti[2]) }
-                NavigationLink { FirmaView() } label: { riga("Firma dell'app", "signature", punti[3]) }
+                Apri { BloccoView() } label: { riga("Blocco", "faceid", punti[0]) }
+                Apri { CopiaView() } label: { riga("Copia cifrata", "lock.icloud", punti[1]) }
+                Apri { BackupView() } label: { riga("Copie sul telefono", "externaldrive", punti[2]) }
+                Apri { FirmaView() } label: { riga("Firma dell'app", "signature", punti[3]) }
                 NavigationLink(value: Destinazione.banche) { riga("Banche collegate", "building.columns", punti[4]) }
             }
         }

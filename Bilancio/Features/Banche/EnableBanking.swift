@@ -208,8 +208,8 @@ enum EnableBanking {
             // alcune banche scrivono al posto dell'IBAN della controparte quello del conto stesso: non dice nulla
             let iban = (entra ? debtor_account : creditor_account)?.iban.map(Classificatore.ibanPulito)
             let cambio = valutaEstera(su: conto).map { (Portafoglio.cambioNoto($0) ?? 0) / Portafoglio.cambio(conto.valuta) } ?? 1
-            return DatiMovimento(descrizione: descrizione, importo: (importoConSegno * cambio).centesimi, controparte: controparte, mcc: merchant_category_code,
-                                 iban: iban == conto.iban.map(Classificatore.ibanPulito) ? nil : iban, codiceOperazione: codiceOperazione, originale: originale)
+            return DatiMovimento(descrizione: descrizione, importo: (importoConSegno * cambio).centesimi, controparte: controparte, mcc: merchant_category_code ?? DatiMovimento.mcc(in: descrizione),
+                                 iban: iban == conto.iban.map(Classificatore.ibanPulito) ? nil : iban, codiceOperazione: codiceOperazione, data: contabile, originale: originale)
         }
     }
 

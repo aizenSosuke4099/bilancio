@@ -216,16 +216,16 @@ struct MovimentoEditorView: View {
             }
             if m.tipo == .spesa, m.importo < 0 {
                 let capofila = m.rimborsoDi ?? m, divisa = m.quotaAltri != nil || m.rimborsato != 0, mancano = Rimborsi.daRicevere(capofila)
-                NavigationLink { if divisa { DettaglioSpesaDivisaView(spesa: capofila) } else { DividiSpesaView(movimento: m) } } label: {
+                Apri { if divisa { DettaglioSpesaDivisaView(spesa: capofila) } else { DividiSpesaView(movimento: m) } } label: {
                     Label(!divisa ? String(localized: "Dividi con altri") : mancano > 0 ? String(localized: "Divisa: aspetti ancora \(mancano.euro)")
                         : String(localized: "Divisa: tutto a posto"), systemImage: "person.2")
                 }
             }
             if m.tipo == .entrata {
-                NavigationLink { SpeseDelRimborso(entrata: m) { dismiss() } } label: { Label("È un rimborso", systemImage: "arrow.uturn.backward") }
+                Apri { SpeseDelRimborso(entrata: m) { dismiss() } } label: { Label("È un rimborso", systemImage: "arrow.uturn.backward") }
             }
             if let s = m.scontrino {
-                NavigationLink { ScontrinoDettaglioView(scontrino: s) } label: {
+                Apri { ScontrinoDettaglioView(scontrino: s) } label: {
                     Label(s.righe.count > 1 ? "Scontrino con \(s.righe.count) righe" : "Scontrino", systemImage: "receipt")
                 }
             }

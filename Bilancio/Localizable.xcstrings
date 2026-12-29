@@ -1267,6 +1267,16 @@
         }
       }
     },
+    "%lld righe spostano titoli e non soldi: dopo, controlla le quote.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld rows move securities, not money: check the number of shares afterwards."
+          }
+        }
+      }
+    },
     "%lld scontrini da controllare": {
       "localizations": {
         "en": {
@@ -1930,6 +1940,16 @@
         }
       }
     },
+    "Accredito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credit"
+          }
+        }
+      }
+    },
     "Acqua naturale 6×1,5 l": {
       "localizations": {
         "en": {
@@ -1996,6 +2016,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Debits (out)"
+          }
+        }
+      }
+    },
+    "Addebito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debit"
           }
         }
       }
@@ -3864,6 +3894,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Soap bubbles"
+          }
+        }
+      }
+    },
+    "Bonifico": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank transfer"
           }
         }
       }
@@ -6423,6 +6463,16 @@
         }
       }
     },
+    "Criptovaluta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cryptocurrency"
+          }
+        }
+      }
+    },
     "Cuore": {
       "localizations": {
         "en": {
@@ -7203,6 +7253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Which account does “%@” belong to?"
+          }
+        }
+      }
+    },
+    "Di questo conto %@ mi manda solo data e importo. Che cosa sono i movimenti lo leggo nel suo estratto: quelli che ci sono già non si ripetono.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For this account %@ only sends me date and amount. What each transaction is, I read from its statement: the ones already here are not added twice."
           }
         }
       }
@@ -8520,6 +8580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Files while locked"
+          }
+        }
+      }
+    },
+    "File del broker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker file"
           }
         }
       }
@@ -10007,6 +10077,16 @@
         }
       }
     },
+    "Il browser predefinito dell'iPhone, per esempio Chrome, a volte non riesce ad aprirla. Safari sì.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The iPhone's default browser, such as Chrome, sometimes can't open it. Safari can."
+          }
+        }
+      }
+    },
     "Il calcolo (prospetto 730-3)": {
       "localizations": {
         "en": {
@@ -10513,6 +10593,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import the .pem file"
+          }
+        }
+      }
+    },
+    "Importa il file del broker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import the broker file"
+          }
+        }
+      }
+    },
+    "Importa il suo file": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import its file"
           }
         }
       }
@@ -11669,6 +11769,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The bank isn't linked"
+          }
+        }
+      }
+    },
+    "La banca ti ha detto di scaricare la sua app?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did the bank tell you to download its app?"
           }
         }
       }
@@ -14276,6 +14386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No longer here"
+          }
+        }
+      }
+    },
+    "Non c'è più, i soldi sono tornati": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's closed, the money came back"
           }
         }
       }
@@ -17229,6 +17349,16 @@
         }
       }
     },
+    "Questo mese no": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not this month"
+          }
+        }
+      }
+    },
     "Questo mese non è arrivata nessuna entrata e non ne riconosco una in arrivo.": {
       "localizations": {
         "en": {
@@ -18195,6 +18325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
+          }
+        }
+      }
+    },
+    "Riprova con Safari": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again with Safari"
           }
         }
       }
@@ -21843,6 +21983,16 @@
         }
       }
     },
+    "Un mese può saltare: aspetto il prossimo. Se non arriva per due mesi di fila lo considero finito, e se riparte lo riattivo da solo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A month can be skipped: I'll wait for the next one. If it doesn't show up two months in a row I consider it over, and if it starts again I turn it back on by myself."
+          }
+        }
+      }
+    },
     "Un movimento di quei giorni c'è già: non è a zero.": {
       "localizations": {
         "en": {
@@ -21999,6 +22149,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "One row has a date or an amount I can't read: check the date format and the columns."
+          }
+        }
+      }
+    },
+    "Una riga sposta titoli e non soldi: dopo, controlla le quote.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One row moves securities, not money: check the number of shares afterwards."
           }
         }
       }
@@ -22495,12 +22655,12 @@
         }
       }
     },
-    "Vanno bene anche i CSV e gli Excel salvati come CSV.": {
+    "Vanno bene anche i CSV e gli Excel salvati come CSV. Di Trade Republic, Scalable Capital e Trading 212 leggo pure i titoli: cosa hai comprato, quante quote, a che prezzo.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CSV files, and Excel files saved as CSV, work too."
+            "value": "CSV files and Excel files saved as CSV work too. For Trade Republic, Scalable Capital and Trading 212 I also read the securities: what you bought, how many shares, at what price."
           }
         }
       }
@@ -24435,6 +24595,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "It's from another employer"
+          }
+        }
+      }
+    },
+    "È finito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's over"
           }
         }
       }

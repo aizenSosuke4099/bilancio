@@ -230,7 +230,7 @@ struct PagamentiDomandaView: View {
 
     var body: some View {
         List(movimenti.filter { Fisco.esiste($0) }) { m in
-            NavigationLink { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: {
+            Apri { VistaInterna(stato: stato, pagina: .spesa(m.persistentModelID)) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     RigaMovimento(movimento: m)
                     if !m.voceFiscale.isEmpty { Text(m.voceFiscale == VoceSpeciale.no ? "Non va nel 730" : "Segnato in \(SpeseFiscali.nome(m.voceFiscale))").font(.footnote).foregroundStyle(Tinta.secondario) }

@@ -47,7 +47,7 @@ struct StrumentoEditorView: View {
     @State private var errore: String?
 
     private var isinPulito: String { isin.trimmingCharacters(in: .whitespaces).uppercased() }
-    private var isinObbligatorio: Bool { tipo.quotato }
+    private var isinObbligatorio: Bool { tipo.quotato && tipo != .cripto }
     private var isinOK: Bool { isinPulito.isEmpty ? !isinObbligatorio : CalcoliInvestimenti.isinValido(isinPulito) }
     private var nomePiattaforma: String { piattaforma == Self.altra ? piattaformaAltra.trimmingCharacters(in: .whitespaces) : piattaforma }
     private var conQuote: Bool { !valoreManuale }
@@ -107,7 +107,7 @@ struct StrumentoEditorView: View {
                         if let n = q.nome { LabeledContent("Su Yahoo", value: n) }
                     }
                     LabeledContent("Nome") { TextField("Come vuoi chiamarlo", text: $nome).multilineTextAlignment(.trailing).foregroundStyle(.primary) }
-                    if cercato && tipo.quotato {
+                    if tipo.quotato && (cercato || tipo == .cripto) {
                         LabeledContent("Ticker") {
                             HStack {
                                 TextField("Se il listino è sbagliato", text: $tickerScritto)

@@ -311,7 +311,7 @@
 # 5733 strumenti musicali
 5733 | Svago e cultura | Hobby
 # 5734 software
-5734 | Abbonamenti | Software e cloud
+5734 | Tecnologia | Elettronica
 # 5735 dischi e musica (anche iTunes)
 5735 | Abbonamenti | Musica e audio
 # =====================================================================
@@ -732,7 +732,7 @@
 # 8931 commercialisti
 8931 | Tasse e imposte | Pratiche e certificati
 # 8999 altri professionisti
-8999 | Tasse e imposte | Pratiche e certificati
+# 8999 (servizi professionali non classificati altrove) può essere chiunque: non decide niente
 # =====================================================================
 # Enti pubblici
 # =====================================================================

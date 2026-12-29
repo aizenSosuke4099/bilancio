@@ -16,6 +16,8 @@ enum ArchivioEsercenti {
         var contenitore = false
         /// Chi emette carte di credito: il suo addebito è il saldo mensile di una carta.
         var emittente: Bool { tipo == .giroconto && sottocategoria == "carta" }
+        /// Un investimento dove c'è un prodotto solo.
+        var prodotto: TipoStrumento? { tipo != .investimento ? nil : sottocategoria.hasPrefix("pensione") ? .fondoPensione : sottocategoria == "gestione" ? .gestione : nil }
     }
 
     /// Dove deve stare la chiave: "coop" ovunque a parole intere, "^enel" all'inizio del nome ripulito, "=action" se è tutto il nome,
@@ -82,14 +84,21 @@ enum ArchivioEsercenti {
         return trovate.max { peso($0) < peso($1) }?.voce ?? (bonifico ? nil : attaccato(nome, se: ammesso) ?? attaccato(testo, se: ammesso) ?? tagliato(nome))
     }
 
+    /// Il fondo pensione o la gestione di cui parla un versamento, ovunque sia scritto: "a favore di: Amundi SGR S.p.A - SecondaPensione".
+    static func prodotto(nominatoIn testo: [String]) -> Voce? {
+        corrispondenze(marchi, nome: testo, testo: testo).filter { $0.voce.prodotto != nil }.max { $0.parole.joined().count < $1.parole.joined().count }?.voce
+    }
+
     /// "JUSTEATITALY", "VODAFONECARD": il marchio è attaccato a una parola che non dice niente. "AUTO GRILL": è staccato in due.
     private static func attaccato(_ nome: [String], se ammesso: (Chiave) -> Bool) -> Voce? {
         for (i, p) in nome.enumerated() {
             func vale(_ k: String) -> Voce? { attaccati[k].flatMap { i == 0 || ($0.vincolo == .ovunque && ammesso($0)) ? $0.voce : nil } }
             if i == 0, p.count > 1, nome.count > 1, let v = vale(p + nome[1]) { return v }
             guard p.count > 6 else { continue }
-            for n in (5...p.count).reversed() where n == p.count || Rumore.codaDiMarchio(String(p.dropFirst(n))) {
-                if let v = vale(String(p.prefix(n))) { return v }
+            for n in (5...p.count).reversed() {
+                let coda = String(p.dropFirst(n))
+                // "RYANAIR22 224ABC": in fondo c'è l'inizio del codice di prenotazione che segue
+                if n == p.count || Rumore.codaDiMarchio(coda) || nome.dropFirst(i + 1).first?.hasPrefix(coda) == true, let v = vale(String(p.prefix(n))) { return v }
             }
         }
         return nil

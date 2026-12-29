@@ -61,9 +61,9 @@ struct FileTSView: View {
         }
         Section {
             if p.gruppo("sanitarie") != nil {
-                NavigationLink { VistaInterna(stato: stato, pagina: .gruppo("sanitarie")) } label: { Text(p.differenze.isEmpty ? "Spese mediche" : p.differenze.count == 1 ? "Spese mediche: una differenza da guardare" : "Spese mediche: \(p.differenze.count) differenze da guardare") }
+                Apri { VistaInterna(stato: stato, pagina: .gruppo("sanitarie")) } label: { Text(p.differenze.isEmpty ? "Spese mediche" : p.differenze.count == 1 ? "Spese mediche: una differenza da guardare" : "Spese mediche: \(p.differenze.count) differenze da guardare") }
             }
-            if p.gruppo("veterinarie") != nil { NavigationLink { VistaInterna(stato: stato, pagina: .gruppo("veterinarie")) } label: { Text("Veterinario") } }
+            if p.gruppo("veterinarie") != nil { Apri { VistaInterna(stato: stato, pagina: .gruppo("veterinarie")) } label: { Text("Veterinario") } }
         }
         Section {
             Button("Importa un file più recente") { scegliFile = true }
