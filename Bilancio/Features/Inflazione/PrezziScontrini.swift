@@ -17,9 +17,10 @@ struct StoriaPrezzi: Identifiable {
     }
 
     struct Acquisto: Identifiable {
-        /// La riga dello scontrino.
+        /// La riga dello scontrino, o il pagamento di un rifornimento.
         let id: PersistentIdentifier
-        let scontrino: PersistentIdentifier
+        /// Lo scontrino o il pagamento da cui viene il prezzo.
+        let prova: PersistentIdentifier
         let data: Date
         let negozio: String
         let valuta: String
@@ -29,6 +30,8 @@ struct StoriaPrezzi: Identifiable {
         let scritto: Double?
         let formato: Double?
         let quantita: Double
+        /// Dove conta la spesa (`CalcoloInflazione.voce`).
+        let voce: String
         var escluso: Escluso?
         /// Un numero intero di pezzi, quindi non un peso letto sullo scontrino.
         var intera: Bool { quantita == quantita.rounded() }
@@ -48,6 +51,7 @@ struct StoriaPrezzi: Identifiable {
     /// Tutti, dal più vecchio.
     var acquisti: [Acquisto]
 
+    var voce: String { acquisti.last?.voce ?? "" }
     var validi: [Acquisto] { acquisti.filter { $0.escluso == nil } }
     /// Gli acquisti confrontabili negozio per negozio: solo lo stesso negozio dice se un prezzo è salito.
     var negozi: [(nome: String, acquisti: [Acquisto])] { Dictionary(grouping: validi, by: \.negozio).map { ($0.key, $0.value) }.sorted { $0.nome < $1.nome } }
@@ -113,9 +117,9 @@ extension CalcoloInflazione {
             let acquisti = righe.map { r in
                 // con un peso come quantità ("0,735 kg x 2,49") il prezzo è già al chilo
                 let pesato = r.quantita != r.quantita.rounded(), scritto = pesato ? nil : formato(r.testo).flatMap { $0.unita == p.unita ? $0.quantita : nil }
-                return StoriaPrezzi.Acquisto(id: r.id, scontrino: r.scontrino, data: r.data, negozio: negozio(r.negozio), valuta: r.valuta,
+                return StoriaPrezzi.Acquisto(id: r.id, prova: r.prova, data: r.data, negozio: negozio(r.negozio), valuta: r.valuta,
                                              confezione: r.prezzoUnitario > 0 ? r.prezzoUnitario : r.totale / r.quantita, scritto: scritto, formato: pesato ? 1 : scritto ?? p.formato,
-                                             quantita: r.quantita, escluso: r.valuta == "EUR" ? nil : .valuta)
+                                             quantita: r.quantita, voce: r.voce, escluso: r.valuta == "EUR" ? nil : .valuta)
             }
             return StoriaPrezzi(id: id, prodotti: [id], nome: p.nome, unita: p.unita, sfuso: p.unita != "pz" && acquisti.contains { !$0.intera }, categoria: p.categoria, acquisti: acquisti)
         }
@@ -360,6 +364,49 @@ extension CalcoloInflazione {
                                negozio: migliore.nome, prezzo: migliore.prezzo * confezione, altro: altro.nome, prezzoAltro: altro.prezzo * confezione,
                                euroAnno: cari.reduce(0) { $0 + ($1.prezzo - migliore.prezzo) * $1.unitaAnno })
         }.sorted { $0.euroAnno > $1.euroAnno }
+    }
+}
+
+/// Cosa si mette nel serbatoio: un prodotto come gli altri, col prezzo al litro (il metano al chilo). Il distributore lo dice sullo scontrino, o lo
+/// scrive l'utente nella pagina del pagamento.
+enum Carburante {
+    static let voce = "Trasporti/Carburante"
+    static var tipi: [(nome: String, unita: String, parole: Set<String>)] {
+        [(String(localized: "Benzina"), "l", ["benzina", "piombo", "super", "unleaded", "sp95", "e5", "e10"]), (String(localized: "Diesel"), "l", ["diesel", "gasolio", "b7"]),
+         ("GPL", "l", ["gpl", "lpg", "autogas"]), (String(localized: "Metano"), "kg", ["metano", "cng", "gnc"])]
+    }
+    private static let speciali: Set<String> = ["plus", "premium", "supreme", "power", "hi", "blu", "blue", "optimum", "racing", "100", "speciale", "special", "excellium", "ultimate", "hvo"]
+
+    /// Quello di una riga di scontrino ("GASOLIO SELF"). I carburanti speciali costano di più: restano prodotti a parte.
+    static func nome(di testo: String) -> String? {
+        let parole = Set(Classificatore.normalizza(testo).split(separator: " ").map(String.init))
+        return parole.isDisjoint(with: speciali) ? tipi.first { !parole.isDisjoint(with: $0.parole) }?.nome : nil
+    }
+
+    /// "1,789", "1.789" e "1789" sono lo stesso prezzo al litro.
+    static func prezzo(_ testo: String) -> Double? {
+        guard let v = leggiNumero(testo), v > 0, v.isFinite else { return nil }
+        return [1.0, 100, 1000].map { v / $0 }.first { (0.3...3.5).contains($0) } ?? v
+    }
+
+    /// L'ultimo segnato: chi ha una macchina sola non deve sceglierlo ogni volta.
+    static func ultimo(in context: ModelContext) -> String? {
+        var d = FetchDescriptor<Movimento>(predicate: #Predicate { $0.prezzoUnitario != nil }, sortBy: [SortDescriptor(\.data, order: .reverse)])
+        d.fetchLimit = 1
+        return try? context.fetch(d).first?.carburante?.nome
+    }
+
+    /// `prezzo` nil: l'utente l'ha tolto.
+    static func segna(_ nome: String, prezzo: Double?, su m: Movimento, in context: ModelContext) {
+        let prima = m.carburante
+        m.prezzoUnitario = prezzo
+        m.carburante = prezzo == nil ? nil : SalvataggioScansione.indiceProdotti(in: context)[SalvataggioScansione.chiaveProdotto(nome)] ?? {
+            let p = Prodotto(nome: nome, unita: tipi.first { $0.nome == nome }?.unita ?? "l", formato: 1)
+            context.insert(p)
+            (p.categoria, p.sottocategoria) = (m.categoria, m.sottocategoria)
+            return p
+        }()
+        if let prima, prima !== m.carburante { SalvataggioScansione.eliminaSenzaAcquisti([prima], in: context) }
     }
 }
 

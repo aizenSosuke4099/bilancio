@@ -1617,6 +1617,16 @@
         }
       }
     },
+    "1,789": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1.789"
+          }
+        }
+      }
+    },
     "730": {
       "localizations": {
         "en": {
@@ -1855,16 +1865,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Do you rent the home you live in, with a registered contract in your name?"
-          }
-        }
-      }
-    },
-    "Accendi gli avvisi di spesa nell'app della carta.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn on spending alerts in your card's app."
           }
         }
       }
@@ -2558,6 +2558,16 @@
         }
       }
     },
+    "Alla fine si legge: Registra **Importo** EUR da **Esercente** con **Carta o biglietto**. Vale per i pagamenti in negozio: quelli in rete e con la carta fisica arrivano con l'estratto, o dalle notifiche.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the end it reads: Record **Amount** EUR from **Merchant** with **Card or Pass**. It works for in-store payments: online and physical-card ones arrive with the statement, or from notifications."
+          }
+        }
+      }
+    },
     "Altra categoria": {
       "localizations": {
         "en": {
@@ -3069,12 +3079,12 @@
         }
       }
     },
-    "Apri i **Dettagli** del comando, tocca **Privacy** e accendi **Consenti esecuzione quando bloccato**.": {
+    "Apri il pannello": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open the shortcut's **Details**, tap **Privacy** and turn on **Allow Running When Locked**."
+            "value": "Open the Control Panel"
           }
         }
       }
@@ -4280,6 +4290,16 @@
         }
       }
     },
+    "Carburante": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fuel"
+          }
+        }
+      }
+    },
     "Carica dati demo": {
       "localizations": {
         "en": {
@@ -4682,6 +4702,16 @@
         }
       }
     },
+    "Chili": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilos"
+          }
+        }
+      }
+    },
     "Chili per confezione": {
       "localizations": {
         "en": {
@@ -4892,12 +4922,12 @@
         }
       }
     },
-    "Codici, saldi e pubblicità si scartano. Se la stessa spesa arriva anche da Wallet ne resta una. Se iOS chiede conferma ogni volta, il pagamento arriva quando la tocchi.": {
+    "Codici, saldi e pubblicità si scartano. Se la stessa spesa arriva anche da Wallet ne resta una. Serve solo per le carte che non si collegano: le banche collegate mandano già tutto.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codes, balances and ads are ignored. If the same purchase also comes from Wallet, only one is kept. If iOS asks for confirmation every time, the payment arrives when you tap it."
+            "value": "Codes, balances and ads are ignored. If the same purchase also comes from Wallet, only one is kept. You only need it for cards that can't be linked: linked banks already send everything."
           }
         }
       }
@@ -5059,6 +5089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "As received"
+          }
+        }
+      }
+    },
+    "Com'è cambiato il prezzo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How the price has changed"
           }
         }
       }
@@ -6943,6 +6983,16 @@
         }
       }
     },
+    "Dal resoconto %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the %@ report"
+          }
+        }
+      }
+    },
     "Dall'ISIN trovo da solo nome, borsa e prezzo.": {
       "localizations": {
         "en": {
@@ -7207,6 +7257,16 @@
         }
       }
     },
+    "Di ciò che ricompri nello stesso posto conosco il prezzo, quindi uso quello. Per il resto uso l'aumento medio in Italia.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For what you buy again in the same place I know the price, so I use that. For the rest I use the average increase in Italy."
+          }
+        }
+      }
+    },
     "Di cui buoni pasto o altro": {
       "localizations": {
         "en": {
@@ -7343,6 +7403,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pre-filled tax return"
+          }
+        }
+      }
+    },
+    "Diesel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesel"
           }
         }
       }
@@ -8378,12 +8448,32 @@
         }
       }
     },
+    "Facoltativo. Col prezzo che paghi tu l'inflazione è più precisa, e vedi quale distributore costa meno.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. With the price you pay, inflation is more accurate, and you can see which station costs less."
+          }
+        }
+      }
+    },
     "Fai il primo pagamento a telefono sbloccato: iOS può chiederti il permesso.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Make the first payment with your iPhone unlocked: iOS may ask for permission."
+          }
+        }
+      }
+    },
+    "Fai lo stesso con **Esercente** e con **Carta**: lì scegli **Esercente** e **Carta o biglietto**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do the same with **Merchant** and **Card**: there, choose **Merchant** and **Card or Pass**."
           }
         }
       }
@@ -10869,42 +10959,42 @@
         }
       }
     },
-    "In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Aggiorna Bilancio**.": {
+    "In **Carta** scrivi come la chiami tu: la prima volta ti chiedo a quale conto corrisponde.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In **Shortcuts**, create a **New Shortcut** and add the **Update Bilancio** action."
+            "value": "In **Card**, type the name you use for it: the first time, I'll ask which account it belongs to."
           }
         }
       }
     },
-    "In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Registra pagamento da notifica**.": {
+    "In **Comandi Rapidi** tocca **+**, poi **Modifica**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In **Shortcuts**, create a **New Shortcut** and add the **Record Payment from Notification** action."
+            "value": "In **Shortcuts**, tap **+**, then **Edit**."
           }
         }
       }
     },
-    "In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Registra pagamento**.": {
+    "In **Comandi Rapidi** tocca **+**, poi **Modifica**. Sotto **Cerca** tocca **Automazioni** e scegli **App**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In **Shortcuts**, create a **New Shortcut** and add the **Record Payment** action."
+            "value": "In **Shortcuts**, tap **+**, then **Edit**. Under **Search**, tap **Automations** and choose **App**."
           }
         }
       }
     },
-    "In **Titolo**, **Sottotitolo** e **Corpo** metti **Input comando rapido** e scegli la voce con lo stesso nome. In **Carta** scrivi il nome della carta.": {
+    "In **Comandi Rapidi** tocca **+**, poi **Modifica**. Sotto **Cerca** tocca **Automazioni** e scegli **Notifica**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In **Title**, **Subtitle** and **Body** put **Shortcut Input** and choose the item with the same name. In **Card**, type the card's name."
+            "value": "In **Shortcuts**, tap **+**, then **Edit**. Under **Search**, tap **Automations** and choose **Notification**."
           }
         }
       }
@@ -12173,16 +12263,6 @@
         }
       }
     },
-    "Lascia **Aperta** e scegli **Esegui immediatamente**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave **Opened** on and choose **Run Immediately**."
-          }
-        }
-      }
-    },
     "Lascia così": {
       "localizations": {
         "en": {
@@ -13239,6 +13319,16 @@
         }
       }
     },
+    "Metano": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Methane"
+          }
+        }
+      }
+    },
     "Metti in pausa": {
       "localizations": {
         "en": {
@@ -13770,16 +13860,6 @@
         }
       }
     },
-    "Nel Control Panel di Enable Banking non c'è ancora nessun conto: aggiungilo con «Link accounts», poi riprova.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "There are no accounts in the Enable Banking Control Panel yet: add one with “Link accounts”, then try again."
-          }
-        }
-      }
-    },
     "Nel Control Panel premi «Activate by linking accounts» e collega i tuoi conti: l'applicazione passa in modalità limitata, gratuita per uso personale, e legge solo i conti collegati.": {
       "localizations": {
         "en": {
@@ -13796,6 +13876,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "I found no transactions in the PDF. If it's a scan, try the CSV."
+          }
+        }
+      }
+    },
+    "Nel blocco che compare tocca **App** e scegli l'app della carta.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the block that appears, tap **App** and choose the card's app."
+          }
+        }
+      }
+    },
+    "Nel blocco che compare tocca **App** e scegli un'app che apri ogni giorno. Lascia **Aperta**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the block that appears, tap **App** and choose an app you open every day. Leave **Opened** selected."
           }
         }
       }
@@ -13876,6 +13976,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "During the year your foreign accounts went over %@: they are declared, with no tax."
+          }
+        }
+      }
+    },
+    "Nell'app della carta accendi l'avviso per ogni spesa.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the card's app, turn on the alert for every purchase."
           }
         }
       }
@@ -16527,6 +16637,26 @@
         }
       }
     },
+    "Prezzo al chilo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price per kilo"
+          }
+        }
+      }
+    },
+    "Prezzo al litro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price per litre"
+          }
+        }
+      }
+    },
     "Prezzo di chiusura del giorno": {
       "localizations": {
         "en": {
@@ -16633,6 +16763,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "I'll make a backup first. After that, it's the only way back."
+          }
+        }
+      }
+    },
+    "Prima questa banca va aggiunta nel tuo pannello di Enable Banking: lì tocca «Link accounts», scegli la banca e accedi. Poi torna qui e riprova.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First, add this bank to your Enable Banking Control Panel: there, tap “Link accounts”, choose the bank and sign in. Then come back here and try again."
           }
         }
       }
@@ -17175,6 +17315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "What has come in without going through the bank, including your employer's share. This way it isn't mistaken for a gain."
+          }
+        }
+      }
+    },
+    "Quattordicesima %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14th month pay %@"
           }
         }
       }
@@ -18038,6 +18188,16 @@
         }
       }
     },
+    "Rifornimento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refuelling"
+          }
+        }
+      }
+    },
     "Rigo": {
       "extractionState": "manual",
       "localizations": {
@@ -18788,16 +18948,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose"
-          }
-        }
-      }
-    },
-    "Scegli **Esegui immediatamente**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose **Run Immediately**."
           }
         }
       }
@@ -20130,6 +20280,16 @@
         }
       }
     },
+    "Sotto **Cerca** tocca **Automazioni** e scegli **Wallet**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Under **Search**, tap **Automations** and choose **Wallet**."
+          }
+        }
+      }
+    },
     "Sotto ogni importo c'è il saldo previsto la sera, spesa di tutti i giorni compresa. I contanti e i conti da cui non spendi mai non contano.": {
       "localizations": {
         "en": {
@@ -21207,42 +21367,52 @@
         }
       }
     },
-    "Tocca **Automazioni**, scegli **App** e seleziona un'app che apri ogni giorno.": {
+    "Tocca **0**, poi **Seleziona variabile** e **Transazione**. Ritocca la parola azzurra e scegli **Importo**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap **Automation**, choose **App** and select an app you open every day."
+            "value": "Tap **0**, then **Select Variable** and **Transaction**. Tap the blue word again and choose **Amount**."
           }
         }
       }
     },
-    "Tocca **Automazioni**, scegli **Notifica**, l'app della carta e **Esegui immediatamente**.": {
+    "Tocca **Cerca** e aggiungi **Aggiorna Bilancio**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap **Automation**, choose **Notification**, your card's app and **Run Immediately**."
+            "value": "Tap **Search** and add **Update Bilancio**."
           }
         }
       }
     },
-    "Tocca **Automazioni**, scegli **Wallet** e seleziona le carte.": {
+    "Tocca **Cerca** e aggiungi **Registra pagamento da notifica**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap **Automation**, choose **Wallet** and select your cards."
+            "value": "Tap **Search** and add **Record Payment from Notification**."
           }
         }
       }
     },
-    "Tocca i tre campi dell'azione. In ognuno metti **Input comando rapido**, toccalo ancora e scegli **Importo**, **Esercente** o **Carta o biglietto**.": {
+    "Tocca **Cerca** e aggiungi **Registra pagamento**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the action's three fields. In each one put **Shortcut Input**, tap it again and choose **Amount**, **Merchant** or **Card or Pass**."
+            "value": "Tap **Search** and add **Record Payment**."
+          }
+        }
+      }
+    },
+    "Tocca **Titolo**, poi **Seleziona variabile** e **Notifica**. Ritocca la parola azzurra e scegli **Titolo**. Fai lo stesso con **Sottotitolo** e **Corpo**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap **Title**, then **Select Variable** and **Notification**. Tap the blue word again and choose **Title**. Do the same with **Subtitle** and **Body**."
           }
         }
       }
@@ -21598,6 +21768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "13th-month salary"
+          }
+        }
+      }
+    },
+    "Tredicesima %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "13th month pay %@"
           }
         }
       }
@@ -22445,16 +22625,6 @@
         }
       }
     },
-    "Vale per i pagamenti in negozio. Quelli in rete e con la carta fisica arrivano con l'estratto, o dalle notifiche. In qualche versione di iOS il passo 2 dice **Input automazione**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Works for in-store payments. Online and physical-card ones arrive with the statement, or from notifications. In some iOS versions step 2 says **Automation Input**."
-          }
-        }
-      }
-    },
     "Vale per tutti gli scontrini e i pagamenti di questo negozio, passati e futuri.": {
       "localizations": {
         "en": {
@@ -22821,6 +22991,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paid in by you"
+          }
+        }
+      }
+    },
+    "Versato fino al %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid in up to %@"
           }
         }
       }

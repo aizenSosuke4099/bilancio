@@ -251,6 +251,7 @@ fileprivate struct CollegaBancaView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Query(sort: \Conto.ordine) private var conti: [Conto]
 
     /// Ciò che la banca ha appena dato.
@@ -286,7 +287,10 @@ fileprivate struct CollegaBancaView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
             }
             .alert("Collegamento non riuscito", isPresented: Binding(get: { errore != nil }, set: { if !$0 { errore = nil } })) {
-                Button("OK") { fase = .scelta }
+                if errore == EnableBanking.spiega("NO_ACCOUNTS_ADDED", .configura) {
+                    Button("Apri il pannello") { fase = .scelta; openURL(EnableBanking.pannello) }
+                    Button("Annulla", role: .cancel) { fase = .scelta }
+                } else { Button("OK") { fase = .scelta } }
             } message: { Text(errore ?? "") }
             .alert("La banca ti ha detto di scaricare la sua app?", isPresented: Binding(get: { aMetà != nil }, set: { if !$0 { aMetà = nil } }), presenting: aMetà) { b in
                 Button("Riprova con Safari") { Task { await avvia(b, storico: rinnovata == nil, conSafari: true) } }

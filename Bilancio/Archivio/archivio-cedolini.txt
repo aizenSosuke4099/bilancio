@@ -1,0 +1,81 @@
+# Le parole dei cedolini paga italiani. Ogni programma paghe ha le sue, ma dicono le stesse cose.
+#
+#   campo | nome | etichette, dalla più precisa       la scritta sopra (o a sinistra) della casella con quel numero
+#   voce | parole | spiegazione                       che cosa vuol dire una riga; se ne va bene più d'una vince la più lunga
+#
+# Le abbreviazioni si capiscono da sole: "tot tratt sociali" è "totale trattenute sociali". Articoli e preposizioni non contano.
+# Le spiegazioni sono tradotte in Localizable.xcstrings: dopo una modifica si lancia strumenti/traduzioni.py.
+
+campo | netto | netto a pagare, somma pagata, netto in busta, netto del mese, netto da pagare, netto corrisposto, netto erogato, netto busta, netto mensile, totale netto, importo netto, netto da corrispondere, netto a pagare euro, netto
+campo | lordo | totale competenze, competenze totali, totale lordo, totale competenze lorde, totale retribuzione lorda, retribuzione lorda, totale assegni, totale emolumenti, lordo mese, totale spettanze, totale elementi retributivi, importo lordo
+campo | trattenute | totale trattenute, totale ritenute, trattenute totali, ritenute totali, totale trattenuto
+campo | contributi | totale trattenute sociali, totale contributi, totale ritenute sociali, totale ritenute previdenziali, totale contributi sociali, contributi sociali, totale contributi dipendente, totale contributi inps, ritenute previdenziali, ritenute sociali, totale ritenute inps, contributi previdenziali, ctr inps dipendente, totale ctr previdenziali, contributi assistenziali previdenziali, ritenute previdenziali assistenziali
+campo | imposte | totale trattenute fiscali, totale ritenute fiscali, totale ritenute irpef, trattenuta irpef netta, imposta netta, irpef netta, ritenute fiscali, irpef netta mese, irpef trattenuta, totale irpef mese, totale trattenute irpef, totale irpef, ritenute fiscali mese netta, ritenuta netta, ritenuta fiscale, ritenute irpef, irpef pagata mese, trattenute fiscali
+campo | imponibileAnno | imponibile irpef annuo, progressivo imponibile fiscale, imponibile fiscale annuo, imponibile fiscale progressivo, imponibile irpef progressivo, progressivo imponibile irpef, imponibile fiscale anno, imponibile ac, progressivo reddito fiscale, reddito fiscale progressivo, imponibile irpef, imponibile fiscale
+campo | lordaAnno | irpef lorda annua, progressivo imposta lorda, imposta lorda progressiva, irpef lorda progressiva, imposta lorda annua, irpef annua dovuta, irpef lorda, imposta lorda
+campo | detrazioniAnno | detrazioni irpef annue, detrazioni progressive, progressivo detrazioni, detrazioni annue, detrazioni anno, detrazioni effettuate, detrazioni applicate, totale detrazioni godute, totale detrazioni, detrazioni lavoro dipendente, detr lavoro dipendente
+campo | pagataAnno | ritenuta irpef pagata, imposta pagata, irpef pagata, progressivo irpef pagata, irpef pagata progressiva, progressivo imposta netta, imposta netta progressiva, irpef trattenuta progressiva, irpef netta annua, progressivo ritenute fiscali, ritenute fiscali netta annua, irpef ac, imposta trattenuta, progressivo irpef
+campo | giorni | giorni detrazioni, gg detrazioni, gg detrazione, giorni detrazione, gg detr, gg lavoro dipendente
+campo | ferie | ferie residue, residuo ferie, saldo ferie, ferie saldo
+campo | permessi | permessi residui, rol residui, residuo permessi, residuo rol, saldo permessi, saldo rol, permessi saldo, rol saldo, par residui
+
+# il corpo: le due colonne con gli importi che contano
+campo | più | competenze, spettanze, competenza, importo a credito, assegni
+campo | meno | trattenute, ritenute, trattenuta, importo a debito
+
+# le righe che sono contributi o tasse, dove il cedolino non ne dà il totale
+campo | righeContributi | contributo ivs, contributi ivs, ivs, contributo inps, contributi inps, fpld, contributo cigs, contributo cig, cigs, contributo fis, contributo aggiuntivo, contributi previdenziali, contributi sociali, contributo inpdap, inpgi, ente bilaterale, ebm, ebtu, contributo ebt, fondo pensione dipendente, contr fpc dipendente
+campo | righeImposte | ritenute irpef, ritenuta irpef, irpef netta, trattenuta irpef, imposta netta, irpef mese, irpef trattenuta, addizionale regionale, addizionale comunale, add reg, add com, rata addizionale regionale, acconto addizionale comunale, conguaglio irpef debito, irpef tassazione separata, irpef tfr
+
+# le voci, spiegate
+voce | retribuzione ordinaria, stipendio base, paga ordinaria, ore ordinarie, lavoro ordinario, retribuzione, stipendio, paga base | La paga del mese, prima di contributi e tasse.
+voce | compenso | Il compenso del periodo, prima delle tasse.
+voce | gratifica natalizia, tredicesima mensilita, tredicesima, rateo tredicesima | La mensilità in più di dicembre, in proporzione ai mesi lavorati.
+voce | quattordicesima mensilita, quattordicesima, premio feriale, rateo quattordicesima | La mensilità in più dell'estate, in proporzione ai mesi lavorati.
+voce | straordinario, lavoro straordinario, ore straordinarie, straordinario diurno | Ore lavorate oltre l'orario, pagate di più.
+voce | lavoro supplementare, ore supplementari | Ore in più di un contratto part-time, pagate con una maggiorazione.
+voce | lavoro notturno, maggiorazione notturno, notturno | La maggiorazione per le ore lavorate di notte.
+voce | lavoro festivo, maggiorazione festivo, domenicale, maggiorazione domenicale | La maggiorazione per chi lavora la domenica o nei giorni di festa.
+voce | festivita non godute, festivita non goduta, ex festivita non godute | Una festa caduta di domenica o in un giorno libero: te la pagano al posto del riposo.
+voce | festivita, festivita goduta, festivita godute | Un giorno di festa pagato.
+voce | ferie godute | I giorni di ferie che hai preso, pagati come lavorati.
+voce | ferie non godute, ferie residue pagate, indennita ferie | Le ferie che non hai fatto, pagate alla fine del rapporto.
+voce | rol non goduti, rol par non goduto, permessi non goduti | I permessi che non hai usato, pagati.
+voce | rol goduti, rol godute, permessi goduti, permesso retribuito | Le ore di permesso che hai preso, pagate come lavorate.
+voce | permesso studio, permesso di studio | Le ore per studio o esami, pagate.
+voce | malattia, carenza malattia, indennita malattia, integrazione malattia | I giorni di malattia: i primi li paga il datore, gli altri l'INPS.
+voce | infortunio, indennita infortunio | I giorni di infortunio, pagati da INAIL e datore.
+voce | maternita, paternita, congedo parentale | Il congedo per un figlio, pagato dall'INPS attraverso il datore.
+voce | trattenuta ore assenza, assenza, ore assenza, permesso non retribuito, sciopero, trattenuta mt, ritardo | Ore non lavorate e non pagate.
+voce | trattenuta pasti, mensa, trattenuta mensa, ticket mensa, buoni pasto | I pasti in mensa, o la tua parte dei buoni pasto.
+voce | imposta sostitutiva, imp sostitutiva | Una tassa leggera, al posto dell'IRPEF, su premi e aumenti di contratto.
+voce | premio risultato, premio produzione, premio produttivita, premio presenza | Un premio legato ai risultati: di solito paga meno tasse dello stipendio.
+voce | superminimo, assorbibile, ad personam | La parte di paga concordata con te, sopra il minimo del contratto.
+voce | scatti anzianita, scatto anzianita | Un piccolo aumento fisso che matura con gli anni in azienda.
+voce | contingenza, edr, elemento distinto retribuzione | Una parte fissa della paga, uguale per tutti quelli dello stesso livello.
+voce | indennita clausole elastiche | Un compenso perché il tuo orario part-time può cambiare.
+voce | indennita trasferta, trasferta, diaria | Un compenso per il lavoro fuori sede, esente fino a un certo importo.
+voce | rimborso spese, rimborso chilometrico, nota spese | Soldi che avevi anticipato tu: non sono stipendio e non pagano tasse.
+voce | 730 irpef credito, conguaglio 730 credito, rimborso 730, credito 730, irpef credito dich | Il rimborso del 730, che il datore ti gira in busta: non è stipendio.
+voce | 730 add regionale credito, 730 add reg dic credito, 730 add com dic credito, 730 add comunale credito | Il rimborso delle addizionali del 730: non è stipendio.
+voce | 730 irpef debito, conguaglio 730 debito, debito 730, 730 debito | Quello che dovevi per il 730, trattenuto in busta.
+voce | addizionale regionale, add regionale, add reg | La parte di tasse che va alla Regione, sui redditi dell'anno prima.
+voce | addizionale comunale, add comunale, add com, acconto addizionale comunale | La parte di tasse che va al Comune.
+voce | trattamento integrativo, credito tr int, tratt integrativo, bonus irpef, bonus 100 euro | Un aiuto dello Stato per chi ha un reddito basso, pagato in busta.
+voce | esonero contributi, esonero contributivo, taglio cuneo, somma integrativa | Uno sconto sui contributi, o una somma in più, che lo Stato riconosce ai redditi più bassi.
+voce | bonus 200 euro, bonus, una tantum | Una somma pagata una volta sola.
+voce | conguaglio irpef, irpef conguaglio credito, irpef conguaglio debito, conguaglio fiscale | A fine anno il datore rifà il conto delle tasse: rende quelle in più o trattiene quelle mancanti.
+voce | conguaglio contributi | Una correzione dei contributi dei mesi passati.
+voce | quota adesione dipendente fpc, quota adesione fondo, quota associativa fondo | L'iscrizione al fondo pensione, una volta sola.
+voce | contr fpc dipendente, fondo pensione dipendente, previdenza complementare dipendente, fondo cometa | La tua parte al fondo pensione: esce dal lordo e non paga IRPEF.
+voce | contr fpc ditta, fondo pensione azienda, previdenza complementare azienda, fondo pensione datore | Quello che il datore aggiunge al tuo fondo pensione: soldi in più per te.
+voce | storno tfr fpc, tfr fondo pensione, tfr previdenza complementare | La liquidazione del mese, versata nel fondo pensione invece di restare in azienda.
+voce | tfr, trattamento fine rapporto, liquidazione, anticipo tfr, acconto tfr | La liquidazione: si accumula ogni mese e si prende quando finisce il lavoro.
+voce | rivalutazione tfr, rivalutazione lorda | Quanto è cresciuta la liquidazione rimasta in azienda.
+voce | cessione quinto, cessione stipendio, delegazione pagamento | La rata di un prestito che si paga direttamente dallo stipendio.
+voce | pignoramento | Una somma che un giudice ha destinato a un creditore.
+voce | quota sindacale, contributo sindacale, trattenuta sindacale, sindacato | L'iscrizione al sindacato.
+voce | acconto, anticipo stipendio, recupero anticipo | Soldi già ricevuti prima, tolti da questa busta.
+voce | arrotondamento | I centesimi per arrivare a un netto tondo: passano al mese dopo.
+voce | sanita integrativa, metasalute, fondo est, assistenza sanitaria | L'assicurazione sanitaria del contratto: la paga quasi tutta il datore.
+voce | fringe benefit, benefit, welfare | Beni e servizi dal datore: fino a un certo valore non pagano tasse.

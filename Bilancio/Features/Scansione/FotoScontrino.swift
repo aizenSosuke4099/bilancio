@@ -22,13 +22,7 @@ enum FotoScontrino {
     /// Testo della foto, una riga per ogni riga stampata. `preciso: false` solo per le prove: sul Mac di sviluppo il riconoscimento
     /// preciso di Vision non funziona.
     static func righe(_ foto: Data, preciso: Bool = true) async throws -> [String] {
-        var richiesta = RecognizeTextRequest()
-        richiesta.recognitionLevel = preciso ? .accurate : .fast
-        richiesta.recognitionLanguages = [Locale.Language(identifier: "it-IT")]
-        richiesta.usesLanguageCorrection = true
-        // di norma Vision ignora il testo più basso di 1/32 della foto: con più di venti righe non leggerebbe quasi niente
-        richiesta.minimumTextHeightFraction = 0
-        return ParserScontrino.ricostruisciRighe(try await richiesta.perform(on: foto).compactMap { o in
+        return ParserScontrino.ricostruisciRighe(try await richiesta(preciso).perform(on: foto).compactMap { o in
             guard let testo = o.topCandidates(1).first?.string else { return nil }
             let largo = Double(o.topRight.x - o.topLeft.x)
             return ParserScontrino.Frammento(
@@ -39,6 +33,39 @@ enum FotoScontrino {
                 larghezza: largo,
                 pendenza: largo > 0 ? Double(o.topRight.y - o.topLeft.y) / largo : 0)
         })
+    }
+
+    private static func richiesta(_ preciso: Bool) -> RecognizeTextRequest {
+        var r = RecognizeTextRequest()
+        r.recognitionLevel = preciso ? .accurate : .fast
+        r.recognitionLanguages = [Locale.Language(identifier: "it-IT")]
+        r.usesLanguageCorrection = true
+        // di norma Vision ignora il testo più basso di 1/32 della foto: con più di venti righe non leggerebbe quasi niente
+        r.minimumTextHeightFraction = 0
+        return r
+    }
+
+    /// Le parole della foto col loro posto, in pixel: servono nei moduli, dove un numero si capisce dalla casella in cui sta.
+    static func parole(_ foto: Data, preciso: Bool = true) async throws -> [ParserEstratto.Parola] {
+        guard let sorgente = CGImageSourceCreateWithData(foto as CFData, nil), let p = CGImageSourceCopyPropertiesAtIndex(sorgente, 0, nil) as? [CFString: Any],
+              let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double else { return [] }
+        let righe = try await richiesta(preciso).perform(on: foto)
+        // il foglio è sempre un po' storto: con la pendenza delle righe più lunghe si raddrizza, se no quelle larghe si spezzano
+        let storte = righe.compactMap { o -> Double? in
+            let dx = Double(o.topRight.x - o.topLeft.x) * w
+            return dx > 0.12 * w ? Double(o.topRight.y - o.topLeft.y) * h / dx : nil
+        }
+        let pendenza = mediana(storte)
+        return righe.flatMap { o -> [ParserEstratto.Parola] in
+            guard let letto = o.topCandidates(1).first else { return [] }
+            // "1367, 07": Vision stacca spesso i decimali
+            return letto.string.matches(of: #/\d[\d.]*,\s\d{2,}\S*|\S+/#).compactMap { m -> ParserEstratto.Parola? in
+                guard let r = letto.boundingBox(for: m.range) else { return nil }
+                let angoli = [r.topLeft, r.bottomLeft, r.topRight, r.bottomRight], x = angoli.map { Double($0.x) * w }, y = angoli.map { Double($0.y) * h - pendenza * Double($0.x) * w }
+                let alta = y.max()! - y.min()!, spazio = 0.12 * alta   // Vision divide la riga tra le parole senza lasciare lo spazio in mezzo
+                return .init(r: CGRect(x: x.min()! + spazio, y: y.min()!, width: max(1, x.max()! - x.min()! - 2 * spazio), height: alta), testo: String(m.output).replacing(" ", with: ""))
+            }
+        }
     }
 
     // MARK: Immagini
@@ -121,9 +148,9 @@ enum FotoScontrino {
         })
     }
 
-    private static func disegna(_ pagine: [PDFPage]) -> Data? {
+    static func disegna(_ pagine: [PDFPage], larghezza: Int = larghezzaArchivio) -> Data? {
         let fogli = pagine.map { $0.bounds(for: .mediaBox) }, larga = fogli.map(\.width).max() ?? 0, alta = fogli.reduce(0) { $0 + $1.height }
-        guard let quadro = tela(larga, alta, scala: Double(larghezzaArchivio) / larga) else { return nil }
+        guard let quadro = tela(larga, alta, scala: Double(larghezza) / larga) else { return nil }
         quadro.translateBy(x: 0, y: alta)
         for (p, f) in zip(pagine, fogli) {
             quadro.translateBy(x: 0, y: -f.height)

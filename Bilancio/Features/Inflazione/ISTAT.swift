@@ -7,7 +7,7 @@ import SwiftData
 enum ISTAT {
     static let generale = "00"
     /// Beni alimentari, per la cura della casa e della persona: ciò che si compra al supermercato.
-    static let carrello = "FOODHPC"
+    nonisolated static let carrello = "FOODHPC"
 
     /// Codice della voce → mese ("2026-11") → indice, base 2025 = 100.
     typealias Serie = [String: [String: Double]]

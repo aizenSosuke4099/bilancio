@@ -214,20 +214,22 @@ private extension Automazione {
         case .scontrino: ["Apri **Impostazioni** e tocca **Tasto Azione**.",
                           "Scorri fino a **Comando rapido** e tocca **Scegli un comando rapido…**",
                           "Cerca Bilancio e scegli **Fotografa scontrino**."]
-        case .aggiorna: ["In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Aggiorna Bilancio**.",
-                         "Tocca **Automazioni**, scegli **App** e seleziona un'app che apri ogni giorno.",
-                         "Lascia **Aperta** e scegli **Esegui immediatamente**."]
-        case .wallet: ["In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Registra pagamento**.",
-                       "Tocca i tre campi dell'azione. In ognuno metti **Input comando rapido**, toccalo ancora e scegli **Importo**, **Esercente** o **Carta o biglietto**.",
-                       "Tocca **Automazioni**, scegli **Wallet** e seleziona le carte.",
-                       "Scegli **Esegui immediatamente**.",
-                       "Apri i **Dettagli** del comando, tocca **Privacy** e accendi **Consenti esecuzione quando bloccato**.",
+        case .aggiorna: ["In **Comandi Rapidi** tocca **+**, poi **Modifica**. Sotto **Cerca** tocca **Automazioni** e scegli **App**.",
+                         "Nel blocco che compare tocca **App** e scegli un'app che apri ogni giorno. Lascia **Aperta**.",
+                         "Tocca **Cerca** e aggiungi **Aggiorna Bilancio**."]
+        // prima il blocco dell'automazione: solo dopo si può scegliere «Transazione» o «Notifica». «Input comando rapido» non le ha dentro
+        case .wallet: ["In **Comandi Rapidi** tocca **+**, poi **Modifica**.",
+                       "Sotto **Cerca** tocca **Automazioni** e scegli **Wallet**.",
+                       "Tocca **Cerca** e aggiungi **Registra pagamento**.",
+                       "Tocca **0**, poi **Seleziona variabile** e **Transazione**. Ritocca la parola azzurra e scegli **Importo**.",
+                       "Fai lo stesso con **Esercente** e con **Carta**: lì scegli **Esercente** e **Carta o biglietto**.",
                        "Fai il primo pagamento a telefono sbloccato: iOS può chiederti il permesso."]
-        case .notifica: ["Accendi gli avvisi di spesa nell'app della carta.",
-                         "In **Comandi Rapidi** crea un **Nuovo comando** e aggiungi l'azione **Registra pagamento da notifica**.",
-                         "In **Titolo**, **Sottotitolo** e **Corpo** metti **Input comando rapido** e scegli la voce con lo stesso nome. In **Carta** scrivi il nome della carta.",
-                         "Tocca **Automazioni**, scegli **Notifica**, l'app della carta e **Esegui immediatamente**.",
-                         "Apri i **Dettagli** del comando, tocca **Privacy** e accendi **Consenti esecuzione quando bloccato**."]
+        case .notifica: ["Nell'app della carta accendi l'avviso per ogni spesa.",
+                         "In **Comandi Rapidi** tocca **+**, poi **Modifica**. Sotto **Cerca** tocca **Automazioni** e scegli **Notifica**.",
+                         "Nel blocco che compare tocca **App** e scegli l'app della carta.",
+                         "Tocca **Cerca** e aggiungi **Registra pagamento da notifica**.",
+                         "Tocca **Titolo**, poi **Seleziona variabile** e **Notifica**. Ritocca la parola azzurra e scegli **Titolo**. Fai lo stesso con **Sottotitolo** e **Corpo**.",
+                         "In **Carta** scrivi come la chiami tu: la prima volta ti chiedo a quale conto corrisponde."]
         }
     }
 
@@ -235,8 +237,8 @@ private extension Automazione {
         switch self {
         case .scontrino: "Puoi fotografarne più di uno di fila. L'addebito della carta lo collego io quando arriva."
         case .aggiorna: "Le banche si leggono al massimo ogni 6 ore: senza di te davanti non concedono di più. Quando apri Bilancio si aggiorna comunque."
-        case .wallet: "Vale per i pagamenti in negozio. Quelli in rete e con la carta fisica arrivano con l'estratto, o dalle notifiche. In qualche versione di iOS il passo 2 dice **Input automazione**."
-        case .notifica: "Codici, saldi e pubblicità si scartano. Se la stessa spesa arriva anche da Wallet ne resta una. Se iOS chiede conferma ogni volta, il pagamento arriva quando la tocchi."
+        case .wallet: "Alla fine si legge: Registra **Importo** EUR da **Esercente** con **Carta o biglietto**. Vale per i pagamenti in negozio: quelli in rete e con la carta fisica arrivano con l'estratto, o dalle notifiche."
+        case .notifica: "Codici, saldi e pubblicità si scartano. Se la stessa spesa arriva anche da Wallet ne resta una. Serve solo per le carte che non si collegano: le banche collegate mandano già tutto."
         }
     }
 }

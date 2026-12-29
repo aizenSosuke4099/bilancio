@@ -114,6 +114,8 @@ import SwiftData
     var importoFiscale: Double?
     /// Per chi è la spesa ("" = per sé): alcuni limiti valgono per persona.
     var personaFiscale: String = ""
+    /// Al distributore: quanto costava al litro (il metano al chilo), se l'utente l'ha scritto. I litri si ricavano dall'importo, che può cambiare con l'addebito.
+    var prezzoUnitario: Double?
 
     var conto: Conto?
     var categoria: Categoria?
@@ -124,6 +126,8 @@ import SwiftData
     @Relationship(deleteRule: .nullify, inverse: \Movimento.rimborsoDi) var rimborsi: [Movimento] = []
     /// Operazioni di investimento generate da questo movimento (es. PAC ripartito sugli ETF): si cancellano con lui.
     @Relationship(deleteRule: .cascade, inverse: \Operazione.movimento) var operazioni: [Operazione] = []
+    /// Cosa si è messo nel serbatoio, insieme a `prezzoUnitario`.
+    var carburante: Prodotto?
 
     init(data: Date, importo: Double, tipo: TipoMovimento, titolo: String, origine: Origine, stato: StatoMovimento = .daConfermare, conto: Conto? = nil, categoria: Categoria? = nil) {
         self.data = data
@@ -268,6 +272,7 @@ import SwiftData
     var categoria: Categoria?
 
     @Relationship(deleteRule: .nullify, inverse: \RigaScontrino.prodotto) var righe: [RigaScontrino] = []
+    @Relationship(deleteRule: .nullify, inverse: \Movimento.carburante) var rifornimenti: [Movimento] = []
 
     init(nome: String, unita: String = "pz", formato: Double? = nil) {
         self.nome = nome

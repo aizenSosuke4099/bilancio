@@ -232,7 +232,7 @@ enum ArchivioEsercenti {
         testo(nome).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
     }
 
-    private static func righe(_ nome: String) -> [[String]] {
+    static func righe(_ nome: String) -> [[String]] {
         righeSemplici(nome).map { $0.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) } }
     }
 

@@ -178,7 +178,7 @@ struct ScontrinoInRevisione {
         righe = b.righe.map { r in
             let generica = ParserScontrino.generica(r.testo)
             var x = RigaInRevisione(r)
-            x.nomeProdotto = generica ? "" : RepartiScontrino.esteso(r.nomeProdotto)
+            x.nomeProdotto = generica ? "" : (sottocategoria == "Carburante" ? Carburante.nome(di: r.testo) : nil) ?? RepartiScontrino.esteso(r.nomeProdotto)
             // una proposta di Apple Intelligence nasce al supermercato: al bar "CAFFE" non è un pacco di caffè
             if !generica, let regola = Classificatore.regola(chiave: Classificatore.chiaveRiga(r.testo), ambito: .rigaScontrino, in: context), diTutto || !regola.proposta {
                 x.categoria = regola.categoria
@@ -601,7 +601,7 @@ enum SalvataggioScansione {
 
     /// Un prodotto senza acquisti non serve a niente e non si potrebbe eliminare da nessuna parte.
     static func eliminaSenzaAcquisti(_ prodotti: Set<Prodotto>, in context: ModelContext) {
-        for p in prodotti where !p.isDeleted && p.righe.allSatisfy(\.isDeleted) { context.delete(p) }
+        for p in prodotti where !p.isDeleted && p.righe.allSatisfy(\.isDeleted) && p.rifornimenti.allSatisfy(\.isDeleted) { context.delete(p) }
     }
 
     /// Nomi dei negozi già in archivio, dal più usato.

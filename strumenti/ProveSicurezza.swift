@@ -199,7 +199,7 @@ enum ProveSicurezza {
                 let nome = key.stringValue, n = nome.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 28 + 1   // campi diversi, valori diversi
                 let riferimenti = ["conto", "categoria", "movimento", "ricorrenza", "scontrino", "prodotto", "strumento", "piano"]
                 let valore: Any = switch type {
-                case is String.Type: nome == "id" ? esempio.prefisso : nome == "foto" ? BackupAperto.nomeFoto(foto) : nome == "rimborsoDi" ? "movimento-1"
+                case is String.Type: nome == "id" ? esempio.prefisso : nome == "foto" ? BackupAperto.nomeFoto(foto) : nome == "rimborsoDi" ? "movimento-1" : nome == "carburante" ? "prodotto-1"
                     : riferimenti.contains(nome) ? nome + "-1" : "x-" + nome
                 case is Double.Type: Double(n) + 0.5
                 case is Int.Type: n + 40

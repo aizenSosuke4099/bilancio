@@ -232,6 +232,12 @@ alcune banche chiedono una seconda conferma. Se chiudi l'app a metà riprende da
 Se la banca ti dice di scaricare la sua app, che hai già, è perché il browser predefinito dell'iPhone non è Safari e non sa passarle il
 collegamento: chiudi la pagina e scegli **Riprova con Safari**.
 
+Se compare «Prima questa banca va aggiunta nel tuo pannello», aprilo dal pulsante, tocca *Link accounts*, scegli la banca e accedi: è il modo in
+cui Enable Banking sa che il conto è tuo. Poi torna nell'app e riprova.
+
+**PayPal si collega come una banca.** Un acquisto pagato con PayPal arriva due volte, da PayPal col nome del negozio e dalla banca o dalla carta come
+addebito di PayPal: resta una spesa sola, quella col nome del negozio, e l'addebito diventa uno spostamento. Lo stesso per i rimborsi.
+
 Certe banche mandano solo data e importo di ogni movimento (Trade Republic). Che cosa sono lo dice il loro estratto: importalo, e i movimenti già
 arrivati si completano.
 
@@ -316,7 +322,7 @@ l'ultima volta.
 | **Scontrino col tasto Azione** | tieni premuto il tasto e si apre la fotocamera |
 | **Aggiornamento da solo** | quando apri un'app che usi ogni giorno, Bilancio legge le tue banche senza aprirsi, al massimo ogni 6 ore |
 | **Pagamenti con Apple Pay** | l'automazione di Wallet registra importo, esercente e carta, anche a telefono bloccato: serve soprattutto per le carte che non si collegano |
-| **Acquisti dalle notifiche** (iOS 27) | legge gli avvisi di spesa dell'app della carta, quindi anche gli acquisti in rete. Codici, saldi, bonifici e pubblicità si scartano |
+| **Acquisti dalle notifiche** (iOS 27) | legge gli avvisi di spesa dell'app della carta, quindi anche gli acquisti in rete. Codici, saldi, riepiloghi della settimana o del mese, bonifici e pubblicità si scartano |
 
 **Che cosa succede a un pagamento.** Conta subito e aspetta l'addebito. Quando arriva, dalla banca o dall'estratto, resta un movimento solo; lo
 stesso se hai fotografato lo scontrino. Se la cifra cambia dopo la cassa, per la mancia o la cauzione del benzinaio, vale quella addebitata. Se
@@ -424,8 +430,11 @@ Altri automatismi:
 Risponde a due domande diverse, e non le mescola.
 
 - **La tua inflazione**: quanta parte della tua spesa degli ultimi 12 mesi va in ogni categoria, per la variazione annua della voce **ISTAT**
-  corrispondente. Di affitto, abbonamenti e altri pagamenti fissi si usa il prezzo pagato davvero. Spendere di più non è inflazione: contano solo i
-  prezzi. Servono almeno 28 giorni di spese.
+  corrispondente. Di affitto, abbonamenti e altri pagamenti fissi si usa il prezzo pagato davvero, e così dei prodotti ricomprati nello stesso
+  negozio. Spendere di più non è inflazione: contano solo i prezzi. Servono almeno 28 giorni di spese.
+- **Il carburante**: nella pagina di un pagamento al distributore si può scrivere, se si vuole, che carburante era e quanto costava al litro (il
+  metano al chilo). L'app ricorda l'ultimo scelto, ricava i litri e tiene la storia del prezzo, distributore per distributore. Se fotografi lo
+  scontrino li legge da lì.
 - **Il tuo carrello**, dagli scontrini: ogni prodotto si confronta con sé stesso, **nello stesso negozio**, dal primo all'ultimo mese in cui l'hai
   comprato; media geometrica pesata sulla spesa. L'ISTAT è misurato sugli stessi mesi, senza riportare niente su base annua: +2% in tre mesi resta
   +2% in tre mesi. Cambiare negozio non è un rincaro: è la pagina **Dove costa meno**.

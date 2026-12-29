@@ -318,6 +318,19 @@ struct VoceInflazioneView: View {
                     Text("Di un pagamento fisso conosco il prezzo, quindi uso quello. Per i mesi prima del primo pagamento che ho visto uso l'aumento medio in Italia.").foregroundStyle(Tinta.secondario)
                 }
             }
+            if !voce.prodotti.isEmpty {
+                Section {
+                    ForEach(voce.prodotti.prefix(6)) { s in
+                        Apri { DettaglioProdottoInflazione(storia: s) } label: {
+                            let cambi = s.variazioni(da: Date().aggiungendo(mesi: -12), a: .distantFuture)
+                            RigaInflazione(nome: s.nome, dettaglio: s.validi.last.map { "\($0.negozio), \($0.data.meseAnno)" }, valore: s.validi.last.map { s.mostra($0.prezzo) } ?? "",
+                                           nota: cambi.isEmpty ? nil : CalcoloInflazione.media(cambi).segno)
+                        }
+                    }
+                } header: { Text("Il prezzo che paghi tu") } footer: {
+                    Text("Di ciò che ricompri nello stesso posto conosco il prezzo, quindi uso quello. Per il resto uso l'aumento medio in Italia.").foregroundStyle(Tinta.secondario)
+                }
+            }
             Section {
                 NavigationLink(value: Destinazione.spese(voce.ambito)) { LabeledContent("Le tue spese", value: voce.spesa.euroTondo) }
             } footer: {

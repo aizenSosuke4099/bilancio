@@ -158,7 +158,7 @@ struct DettaglioProdottoInflazione: View {
         }
         Section {
             ForEach(storia.acquisti.reversed()) { a in
-                Apri { ScontrinoSalvato(id: a.scontrino) } label: {
+                Apri { ProvaDelPrezzo(id: a.prova) } label: {
                     RigaInflazione(nome: a.data.formatted(Date.stile.day().month(.abbreviated).year()), dettaglio: [a.negozio, a.escluso?.spiegazione].compactMap { $0 }.joined(separator: ". "),
                                    valore: a.confezione.valuta(a.valuta) + (storia.sfuso ? "/\(storia.unita)" : ""), nota: storia.sfuso ? "\(a.quantita.quote) \(storia.unita)" : (a.quantita == 1 ? nil : "× \(a.quantita.quote)"))
                 }
@@ -205,7 +205,7 @@ struct DettaglioProdottoInflazione: View {
             .accessibilityLabel("Prezzi nel tempo")
             .accessibilityValue(validi.suffix(12).map { "\($0.data.breve), \($0.negozio), \(storia.mostra($0.prezzo))" }.joined(separator: "; "))
             if let scelto {
-                Apri { ScontrinoSalvato(id: scelto.scontrino) } label: {
+                Apri { ProvaDelPrezzo(id: scelto.prova) } label: {
                     LabeledContent("\(scelto.data.breve), \(scelto.negozio)", value: storia.mostra(scelto.prezzo)).font(.subheadline)
                 }
             }
@@ -213,7 +213,12 @@ struct DettaglioProdottoInflazione: View {
     }
 }
 
-/// Lo scontrino da cui viene un prezzo.
+/// Da dove viene un prezzo: il pagamento di un rifornimento, o lo scontrino.
+private struct ProvaDelPrezzo: View {
+    let id: PersistentIdentifier
+    var body: some View { if id.entityName == "Movimento" { VistaDestinazione(destinazione: .movimento(id)) } else { ScontrinoSalvato(id: id) } }
+}
+
 private struct ScontrinoSalvato: View {
     @Query private var trovati: [Scontrino]
     init(id: PersistentIdentifier) { _trovati = Query(filter: #Predicate { $0.persistentModelID == id }) }
@@ -321,6 +326,7 @@ private struct SceltaProdottoDaUnire: View {
     private func unisci() {
         guard let altro = daUnire else { return }
         for r in Array(altro.righe) { r.prodotto = destinazione }
+        for m in Array(altro.rifornimenti) { m.carburante = destinazione }
         if destinazione.formato == nil, destinazione.unita == altro.unita { destinazione.formato = altro.formato }
         if destinazione.categoria == nil { destinazione.categoria = altro.categoria }
         aggiornaRegole(da: altro.nome, a: destinazione.nome, in: context)

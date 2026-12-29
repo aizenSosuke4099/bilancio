@@ -21,6 +21,9 @@ struct MovimentoEditorView: View {
     @State private var sottocategoria: String
     @State private var conto: Conto?
     @State private var nota: String
+    /// Al distributore, facoltativi: cosa si è messo e quanto costava al litro.
+    @State private var carburante: String
+    @State private var prezzoLitro: String
     /// La correzione vale per tutto l'esercente, passato e futuro.
     @State private var perTutti = true
     /// Com'era quando l'editor si è aperto: una sincronizzazione può cambiarlo mentre l'utente scrive.
@@ -45,6 +48,8 @@ struct MovimentoEditorView: View {
         _sottocategoria = State(initialValue: movimento?.sottocategoria ?? "")
         _conto = State(initialValue: movimento?.conto)
         _nota = State(initialValue: movimento?.nota ?? "")
+        _carburante = State(initialValue: movimento?.carburante?.nome ?? "")
+        _prezzoLitro = State(initialValue: movimento?.prezzoUnitario?.formatted(.number.precision(.fractionLength(2...3))) ?? "")
         _aperto = State(initialValue: movimento.map(Correzioni.Modifica.init))
         // dietro un marketplace c'è di tutto: correggere un acquisto non dice niente degli altri
         _perTutti = State(initialValue: movimento.map { !Classificatore.correzioneSoloQui($0) } ?? true)
@@ -80,9 +85,13 @@ struct MovimentoEditorView: View {
 
     private func corretto(_ m: Movimento) -> Bool { Correzioni.corretto(m, scelta) }
 
+    private var alDistributore: Bool { tipo == .spesa && sottocategoria == "Carburante" }
+    private var prezzoCarburante: Double? { alDistributore ? Carburante.prezzo(prezzoLitro) : nil }
+    private func rifornimentoCambiato(_ m: Movimento) -> Bool { prezzoCarburante != m.prezzoUnitario || (prezzoCarburante != nil && carburante != m.carburante?.nome) }
+
     private var modificato: Bool {
         guard let m = movimento else { return true }
-        return corretto(m) || Correzioni.importoCambiato(m, importoFirmato ?? 0, valuta: valuta) || data != m.data || conto?.persistentModelID != m.conto?.persistentModelID || nota != m.nota
+        return corretto(m) || rifornimentoCambiato(m) || Correzioni.importoCambiato(m, importoFirmato ?? 0, valuta: valuta) || data != m.data || conto?.persistentModelID != m.conto?.persistentModelID || nota != m.nota
     }
 
     /// Conti attivi più quello già assegnato se è archiviato (altrimenti il Picker resta senza selezione).
@@ -123,6 +132,7 @@ struct MovimentoEditorView: View {
                 }
             }
 
+            if alDistributore { rifornimento }
             if let m = movimento, corretto(m), stessi.count > 1 || !m.chiave.isEmpty { valePer(m) }
             if let m = movimento { collegamenti(m) }
 
@@ -179,6 +189,31 @@ struct MovimentoEditorView: View {
         } message: {
             Text(errore ?? "")
         }
+    }
+
+    // MARK: Rifornimento
+
+    private var rifornimento: some View {
+        let tipi = Carburante.tipi, unita = tipi.first { $0.nome == carburante }?.unita ?? movimento?.carburante?.unita ?? "l"
+        return Section {
+            Picker("Carburante", selection: $carburante) {
+                ForEach(tipi.map(\.nome) + (carburante.isEmpty || tipi.contains { $0.nome == carburante } ? [] : [carburante]), id: \.self) { Text($0).tag($0) }
+            }
+            LabeledContent(unita == "kg" ? "Prezzo al chilo" : "Prezzo al litro") {
+                TextField("1,789", text: $prezzoLitro).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
+            }
+            if let prezzo = prezzoCarburante, let v = importoFirmato {
+                LabeledContent(unita == "kg" ? "Chili" : "Litri", value: "\((abs(v) / prezzo).formatted(.number.precision(.fractionLength(0...1)))) \(unita)")
+                if let p = movimento?.carburante, p.nome == carburante {
+                    Apri { DettaglioProdottoInflazione(prodotto: p) } label: { Label("Com'è cambiato il prezzo", systemImage: "chart.line.uptrend.xyaxis") }
+                }
+            }
+        } header: {
+            Text("Rifornimento")
+        } footer: {
+            Text("Facoltativo. Col prezzo che paghi tu l'inflazione è più precisa, e vedi quale distributore costa meno.").foregroundStyle(Tinta.secondario)
+        }
+        .onAppear { if carburante.isEmpty { carburante = Carburante.ultimo(in: context) ?? tipi[0].nome } }
     }
 
     /// Con lo scontrino decidono le sue righe: va detto quali seguono la categoria del movimento.
@@ -251,7 +286,9 @@ struct MovimentoEditorView: View {
             // relazioni dopo l'inserimento, così stanno nello stesso contesto
             m.conto = conto
             m.categoria = s.categoria
+            if let prezzo = prezzoCarburante { Carburante.segna(carburante, prezzo: prezzo, su: m, in: context) }
         }
+        if let m = movimento, rifornimentoCambiato(m) { Carburante.segna(carburante, prezzo: prezzoCarburante, su: m, in: context) }
         concludi()
     }
 

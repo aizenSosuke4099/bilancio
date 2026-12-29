@@ -17,7 +17,7 @@ struct LetturaNotifica: Equatable {
         })).split(separator: "\n").map { $0.split(separator: " ").joined(separator: " ") }.filter { !$0.isEmpty }.joined(separator: "\n")
         let parole = Classificatore.normalizza(testo)
         let rimborso = Classificatore.contiene(parole, Self.rimborsi)
-        guard rimborso || Classificatore.contiene(parole, Self.pagamenti), !Classificatore.contiene(parole, Self.nonFatti),
+        guard rimborso || Classificatore.contiene(parole, Self.pagamenti), !Classificatore.contiene(parole, Self.nonFatti), !parole.contains(Self.periodo),
               rimborso || !Classificatore.contiene(parole, Self.altriMovimenti) else { return nil }
 
         let importi = Self.unImporto.matches(in: testo, range: NSRange(testo.startIndex..., in: testo)).compactMap { m -> (dove: Range<String.Index>, valore: Double, valuta: String)? in
@@ -46,10 +46,14 @@ struct LetturaNotifica: Equatable {
         "autorizza", "approva", "conferma il", "conferma l", "conferma la", "confermi", "per confermare", "per autorizzare", "per approvare", "da autorizzare", "da confermare", "in attesa di", "richiesta di", "richiede",
         "otp", "il codice", "tuo codice", "codice di", "codice per", "password", "non condividere", "non comunicare",
         "sara addebitato", "sara addebitata", "verra addebitato", "verra addebitata", "prossimo addebito", "prossimo pagamento", "prossima rata", "scade", "scadra", "scadenza", "in scadenza", "promemoria", "ricordati", "previsto", "programmato",
-        "questo mese", "questa settimana", "nel mese", "finora", "in totale", "riepilogo", "limite", "plafond", "budget", "estratto conto", "ricevi", "ottieni", "vinci", "approfitta", "scopri",
+        "questo mese", "questa settimana", "nel mese", "finora", "in totale", "un totale", "totale di", "riepilogo", "limite", "plafond", "budget", "estratto conto", "ricevi", "ottieni", "vinci", "approfitta", "scopri",
+        "settimana", "settimanale", "settimanali", "mensile", "mensili", "scorso mese", "ultimi giorni", "negli ultimi", "situazione", "andamento", "in media", "media di", "spesa media", "dovuto", "dovuta", "minimo", "da pagare", "da versare", "entro il", "saldo della carta",
+        "saldo carta", "saldo della tua carta", "saldo attuale", "saldo mensile", "saldo contabile",
         "declined", "rejected", "refused", "failed", "unsuccessful", "not authorised", "not authorized", "cancelled", "canceled", "blocked", "insufficient",
         "approve", "to confirm", "confirm your", "confirm the", "confirm this", "verify", "verification", "one time", "passcode", "security code", "your code", "code is", "do not share", "never share", "request", "requested",
-        "will be", "due", "upcoming", "scheduled", "reminder", "this month", "this week", "so far", "in total", "summary", "limit", "budget", "statement"]
+        "will be", "due", "upcoming", "scheduled", "reminder", "this month", "this week", "last week", "last month", "weekly", "monthly", "since", "so far", "in total", "total of", "summary", "snapshot", "average", "minimum", "limit", "budget", "statement", "current balance"]
+    /// "dal 20/12 al 27/12", "dal 20 al 27 dicembre", "ultimi 7 giorni", "3 operazioni": la cifra è di più spese insieme.
+    private static let periodo = #/\bdal? \d{1,2}(?: \d{1,2}| \p{L}+)?(?: \d{2,4})? al \d|\b(?:ultimi|ultime|last|past) \d+\b|\b\d+ (?:operazioni|transazioni|acquisti|pagamenti|spese|transactions|purchases|payments)\b/#
     /// Soldi che si spostano senza comprare niente.
     private static let altriMovimenti = [
         "bonifico", "bonifici", "accredito", "accreditato", "accreditati", "hai ricevuto", "ricevuto da", "ricevuto il", "pagamento ricevuto", "ti ha inviato", "ti ha pagato", "stipendio", "ricaricato", "ricarica effettuata", "ricarica completata",
@@ -193,6 +197,13 @@ extension LetturaNotifica {
             ("Ricarica effettuata: 50,00 €", nil, "", ""), ("Your account was topped up with €50", nil, "", ""), ("Questo mese hai speso 1.234,00 €", nil, "", ""), ("You've spent €850 so far this month", nil, "", ""),
             ("Hai speso 900 € e stai per superare il limite di 1.000 €", nil, "", ""), ("Il tuo estratto conto è pronto: addebito di 512,30 € il 5 febbraio", nil, "", ""),
             ("Il prossimo pagamento di 9,99 € per Spotify sarà il 12 gennaio", nil, "", ""), ("Your payment of €500 is due tomorrow", nil, "", ""), ("Abbiamo ricevuto il tuo pagamento di 812,40 €", nil, "", ""),
+            // la situazione della carta, che certe mandano ogni settimana: cifre vere, ma di più spese insieme o ancora da pagare
+            ("American Express\nIl tuo saldo attuale è di 345,67 €", nil, "", ""), ("La tua situazione settimanale\nHai speso 120,50 € dal 20/12 al 27/12. Saldo: 512,30 €", nil, "", ""), ("Hai speso 120,50 € dal 20 al 27 dicembre", nil, "", ""),
+            ("Riepilogo: hai speso 88,00 € negli ultimi 7 giorni", nil, "", ""), ("3 transazioni recenti\nHai speso 89,40 €", nil, "", ""), ("Pagamento minimo dovuto: 50,00 € entro il 10/01/2027", nil, "", ""),
+            ("Abbiamo addebitato 512,30 € per il saldo della carta", nil, "", ""), ("Saldo carta: 512,30 €. Addebito su conto il 10/01/2027", nil, "", ""), ("La tua spesa media è di 85,00 €", nil, "", ""), ("Spesa settimanale: 64,20 €", nil, "", ""),
+            ("Your weekly snapshot: you've spent €123.45 since 21 December", nil, "", ""), ("Your current balance is €512.30. Payment of €50.00 minimum by 10 January", nil, "", ""), ("Your payment of €512.30 for last month was charged", nil, "", ""),
+            // e un acquisto vero che dice anche il saldo resta un acquisto
+            ("American Express\nAcquisto di 45,20 € presso LIBRERIA ALFA. Saldo: 512,30 €", 45.2, "EUR", "LIBRERIA ALFA"),
             ("Fai un acquisto di 50 € e ricevi 10 € di sconto", nil, "", ""), ("Saldo disponibile: 1.200,00 €", nil, "", ""), ("Buongiorno! Novità nell'app", nil, "", ""), ("Pagamento effettuato presso Esselunga", nil, "", ""), ("", nil, "", ""),
         ]
         for (testo, importo, valuta, esercente) in casi {

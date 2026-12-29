@@ -74,7 +74,6 @@ enum FileBroker {
             var riga = republic && operazione == nil ? rigaTR(cella(.tipo).replacing("_", with: " "), testo ?? nome, netto.centesimi, data)
                 : ParserEstratto.Riga(data: data, descrizione: republic ? testo ?? [cella(.tipo), nome, isin].joined(separator: " ") : titolo ? [cella(.tipo), nome, isin].joined(separator: " ")
                     : senzaTitolo + (nome.nilSeVuota ?? testo ?? cella(.tipo)), importo: netto.centesimi)
-            letto.resto += netto - riga.importo
             guard riga.importo != 0 else { continue }
             riga.valuta = cella(.valuta).uppercased().wholeMatch(of: #/[A-Z]{3}/#).map { String($0.output) }
             if republic {
@@ -117,7 +116,7 @@ enum FileBroker {
 
     // MARK: Il PDF di Trade Republic
 
-    private struct Parola { let r: CGRect; let testo: String }
+    private typealias Parola = ParserEstratto.Parola
 
     /// L'estratto conto di Trade Republic. La data sta su due o tre righe ("16 / mag / 2027") e il resto della riga è centrato lì: ogni parola è del
     /// movimento col centro più vicino. L'ultimo importo è il saldo, che dice anche se l'altro è entrato o uscito.
@@ -130,7 +129,7 @@ enum FileBroker {
         letto.colonne = .init()
         for i in 0..<documento.pageCount {
             guard let pagina = documento.page(at: i) else { continue }
-            var parole = parole(pagina)
+            var parole = ParserEstratto.parole(pagina)
             // dopo i movimenti ci sono il riepilogo e i fondi monetari in cui la banca tiene i soldi: un'altra tabella
             let fine = parole.first { ["PANORAMICA", "SALDENÜBERSICHT", "BALANCE"].contains($0.testo) }?.r.midY
             if let fine { parole.removeAll { $0.r.midY < fine } }
@@ -239,14 +238,24 @@ enum FileBroker {
         for i in righe.indices { if let t = righe[i].titoli, let n = noti[t.isin] { (righe[i].titoli!.nome, righe[i].titoli!.tipo) = (n.nome, n.tipo) } }
     }
 
-    private static func parole(_ pagina: PDFPage) -> [Parola] {
-        guard let testo = pagina.string else { return [] }
-        return testo.split(whereSeparator: \.isWhitespace).compactMap { p in
-            pagina.selection(for: NSRange(p.startIndex..<p.endIndex, in: testo)).map { $0.bounds(for: pagina) }.flatMap { $0.width > 0 ? Parola(r: $0, testo: String(p)) : nil }
+    // MARK: Dal file agli strumenti
+
+    /// Certi file calcolano gli importi da quote arrotondate: delle vendite fatte per svuotare il conto può mancare un centesimo. Il conto di un broker non
+    /// va sotto zero: se dopo un prelievo ne mancano uno o due, stavano nell'ultima vendita.
+    static func pareggia(in context: ModelContext) {
+        for c in (try? context.fetch(FetchDescriptor<Conto>(predicate: #Predicate { $0.ebAccountUid == nil }))) ?? [] where Portafoglio.èBroker(c) && c.saldoInizialeData == nil {
+            func prelievo(_ m: Movimento) -> Bool { m.tipo == .giroconto && m.importo < 0 }
+            let movimenti = c.movimenti.sorted { (calendario.startOfDay(for: $0.data), prelievo($0) ? 1 : 0) < (calendario.startOfDay(for: $1.data), prelievo($1) ? 1 : 0) }
+            var saldo = c.saldoIniziale
+            for (i, m) in movimenti.enumerated() {
+                saldo = (saldo + Abbinamento.nelConto(m)).centesimi
+                guard prelievo(m), saldo < 0, saldo > -0.025, let v = movimenti[..<i].last(where: { $0.importo > 0 && $0.tipo == .investimento && ($0.idEsterno ?? "").hasPrefix("file:") && $0.fonte != .utente }) else { continue }
+                Contabilita.imposta(v, importoInValuta: (Abbinamento.nelConto(v) - saldo).centesimi, valuta: c.valuta)
+                if let op = v.operazioni.first { op.importo = (op.importo - saldo).centesimi }
+                saldo = 0
+            }
         }
     }
-
-    // MARK: Dal file agli strumenti
 
     static func suggerimento(_ t: Titoli, con s: Schedario) -> Suggerimento {
         let provento = t.operazione.provento
@@ -351,6 +360,23 @@ extension FileBroker {
             precondition(ImportEstratto.voci(r.letto, su: tr, in: b.ctx).allSatisfy { $0.stato == .presente })
             ImportEstratto.annulla(r.i, in: b.ctx)
             precondition(strumenti(b).isEmpty && b.movimenti.filter { $0.conto === tr }.count == 4 && azioni.muto && azioni.daRiconoscere && !entrata.coppia.isEmpty && PAC.daAssegnare(in: b.ctx).isEmpty, b.elenco)
+        }
+        do {   // le quote del file sono arrotondate: svuotando il conto manca un centesimo, che era nell'ultima vendita
+            let b = BancoDiProva(), testo = """
+                Data;Ora;Tipo;Direzione;Nome;Descrizione originale;ISIN;Tipo strumento;Quantità;Prezzo;Controvalore;Commissione;Imposte;Importo netto;Valuta;Stato
+                2027-01-10;;Deposito;;Scalable Capital Broker deposito;Scalable Capital Broker deposito;;;;;;;;100;EUR;Regolata
+                2027-01-11;08:36:42;Acquisto;Acquisto;iShares Core MSCI World (Acc);iShares Core MSCI World;IE00B4L5Y983;ETF;1;80;80;;;-80;EUR;Regolata
+                2027-02-10;13:00:00;Vendita;Vendita;iShares Core MSCI World (Acc);iShares Core MSCI World;IE00B4L5Y983;ETF;1;90,3344;90,3344;0,99;;89,3444;EUR;Regolata
+                2027-02-12;;Prelievo;;Scalable Capital Broker prelievo;Scalable Capital Broker prelievo;;;;;;;;-109,35;EUR;Regolata
+                2027-03-01;;Deposito;;Scalable Capital Broker deposito;Scalable Capital Broker deposito;;;;;;;;50;EUR;Regolata
+                """, r = porta(testo, b)
+            precondition(Contabilita.saldo(r.conto).centesimi == 49.99, "\(Contabilita.saldo(r.conto))")
+            for _ in 1...2 { pareggia(in: b.ctx) }   // la seconda volta non c'è più niente da pareggiare
+            try! b.ctx.save()
+            let vendita = b.movimenti.first { $0.importo > 80 && $0.tipo == .investimento }!
+            precondition(Contabilita.saldo(r.conto).centesimi == 50 && vendita.importo == 89.35 && strumenti(b).count == 1, "\(Contabilita.saldo(r.conto)) \(b.elenco)")
+            // lo stesso file di nuovo: la riga si riconosce anche se adesso vale un centesimo in più
+            precondition(ImportEstratto.voci(r.letto, su: r.conto, in: b.ctx).allSatisfy { $0.stato == .presente })
         }
         do {   // Scalable non si collega: il conto nasce dal file, e i versamenti verso di lei diventano spostamenti
             let b = BancoDiProva(), corrente = b.conto("Banca Blu")

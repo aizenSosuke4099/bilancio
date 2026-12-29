@@ -376,24 +376,33 @@ enum ParserEstratto {
 
     // MARK: PDF
 
+    /// Una parola col suo posto sulla pagina, che ha lo zero in basso.
+    struct Parola { let r: CGRect; let testo: String }
+
+    /// Nell'ordine di PDFKit. `selection(for:)` e non `characterBounds(at:)`: quello conta i caratteri senza gli a capo e va fuori posto.
+    static func parole(_ pagina: PDFPage) -> [Parola] {
+        guard let testo = pagina.string else { return [] }
+        return testo.split(whereSeparator: \.isWhitespace).compactMap { p in
+            pagina.selection(for: NSRange(p.startIndex..<p.endIndex, in: testo)).map { $0.bounds(for: pagina) }.flatMap { $0.width > 0 ? Parola(r: $0, testo: String(p)) : nil }
+        }
+    }
+
     /// Le righe come si vedono sulla pagina. `PDFPage.string` legge a colonne e stacca gli importi dalle descrizioni: qui le parole si
     /// raggruppano per altezza e si ordinano da sinistra a destra. Un vuoto largo (tra due colonne, tra negozio e città) resta doppio.
     static func righeVisive(_ pagina: PDFPage) -> String {
         guard let testo = pagina.string else { return "" }
-        if let lista = listaMovimenti(testo) { return lista }
-        // `selection(for:)` e non `characterBounds(at:)`: quello conta i caratteri senza gli a capo e va fuori posto
-        let parole = testo.split(whereSeparator: \.isWhitespace).compactMap { p -> (r: CGRect, testo: Substring)? in
-            guard let r = pagina.selection(for: NSRange(p.startIndex..<p.endIndex, in: testo))?.bounds(for: pagina), r.width > 0 else { return nil }
-            return (r, p)
-        }
-        var righe: [[(r: CGRect, testo: Substring)]] = []
+        return listaMovimenti(testo) ?? righeVisive(parole(pagina))
+    }
+
+    static func righeVisive(_ parole: [Parola]) -> String {
+        var righe: [[Parola]] = []
         for p in parole.sorted(by: { $0.r.minY > $1.r.minY }) {   // dalla cima della pagina
             if let ultima = righe.last?.first?.r, ultima.minY - p.r.minY < 0.4 * min(ultima.height, p.r.height) { righe[righe.count - 1].append(p) } else { righe.append([p]) }
         }
         var colonna: CGFloat?   // dove comincia la descrizione dell'ultimo movimento: ciò che la continua sta sotto, allineato, e si segna con un tab
         return righe.map { r in
             let riga = r.sorted { $0.r.minX < $1.r.minX }, altezza = r[0].r.height
-            func èData(_ p: Substring) -> Bool { p.wholeMatch(of: #/\d{1,2}[\/.\-]\d{1,2}[\/.\-]?(?:\d{4}|\d{2})?/#) != nil }
+            func èData(_ p: String) -> Bool { p.wholeMatch(of: #/\d{1,2}[\/.\-]\d{1,2}[\/.\-]?(?:\d{4}|\d{2})?/#) != nil }
             if èData(riga[0].testo) { colonna = riga.first { !èData($0.testo) }?.r.minX }
             var s = colonna.map { abs($0 - riga[0].r.minX) < 2 } == true ? "\t" : "", fine: CGFloat = 0
             for p in riga {

@@ -297,7 +297,7 @@ enum EnableBanking {
     static func spiega(_ codice: String, _ azione: Azione) -> String {
         switch (codice, azione) {
         case ("RETE", _): String(localized: "Non riesco a collegarmi a internet. Riprovo da solo.")
-        case ("NO_ACCOUNTS_ADDED", _): String(localized: "Nel Control Panel di Enable Banking non c'è ancora nessun conto: aggiungilo con «Link accounts», poi riprova.")
+        case ("NO_ACCOUNTS_ADDED", _): String(localized: "Prima questa banca va aggiunta nel tuo pannello di Enable Banking: lì tocca «Link accounts», scegli la banca e accedi. Poi torna qui e riprova.")
         case ("REDIRECT_URI_NOT_ALLOWED", _): String(localized: "Nell'applicazione su Enable Banking manca l'indirizzo di ritorno: aggiungi \(indirizzoRitorno)")
         case (_, .riprova): String(localized: "La banca non risponde. Riprovo da solo più tardi.")
         case (_, .aspetta): String(localized: "La banca ha ricevuto troppe richieste. Riprovo da solo tra qualche ora.")
@@ -308,6 +308,9 @@ enum EnableBanking {
         case (_, .segnala): String(localized: "Errore non previsto (\(codice)).")
         }
     }
+
+    /// Dove si aggiungono i conti che l'applicazione può leggere.
+    static let pannello = URL(string: "https://enablebanking.com/cp/applications")!
 
     /// Pagina ponte https (Enable Banking non accetta altri schemi) che rimanda a bilancio://callback. Vedi docs/callback/index.html.
     static let indirizzoRitorno = "https://aizensosuke4099.github.io/bilancio/callback/"

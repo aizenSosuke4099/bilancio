@@ -246,7 +246,7 @@ enum Pagamenti {
     }
 
     /// Ci ha scritto qualcosa l'utente: non si butta.
-    private static func annotato(_ m: Movimento) -> Bool { m.scontrino != nil || !m.nota.isEmpty || m.quotaAltri != nil || !m.rimborsi.isEmpty || !m.voceFiscale.isEmpty }
+    private static func annotato(_ m: Movimento) -> Bool { m.scontrino != nil || !m.nota.isEmpty || m.quotaAltri != nil || !m.rimborsi.isEmpty || !m.voceFiscale.isEmpty || m.prezzoUnitario != nil }
 
     /// Resta il pagamento, completato come se fosse arrivato prima lui: l'utente può averlo aperto davanti, e se l'estratto che lo conferma si annulla
     /// torna ad aspettare. L'addebito resta solo se ha già una storia sua: l'utente l'ha corretto, o è un prelievo coi suoi contanti.

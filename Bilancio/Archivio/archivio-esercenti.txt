@@ -3470,7 +3470,7 @@ vanguard | Vanguard | investimento |
 etica sgr | Etica SGR | investimento |
 buoni fruttiferi, buono fruttifero, cassa depositi e prestiti | Buoni fruttiferi postali | investimento |
 # fondi pensione negoziali (elenco 2026: edotto.com sui fondi idonei all'adesione automatica, più Perseo Sirio)
-fondo cometa | Cometa | investimento | pensione
+fondo cometa, cometa fondo pensione, fp cometa, fp comet | Cometa | investimento | pensione
 fonchim | Fonchim | investimento | pensione
 fondenergia | Fondenergia | investimento | pensione
 fondosanita, fondo sanita | FondoSanità | investimento | pensione

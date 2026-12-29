@@ -68,6 +68,7 @@ nonisolated enum BackupAperto {
         var quotaAltri: Double?, rimborsato: Double?, voceFiscale: String?, importoFiscale: Double?, personaFiscale: String?, rimborsoDi: String?
         /// Il JSON della banca, come testo.
         var datiBanca: String?, coppia: String?, importazione: String?
+        var carburante: String?, prezzoUnitario: Double?
     }
     struct RicorrenzaJ: Codable {
         var id, nome: String, importo: Double, tipo: String, giorno, ogniMesi: Int, attiva: Bool
@@ -201,7 +202,8 @@ nonisolated enum BackupAperto {
                                                  sottocategoria: $0.sottocategoria, chiave: $0.chiave, fonte: $0.fonteRaw, mcc: $0.mcc,
                                                  ibanControparte: $0.ibanControparte, codiceOperazione: $0.codiceOperazione, quotaAltri: $0.quotaAltri,
                                                  rimborsato: $0.rimborsato, voceFiscale: $0.voceFiscale, importoFiscale: $0.importoFiscale, personaFiscale: $0.personaFiscale, rimborsoDi: rif($0.rimborsoDi),
-                                                 datiBanca: $0.datiBanca.map { String(decoding: $0, as: UTF8.self) }, coppia: $0.coppia, importazione: $0.importazione) }
+                                                 datiBanca: $0.datiBanca.map { String(decoding: $0, as: UTF8.self) }, coppia: $0.coppia, importazione: $0.importazione,
+                                                 carburante: rif($0.carburante), prezzoUnitario: $0.prezzoUnitario) }
         a.ricorrenze = ricorrenze.map { RicorrenzaJ(id: id($0), nome: $0.nome, importo: $0.importo, tipo: $0.tipoRaw, giorno: $0.giorno,
                                                     ogniMesi: $0.ogniMesi, attiva: $0.attiva, ultimaGenerazione: $0.ultimaGenerazione,
                                                     conto: rif($0.conto), categoria: rif($0.categoria), automatica: $0.automatica, ignorata: $0.ignorata,
@@ -356,6 +358,7 @@ nonisolated enum BackupAperto {
             ctx.insert(m)
             m.conto = j.conto.flatMap { conti[$0] }; m.categoria = j.categoria.flatMap { categorie[$0] }
             m.ricorrenza = j.ricorrenza.flatMap { ricorrenze[$0] }
+            m.carburante = j.carburante.flatMap { prodotti[$0] }; m.prezzoUnitario = j.prezzoUnitario
             movimenti[j.id] = m
         }
         for j in a.movimenti { if let spesa = j.rimborsoDi { movimenti[j.id]?.rimborsoDi = movimenti[spesa] } }

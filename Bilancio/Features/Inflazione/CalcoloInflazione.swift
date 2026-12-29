@@ -52,7 +52,7 @@ enum CalcoloInflazione {
 
     /// Voce ISTAT (classificazione ECOICOP 2) di ogni categoria o "categoria/sottocategoria"; "a+b" = media delle due.
     /// "" o assente = l'ISTAT non ne misura il prezzo: conta solo se è un pagamento fisso, perché allora il prezzo si sa.
-    static let codici: [String: String] = [
+    nonisolated static let codici: [String: String] = [
         "Spesa alimentare": ISTAT.carrello, "Spesa alimentare/Negozi alimentari": "011", "Spesa alimentare/Frutta e verdura": "0116+0117",
         "Spesa alimentare/Carne e pesce": "0112+0113", "Spesa alimentare/Latticini e uova": "0114", "Spesa alimentare/Pane e cereali": "0111",
         "Spesa alimentare/Dispensa": "011", "Spesa alimentare/Surgelati e pronti": "0119", "Spesa alimentare/Dolci e snack": "0118",
@@ -83,6 +83,14 @@ enum CalcoloInflazione {
     /// Qui si paga quanto si consuma: due importi uguali non vogliono dire prezzi uguali, quindi vale sempre l'ISTAT.
     nonisolated static let aConsumo: Set<String> = ["Luce e gas", "Acqua", "Carburante", "Ricarica elettrica", "Pedaggi"]
 
+    /// Un prezzo che cambia con le stagioni: le fragole di aprile contro quelle di giugno non dicono niente di un anno.
+    private static let stagionali: Set<String> = ["Spesa alimentare/Frutta e verdura"]
+
+    /// Dove va una spesa: la sottocategoria se l'ISTAT ne misura il prezzo, altrimenti la categoria intera.
+    nonisolated static func voce(_ chiave: String, _ nome: String, _ sottocategoria: String) -> String {
+        codici["\(chiave)/\(sottocategoria)"] == nil ? nome : "\(chiave)/\(sottocategoria)"
+    }
+
     /// Una parte della spesa e quanto è cambiato il suo prezzo in un anno.
     struct Voce: Identifiable {
         /// "Casa e bollette/Luce e gas", o la categoria intera se la sottocategoria non ha una voce ISTAT sua.
@@ -97,6 +105,8 @@ enum CalcoloInflazione {
         var livelli: [Double] = []
         /// Pagamenti fissi di cui si usa il prezzo vero, dal più caro.
         var pagamenti: [PersistentIdentifier] = []
+        /// Prodotti di cui si usa il prezzo vero (il carburante, la spesa con lo scontrino), da quello per cui si spende di più.
+        var prodotti: [StoriaPrezzi] = []
         /// Parte della spesa delle `voci`: tutte insieme fanno 1.
         var quota = 0.0
         var variazione: Double { (livelli.last ?? 1) - 1 }
@@ -119,10 +129,11 @@ enum CalcoloInflazione {
 
     private static func riepilogo(_ lettura: Lettura, in context: ModelContext, oggi: Date, serie: ISTAT.Serie) -> RiepilogoInflazione {
         var r = RiepilogoInflazione()
-        r.storie = storie(lettura, in: context)
+        let storie = storie(lettura, in: context)
+        r.storie = storie.filter { $0.voce != Carburante.voce }   // non è un prodotto del carrello
         r.scontrini = carrello(r.storie, serie: serie, oggi: oggi)
-        r.rincari = rincari(r.storie, in: context, oggi: oggi)
-        r.convenienze = convenienze(r.storie, oggi: oggi)
+        r.rincari = rincari(storie, in: context, oggi: oggi)
+        r.convenienze = convenienze(storie, oggi: oggi)
 
         // le quote di spesa sono quelle degli ultimi 12 mesi fino a oggi, i prezzi quelli dell'ultimo mese pubblicato
         r.giorni = lettura.prima.map { min(365, Int(oggi.timeIntervalSince($0) / 86_400) + 1) } ?? 0
@@ -132,17 +143,18 @@ enum CalcoloInflazione {
         r.istat = ufficiale.valore
         r.livelliISTAT = livelli(ISTAT.generale, mesi: mesi, serie: serie) ?? []
         guard r.giorni >= giorniMinimi else { return r }
-        (r.voci, r.fuori) = voci(lettura, mesi: mesi, serie: serie)
+        (r.voci, r.fuori) = voci(lettura, storie, mesi: mesi, serie: serie)
         guard !r.voci.isEmpty else { return r }
         r.personale = r.voci.reduce(0) { $0 + $1.contributo }
         r.spesaMensile = r.voci.reduce(0) { $0 + $1.spesa } / (Double(r.giorni) / 365 * 12)
         return r
     }
 
-    /// Divide le spese per voce ISTAT e dà a ognuna il suo andamento: i pagamenti fissi con il prezzo che paga l'utente
-    /// (un affitto fermo non è aumentato, anche se gli affitti in Italia sì), tutto il resto con quello misurato dall'ISTAT.
-    private static func voci(_ lettura: Lettura, mesi: [Date], serie: ISTAT.Serie) -> (voci: [Voce], fuori: [Voce]) {
-        let gruppi = Dictionary(grouping: lettura.fette) { f in codici["\(f.chiave)/\(f.sottocategoria)"] == nil ? f.nome : "\(f.chiave)/\(f.sottocategoria)" }
+    /// Divide le spese per voce ISTAT e dà a ognuna il suo andamento: i pagamenti fissi e i prodotti ricomprati nello stesso negozio con il
+    /// prezzo che paga l'utente (un affitto fermo non è aumentato, anche se gli affitti in Italia sì), tutto il resto con quello misurato dall'ISTAT.
+    private static func voci(_ lettura: Lettura, _ storie: [StoriaPrezzi], mesi: [Date], serie: ISTAT.Serie) -> (voci: [Voce], fuori: [Voce]) {
+        let gruppi = Dictionary(grouping: lettura.fette) { voce($0.chiave, $0.nome, $0.sottocategoria) }
+        let comprati = Dictionary(grouping: storie.filter { !stagionali.contains($0.voce) }, by: \.voce)
         var dentro: [Voce] = [], fuori: [Voce] = []
         for (id, fette) in gruppi {
             let prima = fette[0], propria = codici["\(prima.chiave)/\(prima.sottocategoria)"]
@@ -158,12 +170,27 @@ enum CalcoloInflazione {
                 parti.append((f.spesa, l))
                 pagamenti.append(r)
             }
-            if let istat { parti.append((altro, istat)) } else if altro > 0.005 { fuori.append(voce(altro)) }
+            var prodotti: [(storia: StoriaPrezzi, spesa: Double)] = []
+            if let istat {
+                for s in comprati[id] ?? [] {
+                    var suoi = 0.0
+                    for n in s.negozi {
+                        let spesa = min(altro, n.acquisti.reduce(0) { $0 + ($1.data >= lettura.inizio ? $1.confezione * $1.quantita : 0) })
+                        guard spesa > 0.005, let l = livelli(n.acquisti, mesi: mesi, istat: istat) else { continue }
+                        parti.append((spesa, l))
+                        altro -= spesa
+                        suoi += spesa
+                    }
+                    if suoi > 0 { prodotti.append((s, suoi)) }
+                }
+                parti.append((altro, istat))
+            } else if altro > 0.005 { fuori.append(voce(altro)) }
             let spesa = parti.reduce(0) { $0 + $1.spesa }
             guard spesa > 0.005 else { continue }   // solo rimborsi, o niente di confrontabile
             var v = voce(spesa)
             v.livelli = mesi.indices.map { k in parti.reduce(0) { $0 + $1.spesa * $1.livelli[k] } / spesa }
             v.pagamenti = pagamenti
+            v.prodotti = prodotti.sorted { $0.spesa > $1.spesa }.map(\.storia)
             dentro.append(v)
         }
         let totale = dentro.reduce(0) { $0 + $1.spesa }
@@ -188,6 +215,21 @@ enum CalcoloInflazione {
         func prima(_ k: Int) -> Double { 1 + aumento * Double(k) / Double(mesi.count - 1) }
         return mesi.indices.map { k in prezzi[k].map { $0 / base * prima(primo) } ?? prima(k) }
     }
+
+    /// Andamento di un prodotto in un negozio: da un mese all'altro in cui lo si è comprato vale il prezzo pagato; prima, in mezzo e dopo quello
+    /// dell'`istat`. nil se non lo si è comprato in almeno due mesi: un prezzo solo non dice se è salito.
+    private static func livelli(_ acquisti: [StoriaPrezzi.Acquisto], mesi: [Date], istat: [Double]) -> [Double]? {
+        let pagati = Dictionary(grouping: acquisti) { $0.data.inizioMese }.mapValues { mediana($0.map(\.prezzo)) }
+        guard mesi.filter({ pagati[$0] != nil }).count > 1 else { return nil }
+        var l = istat, ultimo: (mese: Int, prezzo: Double)?
+        for k in mesi.indices {
+            if k > 0 { l[k] = l[k - 1] * istat[k] / istat[k - 1] }
+            guard let p = pagati[mesi[k]] else { continue }
+            if let u = ultimo { l[k] = l[u.mese] * p / u.prezzo }
+            ultimo = (k, p)
+        }
+        return l
+    }
 }
 
 // MARK: - Lettura
@@ -198,7 +240,8 @@ extension CalcoloInflazione {
         /// Una riga di scontrino con un prodotto.
         struct Riga: Sendable {
             let id: PersistentIdentifier
-            let scontrino: PersistentIdentifier
+            /// Da dove viene il prezzo: uno scontrino, o il pagamento di un rifornimento.
+            let prova: PersistentIdentifier
             let prodotto: PersistentIdentifier
             let data: Date
             let negozio: String
@@ -207,6 +250,8 @@ extension CalcoloInflazione {
             let quantita: Double
             let prezzoUnitario: Double
             let totale: Double
+            /// Dove conta la spesa (`CalcoloInflazione.voce`).
+            let voce: String
         }
         struct Articolo: Sendable {
             let nome: String
@@ -238,9 +283,20 @@ extension CalcoloInflazione {
         var pagamenti: [PersistentIdentifier: [Pagamento]] = [:]
         /// La spesa più vecchia degli ultimi 12 mesi.
         var prima: Date?
+        /// Dodici mesi fa: da qui contano le `fette`.
+        let inizio: Date
 
         /// `soli`: solo gli scontrini di quei prodotti, di qualunque data. Altrimenti gli scontrini da `dal` e le spese di un anno.
         init(_ context: ModelContext, dal: Date, oggi: Date, soli: [PersistentIdentifier]? = nil) {
+            inizio = calendario.date(byAdding: .month, value: -12, to: oggi)!
+            func aggiungi(_ p: Prodotto, _ id: PersistentIdentifier, prova: PersistentIdentifier, _ data: Date, _ negozio: String, _ valuta: String, _ testo: String, quantita: Double, prezzo: Double, totale: Double,
+                          _ categoria: Categoria?, _ sottocategoria: String) {
+                let prodotto = p.persistentModelID
+                if let soli, !soli.contains(prodotto) { return }
+                if prodotti[prodotto] == nil { prodotti[prodotto] = Articolo(nome: p.nome, unita: p.unita, formato: p.formato.flatMap { $0 > 0 ? $0 : nil }, categoria: p.categoria?.persistentModelID) }
+                righe.append(Riga(id: id, prova: prova, prodotto: prodotto, data: data, negozio: negozio, valuta: valuta, testo: testo, quantita: quantita, prezzoUnitario: prezzo, totale: totale,
+                                  voce: CalcoloInflazione.voce(categoria?.chiave ?? "", categoria?.nome ?? "", sottocategoria)))
+            }
             var scontrini: [Scontrino] = []
             if let soli {
                 let prodotti = (try? context.fetch(FetchDescriptor<Prodotto>(predicate: #Predicate { soli.contains($0.persistentModelID) }))) ?? []
@@ -253,19 +309,24 @@ extension CalcoloInflazione {
             // quelli da controllare possono avere un prezzo o una data sbagliati, o essere copie
             for s in scontrini where s.statoRaw == "" {
                 let id = s.persistentModelID, data = s.data, negozio = s.negozio, valuta = s.valuta   // della carta con cui si è pagato non importa
+                let categoria = s.movimento?.categoria, sottocategoria = s.movimento?.sottocategoria ?? ""
                 for r in s.righe {
                     guard let p = r.prodotto else { continue }
-                    let prodotto = p.persistentModelID
-                    if let soli, !soli.contains(prodotto) { continue }
-                    if prodotti[prodotto] == nil { prodotti[prodotto] = Articolo(nome: p.nome, unita: p.unita, formato: p.formato.flatMap { $0 > 0 ? $0 : nil }, categoria: p.categoria?.persistentModelID) }
-                    righe.append(Riga(id: r.persistentModelID, scontrino: id, prodotto: prodotto, data: data, negozio: negozio, valuta: valuta, testo: r.testo,
-                                      quantita: r.quantita, prezzoUnitario: r.prezzoUnitario, totale: r.totale))
+                    let sua = !r.sottocategoria.isEmpty ? r.sottocategoria : (r.categoria == nil || r.categoria === categoria ? sottocategoria : "")
+                    aggiungi(p, r.persistentModelID, prova: id, data, negozio, valuta, r.testo, quantita: r.quantita, prezzo: r.prezzoUnitario, totale: r.totale, r.categoria ?? categoria, sua)
                 }
+            }
+            // i rifornimenti segnati a mano, se non c'è già lo scontrino
+            let rifornimenti = (try? context.fetch(FetchDescriptor<Movimento>(predicate: #Predicate { $0.prezzoUnitario != nil && $0.data >= dal }))) ?? []
+            for m in rifornimenti where m.tipoRaw == TipoMovimento.spesa.rawValue {
+                guard let p = m.carburante, let prezzo = m.prezzoUnitario, prezzo > 0, m.scontrino?.righe.contains(where: { $0.prodotto === p }) != true else { continue }
+                let totale = abs(m.importoOriginale ?? m.importo)
+                aggiungi(p, m.persistentModelID, prova: m.persistentModelID, m.data, m.titolo, m.valutaOriginale ?? "EUR", "1 \(p.unita)", quantita: totale / prezzo, prezzo: prezzo, totale: totale, m.categoria, m.sottocategoria)
             }
             righe.sort { $0.data < $1.data }
             guard soli == nil else { return }
 
-            let inizio = calendario.date(byAdding: .month, value: -12, to: oggi)!, fine = calendario.startOfDay(for: oggi).addingTimeInterval(86_400), spesa = TipoMovimento.spesa.rawValue
+            let inizio = inizio, fine = calendario.startOfDay(for: oggi).addingTimeInterval(86_400), spesa = TipoMovimento.spesa.rawValue
             let movimenti = (try? context.fetch(FetchDescriptor<Movimento>(predicate: #Predicate { $0.data >= inizio && $0.data < fine && $0.tipoRaw == spesa }))) ?? []
             prima = movimenti.map(\.data).min()
             struct Chiave: Hashable { let categoria: PersistentIdentifier?, sottocategoria: String, fissa: PersistentIdentifier? }
@@ -323,11 +384,12 @@ extension CalcoloInflazione {
         }
         let istat = serie([ISTAT.generale: 0.05, "0722": 0.20, "041": 0.12, "111": 0.04, "083": 0.02])
         let oggi = g(2026, 12, 20)
-        func paga(_ c: ModelContext, _ nome: String, _ importo: Double, _ data: Date, _ categoria: String, _ sotto: String, _ r: Ricorrenza? = nil) {
+        @discardableResult func paga(_ c: ModelContext, _ nome: String, _ importo: Double, _ data: Date, _ categoria: String, _ sotto: String, _ r: Ricorrenza? = nil) -> Movimento {
             let m = Movimento(data: data, importo: -importo, tipo: .spesa, titolo: nome, origine: .banca, stato: .confermato, categoria: Classificatore.categoria(nome: categoria, in: c))
             m.sottocategoria = sotto
             c.insert(m)
             m.ricorrenza = r
+            return m
         }
         func fissa(_ c: ModelContext, _ nome: String, _ importo: Double) -> Ricorrenza {
             let r = Ricorrenza(nome: nome, importo: -importo, tipo: .spesa, giorno: 5)
@@ -372,6 +434,43 @@ extension CalcoloInflazione {
         paga(c, "Affitto", 600, g(2026, 12, 5), "Casa e bollette", "Affitto", fissa(c, "Affitto", 600))
         precondition(riepilogo(in: c, oggi: oggi, serie: istat).personale == nil && riepilogo(in: c, oggi: oggi, serie: istat).istat != nil)
         precondition(vicino(riepilogo(in: c, oggi: g(2027, 1, 5), serie: istat).personale, 0.12) && riepilogo(in: c, oggi: g(2027, 1, 5), serie: [:]).personale == nil)
+
+        // il carburante col prezzo al litro scritto: fermo al solito distributore, anche se in Italia è salito. Di quello visto una volta sola in
+        // autostrada non si sa se è salito: vale l'ISTAT
+        c = database()
+        let pieni = (0..<14).map { paga(c, "Q8", 90, g(2025, 11, 5).aggiungendo(mesi: $0), "Trasporti", "Carburante") }
+        for m in pieni { Carburante.segna("Benzina", prezzo: 1.8, su: m, in: c) }   // 50 litri esatti: il prezzo si sa lo stesso
+        Carburante.segna("Benzina", prezzo: 2.3, su: paga(c, "Autogrill Nord", 60, g(2026, 11, 20), "Trasporti", "Carburante"), in: c)
+        r = riepilogo(in: c, oggi: oggi, serie: istat)
+        precondition(r.voci.count == 1 && vicino(r.personale, 60 * 0.20 / (12 * 90 + 60)) && r.voci[0].prodotti.map(\.nome) == ["Benzina"] && r.storie.isEmpty && Carburante.ultimo(in: c) == "Benzina", "\(r.voci)")
+        // dal 5 settembre costa il 10% in più: lo dice anche tra i rincari, al litro
+        for m in pieni where m.data > g(2026, 9, 1) { Carburante.segna("Benzina", prezzo: 1.98, su: m, in: c) }
+        r = riepilogo(in: c, oggi: oggi, serie: istat)
+        precondition(vicino(r.personale, (12 * 90 * 0.10 + 60 * 0.20) / (12 * 90 + 60)), "\(r.personale ?? .nan)")
+        precondition(r.rincari.count == 1 && r.rincari[0].unita == "l" && vicino(r.rincari[0].dopo, 1.98) && vicino(r.rincari[0].variazione, 0.1), "\(r.rincari)")
+        // cambiato in diesel e poi tolto: del prodotto sbagliato non resta traccia
+        Carburante.segna("Diesel", prezzo: 1.7, su: pieni[0], in: c)
+        Carburante.segna("Diesel", prezzo: nil, su: pieni[0], in: c)
+        precondition(((try? c.fetch(FetchDescriptor<Prodotto>())) ?? []).map(\.nome) == ["Benzina"] && pieni[0].prezzoUnitario == nil && pieni[0].carburante == nil)
+        precondition(["1,789", "1.789", "1789", "€ 1,79", "179"].map { Carburante.prezzo($0).map { ($0 * 1000).rounded() } } == [1789, 1789, 1789, 1790, 1790] && Carburante.prezzo("0,649") == 0.649 && Carburante.prezzo("") == nil)
+        precondition(["GASOLIO SELF", "SENZA PIOMBO 95", "BLUE DIESEL PLUS", "CAFFE"].map(Carburante.nome) == ["Diesel", "Benzina", nil, nil])
+
+        // la spesa con lo scontrino: il latte, sempre nello stesso negozio, è salito del 5% mentre l'ISTAT dice 20%; per il resto dello scaffale vale l'ISTAT
+        c = database()
+        let latte = Prodotto(nome: "Latte", unita: "l", formato: 1)
+        c.insert(latte)
+        for k in 0..<14 {
+            let m = paga(c, "Esselunga", 10, g(2025, 11, 5).aggiungendo(mesi: k), "Spesa alimentare", "Latticini e uova"), prezzo = k < 10 ? 2.0 : 2.1
+            let s = Scontrino(negozio: "Esselunga", data: m.data, totale: 10)
+            c.insert(s); s.movimento = m
+            for (i, v) in [prezzo, 10 - prezzo].enumerated() {
+                let riga = RigaScontrino(testo: i == 0 ? "LATTE" : "FORMAGGIO", quantita: 1, prezzoUnitario: v, totale: v, ordine: i)
+                c.insert(riga); riga.scontrino = s; riga.prodotto = i == 0 ? latte : nil
+            }
+        }
+        r = riepilogo(in: c, oggi: oggi, serie: istat.merging(serie(["0114": 0.20])) { a, _ in a })
+        let speso = 8 * 2.0 + 4 * 2.1
+        precondition(vicino(r.personale, (speso * 0.05 + (120 - speso) * 0.20) / 120) && r.voci[0].prodotti.map(\.nome) == ["Latte"] && r.storie.count == 1, "\(r.personale ?? .nan)")
 
         autoverificaScontrini(g: g, vicino: vicino, database: database)
         print("CalcoloInflazione.autoverifica OK")

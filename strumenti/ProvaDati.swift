@@ -25,6 +25,9 @@ enum ProvaDati {
         for (a, b) in zip(mesiPrima, mesi()) where a.1.spese != b.1.spese || a.1.entrate != b.1.entrate {
             print("\(a.0.meseAnno): spese \(a.1.spese.centesimi) → \(b.1.spese.centesimi), entrate \(a.1.entrate.centesimi) → \(b.1.entrate.centesimi)")
         }
+        let broker = ((try? ctx.fetch(FetchDescriptor<Conto>())) ?? []).filter(Portafoglio.èBroker), saldi = broker.map { Contabilita.saldo($0).centesimi }
+        FileBroker.pareggia(in: ctx)
+        for (c, s) in zip(broker, saldi) { print("«\(c.nome)»: saldo \(s) → \(Contabilita.saldo(c).centesimi)") }
         for f in file where f != "-righe" {
             let pdf = f.hasSuffix(".pdf") ? PDFDocument(url: URL(fileURLWithPath: f)).flatMap { FileBroker.leggi($0, nomeFile: "estratto") } : nil
             let letto = try pdf ?? ImportEstratto.leggi(testo: ParserEstratto.decodifica(try Data(contentsOf: URL(fileURLWithPath: f))), nomeFile: URL(fileURLWithPath: f).deletingPathExtension().lastPathComponent, in: ctx).letto

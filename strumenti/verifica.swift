@@ -9,7 +9,7 @@ import Foundation
         if argomenti.contains("-caos") { return await ProvaCaos.conArgomenti(Array(argomenti)) }
         if let i = argomenti.firstIndex(of: "-classificatore") { return ProvaClassificatore.esegui(cartella: argomenti[i + 1]) }
         if let i = argomenti.firstIndex(of: "-vita") { return try await ProvaVita.esegui(cartella: argomenti[i + 1]) }
-        if let i = argomenti.firstIndex(of: "-documenti") { return ProvaDocumenti.esegui(Array(argomenti[(i + 1)...])) }
+        if let i = argomenti.firstIndex(of: "-documenti") { return await ProvaDocumenti.esegui(Array(argomenti[(i + 1)...])) }
         if let i = argomenti.firstIndex(of: "-dati") { return try ProvaDati.esegui(cartella: argomenti[i + 1], file: Array(argomenti[(i + 2)...])) }
         if let i = argomenti.firstIndex(of: "-solo") {   // una prova sola, mentre ci si lavora
             switch argomenti[i + 1] {
@@ -19,8 +19,13 @@ import Foundation
             case "classificatore": return Classificatore.autoverifica()
             case "pac": return await PAC.autoverifica()
             case "arrivi": return try Arrivi.autoverifica()
+            case "abbinamento": return Abbinamento.autoverifica()
+            case "notifiche": return LetturaNotifica.autoverifica()
+            case "rate": return ContrattoRate.autoverifica()
+            case "cedolino": ArchivioCedolini.autoverifica(); return Cedolino.autoverifica()
             case "pensione": return ResocontoPensione.autoverifica()
             case "ricorrenti": return Ricorrenti.autoverifica()
+            case "inflazione": return CalcoloInflazione.autoverifica()
             case let altra: fatalError("prova sconosciuta: \(altra)")
             }
         }
@@ -49,6 +54,9 @@ import Foundation
         RiepilogoInvestimenti.autoverifica()
         FileBroker.autoverifica()
         ResocontoPensione.autoverifica()
+        ArchivioCedolini.autoverifica()
+        Cedolino.autoverifica()
+        ContrattoRate.autoverifica()
         GeneratoreRicorrenze.autoverifica()
         Ricorrenti.autoverifica()
         Previsione.autoverifica()

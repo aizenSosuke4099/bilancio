@@ -14,8 +14,6 @@ struct EstrattoLetto {
     var nonLette = 0
     /// Righe di un broker che spostano titoli e non soldi (un frazionamento, un trasferimento da un'altra banca): le quote vanno controllate.
     var senzaSoldi = 0
-    /// Un broker conta anche i decimi di centesimo: ciò che si perde arrotondando ogni riga.
-    var resto = 0.0
 
     /// L'ultimo giorno coperto: quello stampato, altrimenti quello dell'ultima riga.
     var al: Date { estratto.al ?? estratto.righe.map(\.data).max() ?? Date() }
@@ -315,10 +313,7 @@ enum ImportEstratto {
     static func importa(_ e: EstrattoLetto, _ viste: [Voce], su conto: Conto, in context: ModelContext) -> Importazione {
         // mentre l'anteprima era aperta possono essere arrivati la banca o uno scontrino: si riguarda che cosa c'è già
         let voci = voci(e, su: conto, precedenti: viste, in: context)
-        if conto.modelContext == nil {
-            context.insert(conto)
-            if e.estratto.broker { conto.saldoIniziale = e.resto.centesimi }
-        }
+        if conto.modelContext == nil { context.insert(conto) }
         let incluse = voci.filter(\.inclusa), contate = voci.filter { $0.scelta != false }
         let i = Importazione(nomeFile: e.nomeFile, dal: e.dal, al: e.al, righe: incluse.count, totale: contate.reduce(0) { $0 + $1.riga.importo }.centesimi, saldoFinale: e.estratto.saldoFinale, conto: nil)
         context.insert(i)

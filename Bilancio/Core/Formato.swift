@@ -41,7 +41,7 @@ extension Double {
     /// "1.235 €"
     var euroTondo: String { (rounded() + 0).formatted(.currency(code: "EUR").precision(.fractionLength(0))) }
     /// Importo in una valuta qualsiasi ("CHF 1.234,56").
-    func valuta(_ codice: String) -> String { formatted(.currency(code: codice)) }
+    func valuta(_ codice: String) -> String { (centesimi + 0).formatted(.currency(code: codice)) }
     /// 0.331 → "33,1%"
     var percento: String { formatted(.percent.precision(.fractionLength(1))) }
     /// 0.331 → "+33,1%"

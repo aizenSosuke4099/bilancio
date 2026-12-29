@@ -32,6 +32,11 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
   sparisce con l'altra.
 - **Scontrini**: contano solo quelli con `statoRaw == ""`; gli altri stati sono `daLeggere`, `tentata`, `daControllare`.
 - **Movimenti eliminati**: solo con `Contabilita.elimina`. Sistema rimborsi, giroconti e l'elenco degli eliminati.
+- **PayPal**: l'acquisto resta sul conto PayPal col nome del negozio; l'addebito in banca o sulla carta diventa un giroconto, legato all'altra metà
+  (`paypal:` + id se PayPal non la manda). `Abbinamento.conPayPal`.
+- **Rifornimenti**: `Movimento.prezzoUnitario` e `carburante` (un `Prodotto`), senza uno scontrino finto: i litri si ricavano dall'importo, che può
+  cambiare quando arriva l'addebito. `CalcoloInflazione.Lettura` li legge come righe di scontrino.
+- **Broker**: il loro conto non va sotto zero. Se dopo un prelievo mancano uno o due centesimi erano nell'ultima vendita (`FileBroker.pareggia`).
 - **Persistenza**: `Persistenza.container` può essere nil (telefono bloccato). Si usa `try Persistenza.apri()`, mai in `App.body`.
 - **UserDefaults** non è protetto a telefono bloccato: solo preferenze e date. Mai nomi, importi, id, messaggi d'errore che li contengono.
 - **Rete**: una sessione sola, `URLSession.senzaTracce` (TLS 1.3, niente cache né cookie).
@@ -65,7 +70,8 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 - La casella dei pagamenti sta fuori da Application Support proprio perché deve funzionare a telefono bloccato.
 - `@ModelActor` lavora sul thread di chi lo chiama: da solo non libera l'interfaccia.
 - iOS concede circa 30 secondi in sottofondo; allo scadere si restituisce il tempo subito, senza aspettare iCloud.
-- I nomi dei menu di Comandi Rapidi cambiano tra una versione di iOS e l'altra: quelli in `AutomazioniView` sono di iOS 27.3.
+- I nomi dei menu di Comandi Rapidi cambiano tra una versione di iOS e l'altra: quelli in `AutomazioniView` sono di iOS 27.3. Lì l'automazione è un
+  blocco dentro il comando. Un file `.shortcut` firmato la porta con sé (`WFWorkflowTriggers`), ma chi lo aggiunge la trova spenta.
 - A telefono bloccato una foto non si apre, e Core Data non dà un errore: lancia un'eccezione che chiude l'app. Nei lavori lunghi si guarda
   `Persistenza` prima di ogni passo.
 - Un doppio tocco arriva due volte: ogni «Salva» che aggiunge qualcosa usa `TastoSalva`.
@@ -117,5 +123,8 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 
 ## Da fare
 
+- [ ] Cedolini (`Cedolino`, `ArchivioCedolini`), acquisti a rate (`ContrattoRate`) e resoconti dei fondi pensione (`ResocontoPensione`): i lettori ci
+      sono e sono provati, mancano le pagine e un'unica porta che riconosca il documento.
+- [ ] Il comando di Apple Pay già pronto da aggiungere: `installa.sh` può generarlo e firmarlo (`shortcuts sign`) col bundle id giusto.
 - [ ] Ogni anno, tra gennaio e marzo: aggiornare `Bilancio/Archivio/730-parametri.json` (legge di bilancio, istruzioni, circolare).
 - [ ] Quando la prima CU e il primo file del Sistema Tessera Sanitaria veri sono arrivati, provarli con `CU_PDF=… FILE_TS=… strumenti/verifica.sh`.
