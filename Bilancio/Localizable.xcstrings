@@ -3319,12 +3319,12 @@
         }
       }
     },
-    "Arrivato %@ senza importo. Se non l'hai lanciato a mano, rivedi il passo 2": {
+    "Arrivato %@ senza importo: controlla i campi del comando": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Received %@ without an amount. If you didn't run it by hand, check step 2"
+            "value": "Arrived %@ without an amount: check the shortcut's fields"
           }
         }
       }
@@ -7134,22 +7134,12 @@
         }
       }
     },
-    "Dentro è già tutto collegato. Questi passi li chiede iOS, una volta sola.": {
+    "Dentro i campi sono già collegati. L'automazione la aggiungi tu, perché iOS vuole così.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything is already connected. iOS asks for these steps, just once."
-          }
-        }
-      }
-    },
-    "Dentro è già tutto collegato: parte quando apri WhatsApp. Se non la usi, o l'interruttore non si accende, tocca il suo nome e scegli un'app dall'elenco.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Everything is already connected: it runs when you open WhatsApp. If you don't use it, or the switch won't turn on, tap its name and choose an app from the list."
+            "value": "The fields inside are already connected. You add the automation yourself, because that's how iOS wants it."
           }
         }
       }
@@ -9857,12 +9847,12 @@
         }
       }
     },
-    "I pagamenti di Wallet arrivano senza importo. Rivedi il passo 2 dell'automazione.": {
+    "I pagamenti di Wallet arrivano senza importo: controlla i campi del comando.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wallet payments arrive without an amount. Check step 2 of the automation."
+            "value": "Wallet payments arrive without an amount: check the shortcut's fields."
           }
         }
       }
@@ -10653,16 +10643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your basket"
-          }
-        }
-      }
-    },
-    "Il tuo funziona già: un altro non serve.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yours already works: you don't need another one."
           }
         }
       }
@@ -21477,6 +21457,36 @@
         }
       }
     },
+    "Tocca **Cerca**, poi **Automazioni**, e scegli **App**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap **Search**, then **Automations**, and choose **App**."
+          }
+        }
+      }
+    },
+    "Tocca **Cerca**, poi **Automazioni**, e scegli **Notifica**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap **Search**, then **Automations**, and choose **Notification**."
+          }
+        }
+      }
+    },
+    "Tocca **Cerca**, poi **Automazioni**, e scegli **Wallet**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap **Search**, then **Automations**, and choose **Wallet**."
+          }
+        }
+      }
+    },
     "Tocca **Titolo**, poi **Seleziona variabile** e **Notifica**. Ritocca la parola azzurra e scegli **Titolo**. Fai lo stesso con **Sottotitolo** e **Corpo**.": {
       "localizations": {
         "en": {
@@ -21493,16 +21503,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap the triangle at the bottom right and choose **Allow**."
-          }
-        }
-      }
-    },
-    "Tocca la freccia azzurra nel primo blocco e accendi **Automazione**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap the blue arrow in the first block and turn on **Automation**."
           }
         }
       }

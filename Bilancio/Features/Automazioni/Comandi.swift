@@ -62,7 +62,9 @@ struct RegistraNotifica: AppIntent {
     }
 }
 
-private func deposita(_ p: PagamentoGrezzo) async throws {
+private func deposita(_ arrivato: PagamentoGrezzo) async throws {
+    var p = arrivato
+    p.bloccato = !UIApplication.shared.isProtectedDataAvailable
     do { try Casella.deposita(p) } catch Casella.Errore.senzaChiave { throw ErroreComando.maiAperta }
     // se l'app è davanti il pagamento si vede subito, se no appena si apre
     if UIApplication.shared.applicationState == .active, let context = Persistenza.container?.mainContext { await Pagamenti.leggi(in: context) }

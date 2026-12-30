@@ -16,6 +16,8 @@ enum Automazione: String {
         get { UserDefaults.standard.object(forKey: "automazioni.senzaImporto") as? Date }
         set { UserDefaults.standard.set(newValue, forKey: "automazioni.senzaImporto") }
     }
+    /// Conta solo se è l'ultimo arrivato: un segno rimasto da prima non dice niente di adesso.
+    static var campiVuoti: Bool { senzaImporto != nil && senzaImporto == wallet.ultima }
     /// Il comando di Wallet lanciato a mano: arriva tutto vuoto. iOS lo pretende, prima di far accendere un'automazione arrivata da un file.
     static var provata: Date? {
         get { UserDefaults.standard.object(forKey: "automazioni.provata") as? Date }
@@ -69,9 +71,10 @@ enum Pagamenti {
         let strada: Automazione = p.fonte == .wallet ? .wallet : .notifica
         strada.ultima = max(strada.ultima ?? .distantPast, p.ricevutoIl)
         guard p.fonte == .wallet else { return }
-        // tutto vuoto è una prova a mano; se ricapita più tardi sono pagamenti veri, e i campi non sono collegati
-        let vuoto = (p.importo ?? 0) == 0, prova = vuoto && [p.esercente, p.carta].allSatisfy { ($0 ?? "").isEmpty } && Automazione.provata.map { p.ricevutoIl.timeIntervalSince($0) < 3_600 } ?? true
-        if prova { Automazione.provata = p.ricevutoIl } else { Automazione.senzaImporto = vuoto ? p.ricevutoIl : nil }
+        // tutto vuoto è il comando lanciato a mano, quante volte si vuole. A telefono bloccato no: è un pagamento, e i campi non sono collegati
+        let vuoto = (p.importo ?? 0) == 0, prova = vuoto && p.bloccato != true && [p.esercente, p.carta].allSatisfy { ($0 ?? "").isEmpty }
+        if prova { Automazione.provata = p.ricevutoIl }
+        Automazione.senzaImporto = vuoto && !prova ? p.ricevutoIl : nil
     }
 
     /// Pronto da registrare. nil = la notifica non parla di un pagamento, o manca l'importo (a volte Wallet passa zero).
@@ -368,8 +371,8 @@ enum Pagamenti {
         }
         // tutti senza importo: nel comando i campi non sono collegati, e quei pagamenti vanno persi
         let applePay = Origine.applePay.rawValue
-        let vuoti = Automazione.senzaImporto == nil || ((try? context.fetchCount(FetchDescriptor<Movimento>(predicate: #Predicate { $0.origineRaw == applePay }))) ?? 0) > 0 ? [] : [
-            Avviso(id: "wallet-vuoti", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "I pagamenti di Wallet arrivano senza importo. Rivedi il passo 2 dell'automazione."), destinazione: .automazioni)]
+        let vuoti = !Automazione.campiVuoti || ((try? context.fetchCount(FetchDescriptor<Movimento>(predicate: #Predicate { $0.origineRaw == applePay }))) ?? 0) > 0 ? [] : [
+            Avviso(id: "wallet-vuoti", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "I pagamenti di Wallet arrivano senza importo: controlla i campi del comando."), destinazione: .automazioni)]
         return vuoti + nuove + mai + conti(in: context).filter { mute($0, in: context, oggi: oggi) }.prefix(1).map { c in
             Avviso(id: "wallet-muto", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "Da settimane i pagamenti con «\(c.nome)» non arrivano più da Wallet. Controlla l'automazione."), destinazione: .automazioni)
         }
@@ -401,8 +404,8 @@ extension Pagamenti {
             calendario.date(from: DateComponents(year: 2027, month: m, day: g, hour: ora, minute: minuto, second: secondo))!
         }
         func deposita(_ p: PagamentoGrezzo) { try! Casella.deposita(p, in: cartella) }
-        func wallet(_ quando: Date, _ importo: Double?, _ esercente: String?, _ carta: String? = "Carta Blu", valuta: String = "EUR") {
-            deposita(PagamentoGrezzo(ricevutoIl: quando, fonte: .wallet, importo: importo, valuta: valuta, esercente: esercente, carta: carta))
+        func wallet(_ quando: Date, _ importo: Double?, _ esercente: String?, _ carta: String? = "Carta Blu", valuta: String = "EUR", bloccato: Bool = false) {
+            deposita(PagamentoGrezzo(ricevutoIl: quando, fonte: .wallet, importo: importo, valuta: valuta, esercente: esercente, carta: carta, bloccato: bloccato))
         }
         func notifica(_ quando: Date, _ testo: String, _ carta: String? = "Carta Blu") { deposita(PagamentoGrezzo(ricevutoIl: quando, fonte: .notifica, carta: carta, testo: testo)) }
         @discardableResult func apri() -> Set<String> { svuota(cartella, con: k, in: b.ctx) }
@@ -838,13 +841,16 @@ extension Pagamenti {
             precondition(conto((g(1, 11), -33, "ZELTRA")).conto.modelContext == nil && conto((g(1, 11), -10, "ZELTRA")).conto === blu && !conto((g(1, 11), -10, "ZELTRA")).sicuro)
             precondition(conto((g(1, 11), -10, "KROMAX"), (g(1, 12), -11, "KROMAX")).sicuro)
         }
-        do {   // vuoto una volta è il comando provato a mano; se ricapita i campi non sono collegati: si dice, finché non ne arriva uno buono
+        do {   // il comando lanciato a mano arriva tutto vuoto, anche due giorni di fila: non è un errore, e un segno vecchio non deve restare
             let p = Prova()
-            (Automazione.provata, Automazione.senzaImporto, Automazione.wallet.ultima) = (nil, nil, nil)
-            p.wallet(g(1, 10), nil, "", "")
-            p.apri()
-            precondition(avvisi(in: p.b.ctx).isEmpty && p.b.movimenti.isEmpty && Automazione.provata == g(1, 10) && Automazione.wallet.ultima == g(1, 10) && Automazione.senzaImporto == nil)
-            p.wallet(g(1, 11), nil, nil, nil)
+            (Automazione.provata, Automazione.senzaImporto, Automazione.wallet.ultima) = (nil, g(1, 9, 23, 33), g(1, 9, 23, 33))
+            for d in [g(1, 10, 7, 26), g(1, 11, 8)] {
+                p.wallet(d, nil, "", "")
+                p.apri()
+                precondition(avvisi(in: p.b.ctx).isEmpty && p.b.movimenti.isEmpty && Automazione.provata == d && Automazione.wallet.ultima == d, "\(avvisi(in: p.b.ctx).map(\.id))")
+            }
+            // a telefono bloccato nessuno lancia un comando: era un pagamento, e i campi non sono collegati. Si dice finché non ne arriva uno buono
+            p.wallet(g(1, 11, 18), nil, nil, nil, bloccato: true)
             p.apri()
             precondition(avvisi(in: p.b.ctx).map(\.id) == ["wallet-vuoti"] && p.b.movimenti.isEmpty)
             _ = p.blu()

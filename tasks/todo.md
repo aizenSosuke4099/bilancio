@@ -73,8 +73,9 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 - I nomi dei menu di Comandi Rapidi cambiano tra una versione di iOS e l'altra: quelli in `AutomazioniView` sono di iOS 27.3. Lì l'automazione è un
   blocco dentro il comando.
 - I comandi già pronti (`strumenti/comandi.py`) nascono in `installa.sh`, nella copia che si compila: hanno dentro l'identificativo di chi installa.
-  Un comando arrivato da un file porta con sé l'automazione (`WFWorkflowTriggers`), ma spenta e in quarantena: l'interruttore si muove solo dopo
-  averlo eseguito una volta, e solo se l'app scelta c'è sul telefono. Quella prova arriva all'app tutta vuota (`Automazione.provata`).
+  Dentro non c'è l'automazione: arrivata da un file è spenta, e quella delle notifiche non si accende proprio (provato in iOS 27.2). Aggiunta a mano nasce
+  accesa, e i campi la trovano perché cercano il tipo (`TriggerIdentifier`). I nomi dei campi: `propertyBuilders` di `WF…ContentItem` in WorkflowKit.
+- Il comando di Wallet lanciato a mano arriva all'app tutto vuoto (`Automazione.provata`): non è un errore. A telefono bloccato sì.
 - `shortcuts sign` ogni tanto finisce bene senza scrivere il file: si controlla e si riprova.
 - A telefono bloccato una foto non si apre, e Core Data non dà un errore: lancia un'eccezione che chiude l'app. Nei lavori lunghi si guarda
   `Persistenza` prima di ogni passo.

@@ -18,6 +18,8 @@ nonisolated struct PagamentoGrezzo: Codable, Equatable, Sendable {
     var carta: String?
     /// Titolo, sottotitolo e corpo di una notifica: si interpretano a telefono sbloccato, poi non servono più.
     var testo: String?
+    /// Arrivato a telefono bloccato: allora il comando non l'ha lanciato l'utente a mano.
+    var bloccato: Bool?
 }
 
 /// I pagamenti arrivano anche a telefono bloccato, quando il database non si apre: aspettano qui, uno per file, e diventano movimenti

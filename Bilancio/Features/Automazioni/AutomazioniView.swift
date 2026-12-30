@@ -98,8 +98,8 @@ private struct StatoAutomazione {
         }
         let ora = ultima.formatted(Date.stile.hour().minute())
         let quando = calendario.isDateInToday(ultima) ? String(localized: "oggi alle \(ora)") : calendario.isDateInYesterday(ultima) ? String(localized: "ieri alle \(ora)") : String(localized: "il \(ultima.giornoMese)").eliso
-        if a == .wallet, Automazione.senzaImporto != nil {
-            testo = String(localized: "Arrivato \(quando) senza importo. Se non l'hai lanciato a mano, rivedi il passo 2")
+        if a == .wallet, Automazione.campiVuoti {
+            testo = String(localized: "Arrivato \(quando) senza importo: controlla i campi del comando")
             male = true
             return
         }
@@ -160,15 +160,9 @@ private struct GuidaAutomazione: View {
             if let pronto {
                 Section {
                     ShareLink(item: pronto) { Label("Aggiungi il comando già pronto", systemImage: "plus.circle.fill").font(.headline) }
-                    // l'interruttore di un comando arrivato da un file resta fermo finché non lo si è eseguito una volta (provato in iOS 27.2)
-                    passi(["Tocca qui sopra e scegli **Comandi Rapidi**.",
-                           "Tocca **Aggiungi comando rapido**, poi **Modifica**.",
-                           "Tocca il triangolo in basso a destra e scegli **Consenti**.",
-                           "Tocca la freccia azzurra nel primo blocco e accendi **Automazione**."])
+                    passi(automazione.passiPronti)
                 } footer: {
-                    Text(stato?.ultima != nil && stato?.male != true ? "Il tuo funziona già: un altro non serve."
-                         : automazione == .aggiorna ? "Dentro è già tutto collegato: parte quando apri WhatsApp. Se non la usi, o l'interruttore non si accende, tocca il suo nome e scegli un'app dall'elenco."
-                         : "Dentro è già tutto collegato. Questi passi li chiede iOS, una volta sola.").foregroundStyle(Tinta.secondario)
+                    Text("Dentro i campi sono già collegati. L'automazione la aggiungi tu, perché iOS vuole così.").foregroundStyle(Tinta.secondario)
                 }
             }
             Section {
@@ -205,7 +199,12 @@ private extension Automazione {
     /// Il comando con dentro la sua automazione, firmato da chi ha installato l'app (`strumenti/comandi.py`). Il nome del file diventa quello del comando.
     var pronto: URL? {
         guard let file = Bundle.main.url(forResource: rawValue, withExtension: "shortcut") else { return nil }
-        let copia = FileManager.default.temporaryDirectory.appending(path: (self == .wallet ? String(localized: "Pagamenti con Apple Pay") : String(localized: "Aggiorna Bilancio")) + ".shortcut")
+        let nome = switch self {
+        case .wallet: String(localized: "Pagamenti con Apple Pay")
+        case .notifica: String(localized: "Acquisti dalle notifiche")
+        default: String(localized: "Aggiorna Bilancio")
+        }
+        let copia = FileManager.default.temporaryDirectory.appending(path: nome + ".shortcut")
         try? FileManager.default.removeItem(at: copia)
         return (try? FileManager.default.copyItem(at: file, to: copia)) == nil ? nil : copia
     }
@@ -260,6 +259,16 @@ private extension Automazione {
                          "Tocca **Titolo**, poi **Seleziona variabile** e **Notifica**. Ritocca la parola azzurra e scegli **Titolo**. Fai lo stesso con **Sottotitolo** e **Corpo**.",
                          "In **Carta** scrivi come la chiami tu: la prima volta ti chiedo a quale conto corrisponde."]
         }
+    }
+
+    /// Col comando già pronto resta da aggiungere l'automazione: una arrivata nel file sarebbe spenta. Il triangolo dà il permesso adesso, a telefono sbloccato.
+    var passiPronti: [LocalizedStringKey] {
+        let blocco: [LocalizedStringKey] = switch self {
+        case .wallet: ["Tocca **Cerca**, poi **Automazioni**, e scegli **Wallet**."]
+        case .notifica: ["Tocca **Cerca**, poi **Automazioni**, e scegli **Notifica**.", "Nel blocco che compare tocca **App** e scegli l'app della carta."]
+        default: ["Tocca **Cerca**, poi **Automazioni**, e scegli **App**.", "Nel blocco che compare tocca **App** e scegli un'app che apri ogni giorno. Lascia **Aperta**."]
+        }
+        return ["Tocca qui sopra e scegli **Comandi Rapidi**.", "Tocca **Aggiungi comando rapido**, poi **Modifica**."] + blocco + ["Tocca il triangolo in basso a destra e scegli **Consenti**."]
     }
 
     var nota: LocalizedStringKey {
