@@ -316,9 +316,11 @@ il file non dice da che saldo si parte, la prima volta scrivi quello di oggi in 
 
 Si preparano una volta sola da *Altro › Automazioni*. La pagina dice quando ognuna ha funzionato l'ultima volta.
 
-**Tutte tranne la prima sono quasi pronte**: *Aggiungi il comando già pronto* apre Comandi Rapidi con l'azione e i suoi campi già collegati. Restano
-da aggiungere il blocco dell'automazione (*Cerca › Automazioni*) e un tocco sul triangolo, per dare il permesso. Il pulsante c'è se `installa.sh` ha
-potuto firmare i comandi, e per questo servono la rete e iCloud attivo sul Mac; se no restano i passi per farli a mano, con i nomi dei menu di iOS.
+**Tutte tranne la prima sono quasi pronte**: *Aggiungi il comando già pronto* apre Comandi Rapidi con l'azione e i suoi campi già collegati. In cima al
+comando una nota dice che cosa manca: il blocco dell'automazione (*Cerca › Automazioni*) e un tocco sul triangolo, per dare il permesso. Il pulsante
+c'è se `installa.sh` ha potuto far firmare i comandi, e per questo servono la rete e iCloud attivo sul Mac; se no restano i passi per farli a mano.
+
+Per gli acquisti dalle notifiche si sceglie l'app della carta. Se dopo un pagamento avvisa anche **Wallet**, col negozio e l'importo, vale anche quella.
 
 | Automazione | Cosa fa |
 |---|---|
@@ -335,7 +337,8 @@ quale conto è, lo chiede con un tocco.
 Se l'addebito mensile della carta arriva prima del suo estratto, la riga «Già contati con Apple Pay» evita di contare due volte gli stessi
 acquisti. Sparisce quando importi l'estratto.
 
-**Limiti.** Wallet passa solo i pagamenti in negozio con Apple Pay. Dopo un riavvio, prima di sbloccare l'iPhone la prima volta, un pagamento non
+**Limiti.** Wallet passa solo i pagamenti in negozio con Apple Pay, e con certe carte o certe casse passa un pagamento vuoto: lo dice *Altro › Automazioni*, e
+la spesa arriva dalla banca o dall'estratto. Dopo un riavvio, prima di sbloccare l'iPhone la prima volta, un pagamento non
 si registra. L'aggiornamento in sottofondo lo decide iOS: è un di più.
 
 ---

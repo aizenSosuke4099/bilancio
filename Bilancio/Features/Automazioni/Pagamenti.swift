@@ -16,6 +16,11 @@ enum Automazione: String {
         get { UserDefaults.standard.object(forKey: "automazioni.senzaImporto") as? Date }
         set { UserDefaults.standard.set(newValue, forKey: "automazioni.senzaImporto") }
     }
+    /// Che cosa c'era nell'ultimo arrivato da Wallet: «importo», «negozio», «carta». Solo i nomi dei campi, mai che cosa c'è scritto.
+    static var arrivato: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "automazioni.arrivato") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "automazioni.arrivato") }
+    }
     /// Conta solo se è l'ultimo arrivato: un segno rimasto da prima non dice niente di adesso.
     static var campiVuoti: Bool { senzaImporto != nil && senzaImporto == wallet.ultima }
     /// Il comando di Wallet lanciato a mano: arriva tutto vuoto. iOS lo pretende, prima di far accendere un'automazione arrivata da un file.
@@ -71,6 +76,7 @@ enum Pagamenti {
         let strada: Automazione = p.fonte == .wallet ? .wallet : .notifica
         strada.ultima = max(strada.ultima ?? .distantPast, p.ricevutoIl)
         guard p.fonte == .wallet else { return }
+        Automazione.arrivato = [("importo", (p.importo ?? 0) != 0), ("negozio", !(p.esercente ?? "").isEmpty), ("carta", !(p.carta ?? "").isEmpty)].filter(\.1).map(\.0)
         // tutto vuoto è il comando lanciato a mano, quante volte si vuole. A telefono bloccato no: è un pagamento, e i campi non sono collegati
         let vuoto = (p.importo ?? 0) == 0, prova = vuoto && p.bloccato != true && [p.esercente, p.carta].allSatisfy { ($0 ?? "").isEmpty }
         if prova { Automazione.provata = p.ricevutoIl }
@@ -81,8 +87,10 @@ enum Pagamenti {
     private static func completo(_ arrivato: PagamentoGrezzo) -> PagamentoGrezzo? {
         var p = arrivato
         if let testo = p.testo {
-            guard let l = LetturaNotifica(testo) else { return nil }
+            let daWallet = Classificatore.normalizza(p.carta ?? "") == "wallet"
+            guard let l = LetturaNotifica(testo) ?? (daWallet ? LetturaNotifica(wallet: testo) : nil) else { return nil }
             (p.importo, p.valuta, p.esercente, p.testo) = (l.importo, l.valuta, l.esercente, nil)
+            if daWallet { p.carta = nil }   // è il nome dell'app, non quello di una carta
         }
         guard let v = p.importo, v.isFinite, abs(v) < 1_000_000, v.centesimi != 0 else { return nil }
         p.importo = v.centesimi
@@ -372,7 +380,7 @@ enum Pagamenti {
         // tutti senza importo: nel comando i campi non sono collegati, e quei pagamenti vanno persi
         let applePay = Origine.applePay.rawValue
         let vuoti = !Automazione.campiVuoti || ((try? context.fetchCount(FetchDescriptor<Movimento>(predicate: #Predicate { $0.origineRaw == applePay }))) ?? 0) > 0 ? [] : [
-            Avviso(id: "wallet-vuoti", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "I pagamenti di Wallet arrivano senza importo: controlla i campi del comando."), destinazione: .automazioni)]
+            Avviso(id: "wallet-vuoti", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "L'ultimo pagamento con Apple Pay è arrivato senza importo. Se la carta è collegata lo manda la banca."), destinazione: .automazioni)]
         return vuoti + nuove + mai + conti(in: context).filter { mute($0, in: context, oggi: oggi) }.prefix(1).map { c in
             Avviso(id: "wallet-muto", gravita: .problema, icona: "wallet.bifold", testo: String(localized: "Da settimane i pagamenti con «\(c.nome)» non arrivano più da Wallet. Controlla l'automazione."), destinazione: .automazioni)
         }
@@ -434,7 +442,7 @@ extension Pagamenti {
 
     static func autoverifica() {
         func g(_ m: Int, _ d: Int, _ ora: Int = 12, _ minuto: Int = 0, _ secondo: Int = 0) -> Date { Prova.alle(m, d, ora, minuto, secondo) }
-        let memoria = ["wallet", "notifica", "senzaImporto", "provata"].map { ($0, UserDefaults.standard.object(forKey: "automazioni." + $0)) }, cambi = ["CHF", "JPY"].map { ($0, UserDefaults.standard.object(forKey: "cambio." + $0)) }
+        let memoria = ["wallet", "notifica", "senzaImporto", "provata", "arrivato"].map { ($0, UserDefaults.standard.object(forKey: "automazioni." + $0)) }, cambi = ["CHF", "JPY"].map { ($0, UserDefaults.standard.object(forKey: "cambio." + $0)) }
         defer {
             for (k, v) in memoria { UserDefaults.standard.set(v, forKey: "automazioni." + k) }
             for (k, v) in cambi { UserDefaults.standard.set(v, forKey: "cambio." + k) }
@@ -852,7 +860,7 @@ extension Pagamenti {
             // a telefono bloccato nessuno lancia un comando: era un pagamento, e i campi non sono collegati. Si dice finché non ne arriva uno buono
             p.wallet(g(1, 11, 18), nil, nil, nil, bloccato: true)
             p.apri()
-            precondition(avvisi(in: p.b.ctx).map(\.id) == ["wallet-vuoti"] && p.b.movimenti.isEmpty)
+            precondition(avvisi(in: p.b.ctx).map(\.id) == ["wallet-vuoti"] && p.b.movimenti.isEmpty && Automazione.arrivato.isEmpty)
             _ = p.blu()
             p.wallet(g(1, 12), 5, "Kromax")
             p.apri()

@@ -3319,12 +3319,22 @@
         }
       }
     },
-    "Arrivato %@ senza importo: controlla i campi del comando": {
+    "Arrivato %@ senza importo": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrived %@ without an amount: check the shortcut's fields"
+            "value": "Arrived %@ without an amount"
+          }
+        }
+      }
+    },
+    "Arrivato %@ vuoto: iOS non ha passato né importo né negozio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrived %@ empty: iOS passed neither amount nor merchant"
           }
         }
       }
@@ -7134,16 +7144,6 @@
         }
       }
     },
-    "Dentro i campi sono già collegati. L'automazione la aggiungi tu, perché iOS vuole così.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The fields inside are already connected. You add the automation yourself, because that's how iOS wants it."
-          }
-        }
-      }
-    },
     "Descrizione": {
       "localizations": {
         "en": {
@@ -9847,16 +9847,6 @@
         }
       }
     },
-    "I pagamenti di Wallet arrivano senza importo: controlla i campi del comando.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wallet payments arrive without an amount: check the shortcut's fields."
-          }
-        }
-      }
-    },
     "I prelievi dai conti collegati arrivano da soli: qui solo quelli degli altri conti.": {
       "localizations": {
         "en": {
@@ -10563,6 +10553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "I already know the rest."
+          }
+        }
+      }
+    },
+    "Il resto è già collegato. Quando deve partire lo scegli tu: iOS vuole così.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rest is already connected. You choose when it runs: that's how iOS wants it."
           }
         }
       }
@@ -11789,6 +11789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The last one you entered: %@ on %@"
+          }
+        }
+      }
+    },
+    "L'ultimo pagamento con Apple Pay è arrivato senza importo. Se la carta è collegata lo manda la banca.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last Apple Pay payment arrived without an amount. If the card is linked, the bank will send it."
           }
         }
       }
@@ -21417,16 +21427,6 @@
         }
       }
     },
-    "Tocca **Aggiungi comando rapido**, poi **Modifica**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap **Add Shortcut**, then **Edit**."
-          }
-        }
-      }
-    },
     "Tocca **Cerca** e aggiungi **Aggiorna Bilancio**.": {
       "localizations": {
         "en": {
@@ -21457,32 +21457,12 @@
         }
       }
     },
-    "Tocca **Cerca**, poi **Automazioni**, e scegli **App**.": {
+    "Tocca **Modifica**: i passi che mancano sono scritti lì in cima.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap **Search**, then **Automations**, and choose **App**."
-          }
-        }
-      }
-    },
-    "Tocca **Cerca**, poi **Automazioni**, e scegli **Notifica**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap **Search**, then **Automations**, and choose **Notification**."
-          }
-        }
-      }
-    },
-    "Tocca **Cerca**, poi **Automazioni**, e scegli **Wallet**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap **Search**, then **Automations**, and choose **Wallet**."
+            "value": "Tap **Edit**: the remaining steps are written there, at the top."
           }
         }
       }
@@ -21497,22 +21477,12 @@
         }
       }
     },
-    "Tocca il triangolo in basso a destra e scegli **Consenti**.": {
+    "Tocca qui sopra, scegli **Comandi Rapidi** e poi **Aggiungi comando rapido**.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the triangle at the bottom right and choose **Allow**."
-          }
-        }
-      }
-    },
-    "Tocca qui sopra e scegli **Comandi Rapidi**.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap above and choose **Shortcuts**."
+            "value": "Tap above, choose **Shortcuts**, then **Add Shortcut**."
           }
         }
       }

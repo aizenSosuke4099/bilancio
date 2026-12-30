@@ -9,6 +9,7 @@ enum Automatismi {
         let passi: [() -> Void] = [
             { Classificatore.rileggiIncerti(in: context) },   // un conto nuovo spiega le ricariche che prima sembravano spese
             { FileBroker.pareggia(in: context) },
+            { Abbinamento.pareggiaPayPal(in: context) },
             { for c in (try? context.fetch(FetchDescriptor<Conto>())) ?? [] where c.tipo == .carta { Abbinamento.riapriPagamenti(di: c, in: context) } },   // un estratto mai arrivato
             { SalvataggioScansione.ricontrolla(in: context) },   // un addebito appena arrivato può togliere il dubbio a uno scontrino
             { Pagamenti.aggiorna(in: context) },   // prima dei calcoli: un pagamento rifiutato non è una spesa, e quello di un estratto non conta due volte

@@ -84,7 +84,7 @@ git -C "$T/github" reset -q --hard HEAD~1; git -C "$P" fetch -q origin main
 echo tre > "$P/Bilancio/Nuovo.swift"
 pulisci; lancia "$P/installa.sh" < /dev/null
 esito "un file nuovo conta come modifica e finisce nella copia" '[ $stato = 0 ] && grep -q "modificata$" "$STATO/commit" && [ -f "$STATO/sorgenti/Bilancio/Nuovo.swift" ] && grep -q "BILANCIO_COMMIT=.*-modificata" "$FINTI/chiamate"'
-pulisci; touch "$FINTI/firma-ko"; lancia "$P/installa.sh";        esito "comandi rapidi non firmati: installa lo stesso e lo dice" '[ $stato = 0 ] && grep -q "Non riesco a firmare" "$FINTI/uscita" && [ ! -e "$FINTI/compilati/Bilancio/Archivio/Comandi" ]'
+pulisci; touch "$FINTI/firma-ko"; lancia "$P/installa.sh";        esito "comandi rapidi non firmati: installa lo stesso e lo dice" '[ $stato = 0 ] && grep -q "Apple non ha firmato" "$FINTI/uscita" && [ ! -e "$FINTI/compilati/Bilancio/Archivio/Comandi" ]'
 rm "$P/Bilancio/Nuovo.swift"; echo 9 > "$FINTI/versione"
 pulisci; lancia "$P/installa.sh" < <(echo n);                     esito "sul telefono ce n'è una più nuova: chiede, e con «no» non installa" '[ $stato = 1 ] && [ "$(conteggio xcodebuild)" = 0 ]'
 echo 2 > "$FINTI/versione"

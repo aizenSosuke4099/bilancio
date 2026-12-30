@@ -399,6 +399,47 @@ enum Abbinamento {
     /// PayPal quasi sempre paga prendendo i soldi dal conto o da una carta: la stessa spesa si vede due volte. Se è un conto dell'app vale quella su PayPal,
     /// che sa il nome del negozio, e l'addebito («fondi») è uno spostamento; un rimborso fa la strada al contrario. Ciò che su PayPal non si trova resta
     /// com'era: era di prima che si collegasse. true = `m` era questo.
+    /// Da PayPal alla propria banca: un'uscita che non dice a chi.
+    private static func versoLaBanca(_ m: Movimento) -> Bool { èPayPal(m.conto) && m.importo < 0 && m.descrizioneOriginale.isEmpty && (m.codiceOperazione ?? "").contains("MONEY_TRANSFER") }
+
+    /// Ciò che `conPayPal` non può capire da un movimento solo. Un'uscita senza destinatario è denaro che torna in banca. E PayPal non va sotto zero: quanto manca a un
+    /// acquisto pagato in parte col saldo è ciò che ha chiesto alla banca, e quell'addebito non è un'altra spesa. Un addebito di cui PayPal non ha mandato l'acquisto
+    /// resta una spesa.
+    static func pareggiaPayPal(in context: ModelContext) {
+        for conto in (try? context.fetch(FetchDescriptor<Conto>())) ?? [] where èPayPal(conto) {
+            let suoi = conto.movimenti.sorted { (calendario.startOfDay(for: $0.data), -nelConto($0)) < (calendario.startOfDay(for: $1.data), -nelConto($1)) }
+            guard let primo = suoi.first?.data else { continue }
+            var fuori = Contabilita.movimenti(da: primo, a: .distantFuture, in: context).filter { m in
+                m.coppia.isEmpty && m.conto.map { $0.valuta == conto.valuta && $0.tipo != .contanti && !èPayPal($0) } == true && Classificatore.parole(m.descrizioneOriginale + " " + m.titolo).contains("paypal")
+            }
+            func prendi(_ importo: Double, dopo giorno: Date) -> Movimento? {
+                fuori.indices.filter { abs(nelConto(fuori[$0]) - importo) < 0.005 && (-1...giorniAddebito).contains(giorni(da: giorno, a: fuori[$0].data)) }
+                    .min { lontananza(fuori[$0].data, giorno) < lontananza(fuori[$1].data, giorno) }.map { fuori.remove(at: $0) }
+            }
+            func gira(_ m: Movimento) { if m.tipo != .giroconto { segnaComeGiroconto(m); m.fonte = .banca } }
+            for m in suoi where versoLaBanca(m) && m.coppia.isEmpty && m.fonte != .utente {
+                gira(m)
+                if let arrivo = prendi(-nelConto(m), dopo: m.data) { gira(arrivo); lega(m, arrivo) }
+            }
+            var saldo = 0.0
+            for m in suoi {
+                saldo = (saldo + nelConto(m)).centesimi
+                guard saldo < 0 else { continue }
+                if let addebito = prendi(saldo, dopo: m.data) {
+                    let metà = Movimento(data: m.data, importo: -addebito.importo, tipo: .giroconto, titolo: addebito.conto.map { String(localized: "Da \($0.nome)") } ?? "PayPal", origine: m.origine, stato: .confermato, conto: conto)
+                    Contabilita.imposta(metà, importoInValuta: -saldo, valuta: conto.valuta)
+                    metà.idEsterno = prefissoPayPal + (addebito.idEsterno ?? UUID().uuidString)
+                    context.insert(metà)
+                    eredita(m, da: addebito)
+                    (addebito.voceFiscale, addebito.nota) = ("", "")
+                    gira(addebito)
+                    lega(addebito, metà)
+                }
+                saldo = 0
+            }
+        }
+    }
+
     private static func conPayPal(_ m: Movimento, in context: ModelContext) -> Bool {
         let suo = èPayPal
         guard let conto = m.conto, conto.tipo != .contanti, m.importo != 0, m.coppia.isEmpty else { return false }
@@ -406,8 +447,10 @@ enum Abbinamento {
         guard qui || Classificatore.parole(m.descrizioneOriginale + " " + m.titolo).contains("paypal") else { return false }
         let x = nelConto(m), vicini = Contabilita.movimenti(da: m.data.aggiungendo(giorni: -giorniAddebito), a: m.data.aggiungendo(giorni: giorniAddebito + 1), in: context)
             .filter { $0 !== m && $0.valutaOriginale == m.valutaOriginale && abs(abs(nelConto($0)) - abs(x)) < 0.005 }
+        // i soldi che tornano in banca non pagano niente: ci pensa `pareggiaPayPal`
+        if versoLaBanca(m) || (!qui && x > 0 && vicini.contains(where: versoLaBanca)) { return false }
         /// Su PayPal: l'acquisto (o il rimborso) ha il segno dell'addebito, i soldi presi per pagarlo quello opposto, nello stesso momento.
-        func acquisti(_ segno: Double) -> [Movimento] { (vicini + [m]).filter { suo($0.conto) && $0.coppia.isEmpty && nelConto($0) * segno > 0 && $0.tipo != .giroconto } }
+        func acquisti(_ segno: Double) -> [Movimento] { (vicini + [m]).filter { suo($0.conto) && !versoLaBanca($0) && $0.coppia.isEmpty && nelConto($0) * segno > 0 && $0.tipo != .giroconto } }
         func fondi(_ segno: Double, il giorno: Date) -> [Movimento] { (vicini + [m]).filter { suo($0.conto) && nelConto($0) * segno < 0 && abs(giorni(da: giorno, a: $0.data)) <= 1 } }
         func gira(_ f: Movimento) { if f.tipo != .giroconto, f.fonte != .utente || !suo(f.conto) { segnaComeGiroconto(f); f.fonte = .banca } }
         /// L'addebito fuori da PayPal e il suo acquisto diventano uno spostamento e una spesa. Ciò che l'utente aveva scritto passa alla spesa.
@@ -831,6 +874,24 @@ extension Abbinamento {
             precondition(tanti.arriva(g(2027, 1, 4), -100, "WISE**4471* BRUSSELS BEL", corrente).tipo == .giroconto, tanti.elenco)
             precondition(tanti.arriva(g(2027, 1, 4), -50, "TRASFERIMENTO SU DEPOSITO", corrente).tipo == .giroconto, tanti.elenco)
             precondition(tanti.arriva(g(2027, 1, 4), -51, "GIROCONTO", corrente).tipo == .giroconto && tanti.arriva(g(2027, 1, 4), -52, "To pocket EUR Vacanze", corrente).tipo == .giroconto, tanti.elenco)
+        }
+        do {   // PayPal com'è davvero: non dice da dove prende i soldi, il saldo lasciato dagli amici paga una parte, e ogni tanto torna in banca
+            let b = BancoDiProva(), corrente = b.conto("Corrente"), paypal = b.conto("PayPal", istituto: "PayPal")
+            b.arriva(g(2027, 3, 8), 4, "MARCO VERDI", paypal)
+            b.arriva(g(2027, 3, 8), -31, "LUCA NERI", paypal)
+            let parte = b.arriva(g(2027, 3, 10), -27, "ADDEBITO DIRETTO PayPal Europe S.a.r.l.", corrente)
+            b.arriva(g(2027, 3, 14), 26, "ANNA BLU", paypal)
+            b.arriva(g(2027, 3, 15), -26, "", paypal, codice: "PAYMENT-MONEY_TRANSFER")
+            let ritorno = b.arriva(g(2027, 3, 16), 26, "BONIFICO DA PayPal Europe S.a.r.l.", corrente)
+            // verso una banca che l'app non vede
+            b.arriva(g(2027, 3, 20), 45, "ANNA BLU", paypal)
+            b.arriva(g(2027, 3, 21), -45, "", paypal, codice: "PAYMENT-MONEY_TRANSFER")
+            // PayPal non ha mandato l'acquisto: la spesa è quella della banca
+            let solo = b.arriva(g(2027, 3, 25), -38, "ADDEBITO DIRETTO PayPal Europe S.a.r.l.", corrente)
+            let quanti = b.movimenti.count
+            for _ in 1...2 { pareggiaPayPal(in: b.ctx) }
+            precondition(parte.tipo == .giroconto && !parte.coppia.isEmpty && ritorno.tipo == .giroconto && !ritorno.coppia.isEmpty && solo.tipo == .spesa && b.movimenti.count == quanti + 1, b.elenco)
+            precondition(abs(b.totali.spese - 69) < 0.01 && abs(b.totali.entrate - 75) < 0.01, "PayPal vero: spese \(b.totali.spese) entrate \(b.totali.entrate)" + b.elenco)
         }
         do {   // PayPal collegato insieme alla carta e al conto da cui prende i soldi: la spesa è una sola, col nome vero del negozio
             let b = BancoDiProva(), corrente = b.conto("Corrente"), carta = b.conto("Carta", .carta), paypal = b.conto("PayPal", istituto: "PayPal")

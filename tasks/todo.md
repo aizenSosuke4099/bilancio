@@ -75,6 +75,8 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 - I comandi già pronti (`strumenti/comandi.py`) nascono in `installa.sh`, nella copia che si compila: hanno dentro l'identificativo di chi installa.
   Dentro non c'è l'automazione: arrivata da un file è spenta, e quella delle notifiche non si accende proprio (provato in iOS 27.2). Aggiunta a mano nasce
   accesa, e i campi la trovano perché cercano il tipo (`TriggerIdentifier`). I nomi dei campi: `propertyBuilders` di `WF…ContentItem` in WorkflowKit.
+- Wallet passa l'importo come testo («12,34 €»): un parametro `IntentCurrencyAmount` o `Double` resta vuoto, quindi in `RegistraPagamento` è una `String`.
+  A volte passa tutto vuoto, per la carta o per la cassa: `Automazione.arrivato` tiene quali campi c'erano.
 - Il comando di Wallet lanciato a mano arriva all'app tutto vuoto (`Automazione.provata`): non è un errore. A telefono bloccato sì.
 - `shortcuts sign` ogni tanto finisce bene senza scrivere il file: si controlla e si riprova.
 - A telefono bloccato una foto non si apre, e Core Data non dà un errore: lancia un'eccezione che chiude l'app. Nei lavori lunghi si guarda

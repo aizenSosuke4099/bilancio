@@ -184,8 +184,8 @@ done
 COMANDI="$SORGENTI/Bilancio/Archivio/Comandi"
 if [ -z "$RINNOVA" ]; then
   rm -rf "$COMANDI"
-  /usr/bin/python3 -I "$SORGENTI/strumenti/comandi.py" "$APP_ID" "$TEAM" "$COMANDI" 2>/dev/null ||
-    { rm -rf "$COMANDI"; echo "Non riesco a firmare i comandi rapidi già pronti (serve la rete, e iCloud attivo su questo Mac): nell'app restano i passi a mano."; }
+  /usr/bin/python3 -I "$SORGENTI/strumenti/comandi.py" "$APP_ID" "$TEAM" "$COMANDI" "$STATO/comandi" 2>/dev/null ||
+    echo "Apple non ha firmato tutti i comandi rapidi già pronti (serve la rete, e iCloud attivo su questo Mac): per quelli nell'app restano i passi a mano."
 fi
 
 echo "Compilo per l'iPhone $IPHONE (team $TEAM, app $APP_ID)…"

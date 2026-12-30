@@ -28,6 +28,10 @@ enum ProvaDati {
         let broker = ((try? ctx.fetch(FetchDescriptor<Conto>())) ?? []).filter(Portafoglio.èBroker), saldi = broker.map { Contabilita.saldo($0).centesimi }
         FileBroker.pareggia(in: ctx)
         for (c, s) in zip(broker, saldi) { print("«\(c.nome)»: saldo \(s) → \(Contabilita.saldo(c).centesimi)") }
+        let primaPayPal = Contabilita.totali(tutti())
+        for _ in 1...2 { Abbinamento.pareggiaPayPal(in: ctx) }
+        let dopoPayPal = Contabilita.totali(tutti())
+        print("PayPal: spese \(primaPayPal.spese.centesimi) → \(dopoPayPal.spese.centesimi), entrate \(primaPayPal.entrate.centesimi) → \(dopoPayPal.entrate.centesimi)")
         for f in file where f != "-righe" {
             let pdf = f.hasSuffix(".pdf") ? PDFDocument(url: URL(fileURLWithPath: f)).flatMap { FileBroker.leggi($0, nomeFile: "estratto") } : nil
             let letto = try pdf ?? ImportEstratto.leggi(testo: ParserEstratto.decodifica(try Data(contentsOf: URL(fileURLWithPath: f))), nomeFile: URL(fileURLWithPath: f).deletingPathExtension().lastPathComponent, in: ctx).letto

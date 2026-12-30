@@ -27,14 +27,16 @@ struct RegistraPagamento: AppIntent {
     static let supportedModes: IntentModes = .background
 
     // tutti facoltativi: se ne mancasse uno obbligatorio comparirebbe una domanda, che a telefono bloccato è un errore
-    @Parameter(title: "Importo") var importo: IntentCurrencyAmount?
+    /// Testo e non una cifra: Wallet lo passa scritto («12,50 €»), e a chi aspetta una cifra non arriva niente.
+    @Parameter(title: "Importo") var importo: String?
     @Parameter(title: "Esercente") var esercente: String?
     @Parameter(title: "Carta") var carta: String?
 
     static var parameterSummary: some ParameterSummary { Summary("Registra \(\.$importo) da \(\.$esercente) con \(\.$carta)") }
 
     func perform() async throws -> some IntentResult {
-        try await deposita(PagamentoGrezzo(fonte: .wallet, importo: importo.map { NSDecimalNumber(decimal: $0.amount).doubleValue }.flatMap { $0.isFinite ? $0 : nil }, valuta: importo?.currencyCode,
+        let cifra = importo.flatMap(LetturaNotifica.cifra)
+        try await deposita(PagamentoGrezzo(fonte: .wallet, importo: cifra?.importo, valuta: cifra?.valuta,
                                            esercente: esercente.map { String($0.prefix(200)) }, carta: carta.map { String($0.prefix(80)) }))
         return .result()
     }

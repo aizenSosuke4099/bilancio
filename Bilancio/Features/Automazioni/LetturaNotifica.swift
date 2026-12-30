@@ -34,6 +34,24 @@ struct LetturaNotifica: Equatable {
         esercente = Self.negozio(importi.reversed().reduce(into: testo) { $0.replaceSubrange($1.dove, with: "¤") })
     }
 
+    /// Wallet avvisa senza verbi: il negozio nel titolo, l'importo sotto. Avvisano da lì anche biglietti e carte fedeltà («10,00 € di sconto»), quindi vale solo
+    /// questa forma esatta: due righe, e la seconda è una cifra e nient'altro.
+    init?(wallet testo: String) {
+        let righe = testo.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard righe.count == 2, Self.cifra(righe[0]) == nil, let c = Self.cifra(righe[1]), c.valuta != nil,
+              Self.unImporto.firstMatch(in: righe[1], range: NSRange(righe[1].startIndex..., in: righe[1]))?.range.length == righe[1].utf16.count else { return nil }
+        self.init("Pagamento di \(righe[1]) presso \(righe[0])")
+    }
+
+    /// Un importo scritto da solo, come lo passa Wallet: «12,50 €», «CHF 9.50», «12.5».
+    static func cifra(_ testo: String) -> (importo: Double, valuta: String?)? {
+        let t = String(testo.prefix(60).map { $0.isWhitespace ? " " : $0 })
+        guard let m = unImporto.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) else { return nil }
+        func pezzo(_ i: Int) -> Substring? { Range(m.range(at: i), in: t).map { t[$0] } }
+        guard let v = pezzo(2).flatMap(numero), v > 0, v < 1_000_000 else { return nil }
+        return (t.contains(where: "-−".contains) ? -v : v, valuta(pezzo(1)) ?? valuta(pezzo(3)))
+    }
+
     // MARK: Che cosa dice
 
     private static let pagamenti = ["speso", "pagato", "pagati", "pagamento", "acquisto", "acquistato", "addebito", "addebitato", "addebitati", "addebitata", "transazione", "spesa", "operazione", "utilizzata",
@@ -147,6 +165,17 @@ struct LetturaNotifica: Equatable {
 extension LetturaNotifica {
     /// Frasi inventate, nei modi in cui le scrivono banche e carte. nil = non è un pagamento.
     static func autoverifica() {
+        // l'importo che passa Wallet, nella lingua del telefono
+        for (testo, v, valuta) in [("12,50 €", 12.5, "EUR"), ("12,50\u{00A0}€", 12.5, "EUR"), ("€12.50", 12.5, "EUR"), ("1.234,50 €", 1234.5, "EUR"), ("9.50 CHF", 9.5, "CHF"), ("CHF 9.50", 9.5, "CHF"), ("-8,00 €", -8, "EUR"), ("12.5", 12.5, nil)] as [(String, Double, String?)] {
+            let c = cifra(testo)
+            precondition(c?.importo == v && c?.valuta == valuta, "\(testo): \(String(describing: c))")
+        }
+        precondition(["", " ", "Importo", "0,00 €"].allSatisfy { cifra($0) == nil })
+        let avviso = LetturaNotifica(wallet: "Esselunga\n12,50 €")
+        precondition(avviso?.importo == 12.5 && avviso?.valuta == "EUR" && avviso?.esercente == "Esselunga", "\(String(describing: avviso))")
+        for altro in ["Carta aggiunta\nPronta per Apple Pay", "Esselunga\n12,50 €\nPagamento rifiutato", "Carta fedeltà\nHai 10,00 € di sconto", "Concerto\nIl prezzo è sceso a 25,00 €", "Buono da 5,00 €\n5,00 €", "12,50 €"] {
+            precondition(LetturaNotifica(wallet: altro) == nil, altro)
+        }
         let casi: [(String, Double?, String, String)] = [
             // italiane
             ("Hai speso 12,50 € presso ESSELUNGA MILANO", 12.5, "EUR", "ESSELUNGA MILANO"),
