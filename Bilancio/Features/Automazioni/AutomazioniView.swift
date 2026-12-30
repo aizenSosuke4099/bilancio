@@ -103,6 +103,7 @@ private struct StatoAutomazione {
             male = true
             return
         }
+        if a == .wallet, Automazione.provata == ultima { testo = String(localized: "Provato \(quando): aspetto il primo pagamento"); return }
         testo = switch a {
         case .scontrino: String(localized: "Usato \(quando)")
         case .aggiorna: String(localized: "Partito \(quando)")
@@ -142,12 +143,13 @@ private struct RigaStato: View {
     }
 }
 
-/// I passi, coi nomi che i menu hanno in iOS 27.
+/// Il comando già pronto, se c'è, e i passi per farlo a mano, coi nomi che i menu hanno in iOS 27.
 private struct GuidaAutomazione: View {
     let automazione: Automazione
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var fase
     @State private var stato: StatoAutomazione?
+    @State private var pronto: URL?
 
     var body: some View {
         List {
@@ -155,15 +157,22 @@ private struct GuidaAutomazione: View {
                 Text(automazione.aCosaServe)
                 RigaStato(stato: stato ?? StatoAutomazione(automazione))
             }
-            Section {
-                ForEach(Array(automazione.passi.enumerated()), id: \.offset) { i, passo in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(i + 1)").font(.headline).monospacedDigit().foregroundStyle(.tint).frame(minWidth: 18, alignment: .trailing)
-                        Text(passo)
-                    }
-                    .padding(.vertical, 2)
-                    .accessibilityElement(children: .combine)
+            if let pronto {
+                Section {
+                    ShareLink(item: pronto) { Label("Aggiungi il comando già pronto", systemImage: "plus.circle.fill").font(.headline) }
+                    // l'interruttore di un comando arrivato da un file resta fermo finché non lo si è eseguito una volta (provato in iOS 27.2)
+                    passi(["Tocca qui sopra e scegli **Comandi Rapidi**.",
+                           "Tocca **Aggiungi comando rapido**, poi **Modifica**.",
+                           "Tocca il triangolo in basso a destra e scegli **Consenti**.",
+                           "Tocca la freccia azzurra nel primo blocco e accendi **Automazione**."])
+                } footer: {
+                    Text(stato?.ultima != nil && stato?.male != true ? "Il tuo funziona già: un altro non serve."
+                         : automazione == .aggiorna ? "Dentro è già tutto collegato: parte quando apri WhatsApp. Se non la usi, o l'interruttore non si accende, tocca il suo nome e scegli un'app dall'elenco."
+                         : "Dentro è già tutto collegato. Questi passi li chiede iOS, una volta sola.").foregroundStyle(Tinta.secondario)
                 }
+            }
+            Section {
+                if pronto == nil { passi(automazione.passi) } else { DisclosureGroup("Oppure fallo a mano") { passi(automazione.passi) } }
             } footer: {
                 Text(automazione.nota).foregroundStyle(Tinta.secondario)
             }
@@ -175,11 +184,31 @@ private struct GuidaAutomazione: View {
         .navigationBarTitleDisplayMode(.inline)
         // mentre si prova, l'ora deve comparire da sola
         .ricalcola(quando: fase) { stato = StatoAutomazione(automazione) }
+        .onAppear { if pronto == nil { pronto = automazione.pronto } }
+    }
+
+    private func passi(_ elenco: [LocalizedStringKey]) -> some View {
+        ForEach(Array(elenco.enumerated()), id: \.offset) { i, passo in
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("\(i + 1)").font(.headline).monospacedDigit().foregroundStyle(.tint).frame(minWidth: 18, alignment: .trailing)
+                Text(passo)
+            }
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
 private extension Automazione {
     static let tutte: [Automazione] = [.scontrino, .aggiorna, .wallet, .notifica]
+
+    /// Il comando con dentro la sua automazione, firmato da chi ha installato l'app (`strumenti/comandi.py`). Il nome del file diventa quello del comando.
+    var pronto: URL? {
+        guard let file = Bundle.main.url(forResource: rawValue, withExtension: "shortcut") else { return nil }
+        let copia = FileManager.default.temporaryDirectory.appending(path: (self == .wallet ? String(localized: "Pagamenti con Apple Pay") : String(localized: "Aggiorna Bilancio")) + ".shortcut")
+        try? FileManager.default.removeItem(at: copia)
+        return (try? FileManager.default.copyItem(at: file, to: copia)) == nil ? nil : copia
+    }
 
     var icona: String {
         switch self {

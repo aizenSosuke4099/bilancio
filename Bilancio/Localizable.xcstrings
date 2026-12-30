@@ -2418,6 +2418,16 @@
         }
       }
     },
+    "Aggiungi il comando già pronto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the ready-made shortcut"
+          }
+        }
+      }
+    },
     "Aggiungi la CU": {
       "localizations": {
         "en": {
@@ -7124,6 +7134,26 @@
         }
       }
     },
+    "Dentro è già tutto collegato. Questi passi li chiede iOS, una volta sola.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything is already connected. iOS asks for these steps, just once."
+          }
+        }
+      }
+    },
+    "Dentro è già tutto collegato: parte quando apri WhatsApp. Se non la usi, o l'interruttore non si accende, tocca il suo nome e scegli un'app dall'elenco.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything is already connected: it runs when you open WhatsApp. If you don't use it, or the switch won't turn on, tap its name and choose an app from the list."
+          }
+        }
+      }
+    },
     "Descrizione": {
       "localizations": {
         "en": {
@@ -10623,6 +10653,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your basket"
+          }
+        }
+      }
+    },
+    "Il tuo funziona già: un altro non serve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yours already works: you don't need another one."
           }
         }
       }
@@ -15352,6 +15392,16 @@
         }
       }
     },
+    "Oppure fallo a mano": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or do it by hand"
+          }
+        }
+      }
+    },
     "Oppure incollala": {
       "localizations": {
         "en": {
@@ -16904,6 +16954,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview: 1 transaction read"
+          }
+        }
+      }
+    },
+    "Provato %@: aspetto il primo pagamento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tried %@: waiting for the first payment"
           }
         }
       }
@@ -21377,6 +21437,16 @@
         }
       }
     },
+    "Tocca **Aggiungi comando rapido**, poi **Modifica**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap **Add Shortcut**, then **Edit**."
+          }
+        }
+      }
+    },
     "Tocca **Cerca** e aggiungi **Aggiorna Bilancio**.": {
       "localizations": {
         "en": {
@@ -21413,6 +21483,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap **Title**, then **Select Variable** and **Notification**. Tap the blue word again and choose **Title**. Do the same with **Subtitle** and **Body**."
+          }
+        }
+      }
+    },
+    "Tocca il triangolo in basso a destra e scegli **Consenti**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the triangle at the bottom right and choose **Allow**."
+          }
+        }
+      }
+    },
+    "Tocca la freccia azzurra nel primo blocco e accendi **Automazione**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the blue arrow in the first block and turn on **Automation**."
+          }
+        }
+      }
+    },
+    "Tocca qui sopra e scegli **Comandi Rapidi**.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap above and choose **Shortcuts**."
           }
         }
       }

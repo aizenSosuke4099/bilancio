@@ -16,6 +16,11 @@ enum Automazione: String {
         get { UserDefaults.standard.object(forKey: "automazioni.senzaImporto") as? Date }
         set { UserDefaults.standard.set(newValue, forKey: "automazioni.senzaImporto") }
     }
+    /// Il comando di Wallet lanciato a mano: arriva tutto vuoto. iOS lo pretende, prima di far accendere un'automazione arrivata da un file.
+    static var provata: Date? {
+        get { UserDefaults.standard.object(forKey: "automazioni.provata") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "automazioni.provata") }
+    }
 }
 
 /// Dai pagamenti registrati con i comandi rapidi ai movimenti. Ognuno conta subito, in attesa dell'addebito: quando arriva, dalla banca o da
@@ -63,7 +68,10 @@ enum Pagamenti {
     private static func segna(_ p: PagamentoGrezzo) {
         let strada: Automazione = p.fonte == .wallet ? .wallet : .notifica
         strada.ultima = max(strada.ultima ?? .distantPast, p.ricevutoIl)
-        if p.fonte == .wallet { Automazione.senzaImporto = (p.importo ?? 0) == 0 ? p.ricevutoIl : nil }
+        guard p.fonte == .wallet else { return }
+        // tutto vuoto è una prova a mano; se ricapita più tardi sono pagamenti veri, e i campi non sono collegati
+        let vuoto = (p.importo ?? 0) == 0, prova = vuoto && [p.esercente, p.carta].allSatisfy { ($0 ?? "").isEmpty } && Automazione.provata.map { p.ricevutoIl.timeIntervalSince($0) < 3_600 } ?? true
+        if prova { Automazione.provata = p.ricevutoIl } else { Automazione.senzaImporto = vuoto ? p.ricevutoIl : nil }
     }
 
     /// Pronto da registrare. nil = la notifica non parla di un pagamento, o manca l'importo (a volte Wallet passa zero).
@@ -423,7 +431,7 @@ extension Pagamenti {
 
     static func autoverifica() {
         func g(_ m: Int, _ d: Int, _ ora: Int = 12, _ minuto: Int = 0, _ secondo: Int = 0) -> Date { Prova.alle(m, d, ora, minuto, secondo) }
-        let memoria = ["wallet", "notifica", "senzaImporto"].map { ($0, UserDefaults.standard.object(forKey: "automazioni." + $0)) }, cambi = ["CHF", "JPY"].map { ($0, UserDefaults.standard.object(forKey: "cambio." + $0)) }
+        let memoria = ["wallet", "notifica", "senzaImporto", "provata"].map { ($0, UserDefaults.standard.object(forKey: "automazioni." + $0)) }, cambi = ["CHF", "JPY"].map { ($0, UserDefaults.standard.object(forKey: "cambio." + $0)) }
         defer {
             for (k, v) in memoria { UserDefaults.standard.set(v, forKey: "automazioni." + k) }
             for (k, v) in cambi { UserDefaults.standard.set(v, forKey: "cambio." + k) }
@@ -830,9 +838,13 @@ extension Pagamenti {
             precondition(conto((g(1, 11), -33, "ZELTRA")).conto.modelContext == nil && conto((g(1, 11), -10, "ZELTRA")).conto === blu && !conto((g(1, 11), -10, "ZELTRA")).sicuro)
             precondition(conto((g(1, 11), -10, "KROMAX"), (g(1, 12), -11, "KROMAX")).sicuro)
         }
-        do {   // campi mai collegati nel comando: si dice, finché non ne arriva uno buono
+        do {   // vuoto una volta è il comando provato a mano; se ricapita i campi non sono collegati: si dice, finché non ne arriva uno buono
             let p = Prova()
-            p.wallet(g(1, 11), nil, nil)
+            (Automazione.provata, Automazione.senzaImporto, Automazione.wallet.ultima) = (nil, nil, nil)
+            p.wallet(g(1, 10), nil, "", "")
+            p.apri()
+            precondition(avvisi(in: p.b.ctx).isEmpty && p.b.movimenti.isEmpty && Automazione.provata == g(1, 10) && Automazione.wallet.ultima == g(1, 10) && Automazione.senzaImporto == nil)
+            p.wallet(g(1, 11), nil, nil, nil)
             p.apri()
             precondition(avvisi(in: p.b.ctx).map(\.id) == ["wallet-vuoti"] && p.b.movimenti.isEmpty)
             _ = p.blu()

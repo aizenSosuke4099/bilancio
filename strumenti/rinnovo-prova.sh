@@ -46,12 +46,14 @@ printf '#!/bin/bash\necho "launchctl $*" >> "$FINTI/chiamate"\ncase "$1" in boot
 chmod +x "$T"/bin/*
 
 esito() { if eval "$2"; then echo "  ok  $1"; else echo "  NO  $1"; echo "--- $2"; cat "$FINTI/uscita" "$FINTI/chiamate" 2>/dev/null | tail -30; exit 1; fi; }
-pulisci() { rm -f "$FINTI"/{chiamate,notifiche,uscita,iphone-lontano,due-iphone,nome-ostile,lenta,compilazione-ko,installazione-ko}; touch "$FINTI"/{chiamate,notifiche}; }
+pulisci() { rm -f "$FINTI"/{chiamate,notifiche,uscita,firma-ko,iphone-lontano,due-iphone,nome-ostile,lenta,compilazione-ko,installazione-ko}; touch "$FINTI"/{chiamate,notifiche}; }
 lancia() { stato=0; "$@" > "$FINTI/uscita" 2>&1 || stato=$?; }
 conteggio() { grep -c "$1" "$FINTI/chiamate" || true; }
 
 # un GitHub finto con due commit, e il progetto fermo al primo
-git init -q -b main "$T/github"; (cd "$T/github"; mkdir -p Bilancio Bilancio.xcodeproj; echo uno > Bilancio/App.swift; cp "$QUI/installa.sh" .; printf 'build/\n.identificativo\n' > .gitignore; git add -A; git commit -qm "Primo")
+git init -q -b main "$T/github"; (cd "$T/github"; mkdir -p Bilancio Bilancio.xcodeproj strumenti; echo uno > Bilancio/App.swift; cp "$QUI/installa.sh" .
+  # al posto dei comandi rapidi veri, che vogliono la rete e iCloud
+  printf 'import os, sys\nif os.path.exists(os.environ["FINTI"] + "/firma-ko"): sys.exit(1)\nos.makedirs(sys.argv[3]); open(sys.argv[3] + "/wallet.shortcut", "w").write(" ".join(sys.argv[1:3]))\n' > strumenti/comandi.py; printf 'build/\n.identificativo\n' > .gitignore; git add -A; git commit -qm "Primo")
 git clone -q "$T/github" "$T/progetto"
 (cd "$T/github"; echo due > Bilancio/App.swift; echo "# nuova" >> installa.sh; git commit -qam "$(printf 'Novità da leggere\033[2K\rniente\007')")
 P="$T/progetto"
@@ -72,7 +74,7 @@ lancia sh "$QUI/strumenti/rinnovo-automatico.sh" attiva;          esito "attiva:
 echo "Uso a mano"
 pulisci; lancia "$P/installa.sh" < <(echo n)
 esito "mostra le novità, con «no» installa la versione di prima" '[ $stato = 0 ] && grep -q "Novità da leggere" "$FINTI/uscita" && [ "$(cat "$FINTI/compilati/Bilancio/App.swift")" = uno ]'
-esito "salva i sorgenti installati, commit, numero e profilo" 'diff -r -x .git "$P" "$STATO/sorgenti" >/dev/null && [ "$(cat "$STATO/commit")" = "$(git -C "$P" rev-parse HEAD)" ] && [ "$(cat "$STATO/numero")" = 1 ] && [ -s "$STATO/profilo.mobileprovision" ]'
+esito "salva i sorgenti installati, commit, numero e profilo" 'diff -r -x .git -x Archivio "$P" "$STATO/sorgenti" >/dev/null && [ "$(cat "$FINTI/compilati/Bilancio/Archivio/Comandi/wallet.shortcut")" = "it.bilanciopersonale.app.k7x2 SQUADRA" ] && [ "$(cat "$STATO/commit")" = "$(git -C "$P" rev-parse HEAD)" ] && [ "$(cat "$STATO/numero")" = 1 ] && [ -s "$STATO/profilo.mobileprovision" ]'
 esito "apre l'app e non lascia la compilazione sul disco" '[ "$(conteggio "process launch")" = 1 ] && [ ! -d "$STATO/build" ]'
 pulisci; lancia "$P/installa.sh" < <(echo n)
 esito "il testo di GitHub non comanda il Terminale, e si legge se cambia installa.sh" '! LC_ALL=C grep -q "$(printf "[\033\r\007]")" "$FINTI/uscita" && grep -q "cambiano anche installa.sh" "$FINTI/uscita"'
@@ -82,6 +84,7 @@ git -C "$T/github" reset -q --hard HEAD~1; git -C "$P" fetch -q origin main
 echo tre > "$P/Bilancio/Nuovo.swift"
 pulisci; lancia "$P/installa.sh" < /dev/null
 esito "un file nuovo conta come modifica e finisce nella copia" '[ $stato = 0 ] && grep -q "modificata$" "$STATO/commit" && [ -f "$STATO/sorgenti/Bilancio/Nuovo.swift" ] && grep -q "BILANCIO_COMMIT=.*-modificata" "$FINTI/chiamate"'
+pulisci; touch "$FINTI/firma-ko"; lancia "$P/installa.sh";        esito "comandi rapidi non firmati: installa lo stesso e lo dice" '[ $stato = 0 ] && grep -q "Non riesco a firmare" "$FINTI/uscita" && [ ! -e "$FINTI/compilati/Bilancio/Archivio/Comandi" ]'
 rm "$P/Bilancio/Nuovo.swift"; echo 9 > "$FINTI/versione"
 pulisci; lancia "$P/installa.sh" < <(echo n);                     esito "sul telefono ce n'è una più nuova: chiede, e con «no» non installa" '[ $stato = 1 ] && [ "$(conteggio xcodebuild)" = 0 ]'
 echo 2 > "$FINTI/versione"
@@ -105,6 +108,7 @@ profilo +2 > "$STATO/profilo.mobileprovision"; profilo +2 > "$HOME/Library/Devel
 pulisci; touch "$FINTI/due-iphone"; lancia sh "$R" --rinnova --se-serve
 esito "mancano 2 giorni: ricompila i sorgenti salvati, non il progetto, per l'iPhone scelto a mano" '[ $stato = 0 ] && [ "$(cat "$FINTI/compilati/Bilancio/App.swift")" = due ] && [ "$(conteggio "install app")" = 1 ] && [ "$(conteggio "install app --device TELEFONO")" = 1 ]'
 esito "senza git, senza aprire l'app, con una firma nuova" '[ "$(conteggio "^git")" = 0 ] && [ "$(conteggio "process launch")" = 0 ] && [ ! -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/vecchio.mobileprovision" ]'
+esito "nel rinnovo ci sono i comandi rapidi dell'installazione, senza rifirmarli" '[ -s "$FINTI/compilati/Bilancio/Archivio/Comandi/wallet.shortcut" ]'
 pulisci; lancia sh "$R" --rinnova --se-serve;                     esito "appena rinnovata: la volta dopo non rifà nulla" '[ ! -s "$FINTI/chiamate" ]'
 profilo +2 > "$STATO/profilo.mobileprovision"; echo 7 > "$FINTI/versione"
 pulisci; lancia sh "$R" --rinnova;                                esito "sul telefono c'è un'altra versione: non la sostituisce e avvisa" '[ $stato = 1 ] && [ "$(conteggio xcodebuild)" = 0 ] && grep -q "versione 7" "$FINTI/notifiche"'

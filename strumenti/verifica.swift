@@ -26,6 +26,9 @@ import Foundation
             case "pensione": return ResocontoPensione.autoverifica()
             case "ricorrenti": return Ricorrenti.autoverifica()
             case "inflazione": return CalcoloInflazione.autoverifica()
+            case "pagamenti":
+                UserDefaults.standard.set(1.07, forKey: "cambio.CHF")   // nel giro intero c'è già
+                return Pagamenti.autoverifica()
             case let altra: fatalError("prova sconosciuta: \(altra)")
             }
         }

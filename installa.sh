@@ -180,6 +180,14 @@ for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobile
   if security cms -D -i "$f" 2>/dev/null | grep -qE "\.$APP_ID(\.condividi)?</string>"; then rm -f "$f"; fi
 done
 
+# I comandi rapidi già pronti stanno solo nella copia che si compila: hanno dentro l'identificativo di chi installa. Un rinnovo ritrova quelli di prima.
+COMANDI="$SORGENTI/Bilancio/Archivio/Comandi"
+if [ -z "$RINNOVA" ]; then
+  rm -rf "$COMANDI"
+  /usr/bin/python3 -I "$SORGENTI/strumenti/comandi.py" "$APP_ID" "$TEAM" "$COMANDI" 2>/dev/null ||
+    { rm -rf "$COMANDI"; echo "Non riesco a firmare i comandi rapidi già pronti (serve la rete, e iCloud attivo su questo Mac): nell'app restano i passi a mano."; }
+fi
+
 echo "Compilo per l'iPhone $IPHONE (team $TEAM, app $APP_ID)…"
 if ! xcodebuild -project "$SORGENTI/Bilancio.xcodeproj" -scheme Bilancio -configuration Release \
   -destination "id=$IPHONE" -derivedDataPath "$STATO/build" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \

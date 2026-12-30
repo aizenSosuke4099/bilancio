@@ -71,7 +71,11 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 - `@ModelActor` lavora sul thread di chi lo chiama: da solo non libera l'interfaccia.
 - iOS concede circa 30 secondi in sottofondo; allo scadere si restituisce il tempo subito, senza aspettare iCloud.
 - I nomi dei menu di Comandi Rapidi cambiano tra una versione di iOS e l'altra: quelli in `AutomazioniView` sono di iOS 27.3. Lì l'automazione è un
-  blocco dentro il comando. Un file `.shortcut` firmato la porta con sé (`WFWorkflowTriggers`), ma chi lo aggiunge la trova spenta.
+  blocco dentro il comando.
+- I comandi già pronti (`strumenti/comandi.py`) nascono in `installa.sh`, nella copia che si compila: hanno dentro l'identificativo di chi installa.
+  Un comando arrivato da un file porta con sé l'automazione (`WFWorkflowTriggers`), ma spenta e in quarantena: l'interruttore si muove solo dopo
+  averlo eseguito una volta, e solo se l'app scelta c'è sul telefono. Quella prova arriva all'app tutta vuota (`Automazione.provata`).
+- `shortcuts sign` ogni tanto finisce bene senza scrivere il file: si controlla e si riprova.
 - A telefono bloccato una foto non si apre, e Core Data non dà un errore: lancia un'eccezione che chiude l'app. Nei lavori lunghi si guarda
   `Persistenza` prima di ogni passo.
 - Un doppio tocco arriva due volte: ogni «Salva» che aggiunge qualcosa usa `TastoSalva`.
@@ -125,6 +129,5 @@ incontrate e ciò che resta da fare. La storia di come ci si è arrivati è nei 
 
 - [ ] Cedolini (`Cedolino`, `ArchivioCedolini`), acquisti a rate (`ContrattoRate`) e resoconti dei fondi pensione (`ResocontoPensione`): i lettori ci
       sono e sono provati, mancano le pagine e un'unica porta che riconosca il documento.
-- [ ] Il comando di Apple Pay già pronto da aggiungere: `installa.sh` può generarlo e firmarlo (`shortcuts sign`) col bundle id giusto.
 - [ ] Ogni anno, tra gennaio e marzo: aggiornare `Bilancio/Archivio/730-parametri.json` (legge di bilancio, istruzioni, circolare).
 - [ ] Quando la prima CU e il primo file del Sistema Tessera Sanitaria veri sono arrivati, provarli con `CU_PDF=… FILE_TS=… strumenti/verifica.sh`.

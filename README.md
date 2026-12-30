@@ -314,8 +314,12 @@ il file non dice da che saldo si parte, la prima volta scrivi quello di oggi in 
 
 ## Automazioni
 
-Si preparano una volta sola da *Altro › Automazioni*. La pagina spiega i passi con i nomi dei menu di iOS e dice quando ognuna ha funzionato
-l'ultima volta.
+Si preparano una volta sola da *Altro › Automazioni*. La pagina dice quando ognuna ha funzionato l'ultima volta.
+
+**L'aggiornamento e Apple Pay sono già pronti**: *Aggiungi il comando già pronto* apre Comandi Rapidi con l'automazione e i campi collegati. iOS
+chiede poi di provarlo una volta (il triangolo, e *Consenti*) e di accendere l'interruttore *Automazione*: senza la prova l'interruttore non si
+muove. Il comando per l'aggiornamento parte quando apri WhatsApp; toccandone il nome si sceglie un'altra app. Il pulsante c'è se `installa.sh` ha
+potuto firmare i comandi, e per questo servono la rete e iCloud attivo sul Mac; se no restano i passi per farli a mano, con i nomi dei menu di iOS.
 
 | Automazione | Cosa fa |
 |---|---|
